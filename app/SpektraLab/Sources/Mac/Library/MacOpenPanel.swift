@@ -29,8 +29,13 @@ enum MacOpenPanel {
 
     static func choose(multiple: Bool) async -> [URL]? {
         #if !targetEnvironment(macCatalyst)
-        // The iPad: Files' picker, pictures (RAW too) and folders.
-        return await PadDocumentPicker.pick(types: [.image, .rawImage, .folder], multiple: multiple)
+        // The iPad: Photos (the system's picker, the originals copied out: PadPhotos.swift) or Files'
+        // picker, pictures (RAW too) and folders.
+        switch await PadImportSource.ask() {
+        case .photos?: return await PadPhotosPicker.pick(multiple: multiple)
+        case .files?: return await PadDocumentPicker.pick(types: [.image, .rawImage, .folder], multiple: multiple)
+        case nil: return nil
+        }
         #endif
         guard let cls = NSClassFromString("NSOpenPanel") as? NSObject.Type,
               let panel = cls.perform(NSSelectorFromString("openPanel"))?.takeUnretainedValue() as? NSObject else { return nil }
@@ -124,7 +129,7 @@ final class PadDocumentPicker: NSObject, UIDocumentPickerDelegate {
     private var answer: CheckedContinuation<[URL]?, Never>?
 
     static func pick(types: [UTType], multiple: Bool) async -> [URL]? {
-        guard showing == nil, let presenter = topController() else { return nil }
+        guard showing == nil, let presenter = PadPresenter.top() else { return nil }
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: false)
         picker.allowsMultipleSelection = multiple
         picker.shouldShowFileExtensions = true
@@ -149,15 +154,6 @@ final class PadDocumentPicker: NSObject, UIDocumentPickerDelegate {
         answer?.resume(returning: urls)
         answer = nil
         Self.showing = nil
-    }
-
-    /// The front-most controller of the key window, which the picker is presented over.
-    private static func topController() -> UIViewController? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let window = scenes.flatMap(\.windows).first { $0.isKeyWindow } ?? scenes.first?.windows.first
-        var top = window?.rootViewController
-        while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
-        return top
     }
 }
 #endif

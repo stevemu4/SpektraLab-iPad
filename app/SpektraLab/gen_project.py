@@ -405,6 +405,12 @@ def main() -> None:
     target["INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad"] = (
         '"UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"')
     target["INFOPLIST_KEY_UIRequiresFullScreen"] = "YES"
+    # The iPad's export into Photos (Sources/Mac/PadPhotos.swift): adding a picture, and reading the library's albums
+    # to put it in the SpektraLab one. Import from Photos uses the system's picker, which needs neither.
+    target["INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription"] = (
+        '"导出的成片会存进「照片」，方便直接查看和分享。"')
+    target["INFOPLIST_KEY_NSPhotoLibraryUsageDescription"] = (
+        '"导出的成片会归进「照片」里的 SpektraLab 相簿；只给「仅添加照片」也能存，只是不归相簿。"')
     conditions = []
     # The log's sending (`Diagnostics.swift`, `LogShipping.swift`): a debug build's, for its checks, and
     # a release build's only where it has a log server (logs.local). Set per configuration below.

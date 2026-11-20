@@ -83,6 +83,12 @@ final class MacExportRun {
     private(set) var stopping = false
     /// The batch's files once it has ended, for Share's sheet.
     private(set) var shareFiles: [URL] = []
+    #if !targetEnvironment(macCatalyst)
+    /// The iPad: how many of this batch's files went into Photos as well, and what stopped the rest
+    /// (`PadPhotoLibrary`, Save to Files' "Also save to Photos").
+    private(set) var photosSaved = 0
+    private(set) var photosProblem: String?
+    #endif
     /// How many of the batch's jobs the scheduler held under way at once, at the most (the check's).
     private(set) var mostAtOnce = 0
 
@@ -135,6 +141,10 @@ final class MacExportRun {
         shareFiles = []
         stopping = false
         mostAtOnce = 0
+        #if !targetEnvironment(macCatalyst)
+        photosSaved = 0
+        photosProblem = nil
+        #endif
         var made = batch.items.enumerated().map { i, item in
             Line(id: i, frameID: item.id, name: item.fileName, state: .waiting(""))
         }
@@ -210,7 +220,16 @@ final class MacExportRun {
                         placing = false
                         line = lines[i]
                         switch placed {
-                        case .success(let url): line.state = .saved(url)
+                        case .success(let url):
+                            line.state = .saved(url)
+                            #if !targetEnvironment(macCatalyst)
+                            if PadPhotoLibrary.exportsToPhotos {
+                                placing = true          // the batch is not over while Photos takes the file
+                                let outcome = await PadPhotoLibrary.save(url)
+                                placing = false
+                                notePhotos(outcome, file: name)
+                            }
+                            #endif
                         case .failure(let error):
                             line.state = .failed(L("The file could not be written") + Fmt.dot + error.localizedDescription)
                             Log.note(.export, "mac batch: not placed", ["file": name, "error": error.localizedDescription], level: .warn)
@@ -242,6 +261,26 @@ final class MacExportRun {
         if recipe.destination == .files, exporter.batch?.folder == token { exporter.clear() }
         Log.note(.export, "mac batch ended", ["saved": saved, "problems": problems.count, "stopped": wasStopped])
     }
+
+    #if !targetEnvironment(macCatalyst)
+    /// One file's way into Photos, kept for the page: a count, and the first reason one did not go.
+    private func notePhotos(_ outcome: PadPhotoLibrary.Outcome, file: String) {
+        switch outcome {
+        case .saved, .savedWithoutAlbum:
+            photosSaved += 1
+            if outcome == .savedWithoutAlbum, photosProblem == nil {
+                photosProblem = "已存入相册，但没有放进 SpektraLab 相簿：需要在 设置 › 隐私与安全性 › 照片 里给 SpektraLab「完全访问」。"
+            }
+        case .denied:
+            if photosProblem == nil {
+                photosProblem = "没能存入相册：SpektraLab 没有照片权限。文件已在导出文件夹里；可在 设置 › 隐私与安全性 › 照片 里打开。"
+            }
+        case .failed(let why):
+            if photosProblem == nil { photosProblem = "有照片没能存入相册（文件已在导出文件夹里）：" + why }
+            Log.warn(.export, "pad photos: not saved", ["file": file, "error": why])
+        }
+    }
+    #endif
 
     // MARK: the folder
 
@@ -281,12 +320,31 @@ enum MacExportFolder {
     private static let key = "mac.export.folder"
 
     static func saved(in defaults: UserDefaults = .standard) -> URL? {
+        #if targetEnvironment(macCatalyst)
+        return kept(in: defaults)
+        #else
+        // The iPad: until a folder is chosen, Documents › 导出, which Files shows (On My iPad › SpektraLab).
+        return kept(in: defaults) ?? padDefault
+        #endif
+    }
+
+    private static func kept(in defaults: UserDefaults) -> URL? {
         guard let data = defaults.data(forKey: key) else { return nil }
         var stale = false
         guard let url = try? URL(resolvingBookmarkData: data, options: [], bookmarkDataIsStale: &stale),
               FileManager.default.fileExists(atPath: url.path) else { return nil }
         return url
     }
+
+    #if !targetEnvironment(macCatalyst)
+    /// Documents › 导出, made if it is not there.
+    static var padDefault: URL? {
+        let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("导出", isDirectory: true)
+        do { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) } catch { return nil }
+        return url
+    }
+    #endif
 
     static func remember(_ url: URL, in defaults: UserDefaults = .standard) {
         let scoped = url.startAccessingSecurityScopedResource()

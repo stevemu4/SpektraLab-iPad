@@ -161,6 +161,10 @@ private struct MacExportScreen: View {
     /// The folder was asked for by Export: the batch begins once it is chosen.
     @State private var startsAfterPicking = false
     @State private var folder: URL? = MacExportFolder.saved()
+    #if !targetEnvironment(macCatalyst)
+    /// The iPad: every file put in the folder goes into Photos too (`PadPhotoLibrary`).
+    @AppStorage(PadPhotoLibrary.exportKey) private var padToPhotos = true
+    #endif
     @State private var sharing: [URL] = []
     /// The picture shown's file, estimated (`measureEstimate`); nil while it is worked out.
     @State private var estimate: Int64?
@@ -312,6 +316,14 @@ private struct MacExportScreen: View {
                 GroupBox(radius: 14) { folderRow }
                     .padding(.horizontal, Theme.Metric.margin)
                     .padding(.top, 10)
+                #if !targetEnvironment(macCatalyst)
+                GroupBox(radius: 14) { padPhotosRow }
+                    .padding(.horizontal, Theme.Metric.margin)
+                    .padding(.top, 10)
+                if let problem = run.photosProblem {
+                    Note(problem).padding(.horizontal, 20).padding(.top, 8)
+                }
+                #endif
             }
             Note(L("Every size develops again from the original. ")
                  + (FeatureFlags.backgroundFinish ? L("You can leave the app while it works.")
@@ -321,6 +333,23 @@ private struct MacExportScreen: View {
                 .padding(.bottom, 20)
         }
     }
+
+    #if !targetEnvironment(macCatalyst)
+    /// The iPad: "Also save to Photos", into the SpektraLab album.
+    private var padPhotosRow: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("同时存入相册").font(Theme.Font.ui(14, .semibold)).foregroundStyle(Theme.text)
+                Text("存进「照片」里的 SpektraLab 相簿").font(Theme.Font.ui(11.5, .medium)).foregroundStyle(Theme.dim)
+            }
+            Spacer(minLength: 8)
+            SpkToggle(isOn: $padToPhotos)
+                .accessibilityLabel("同时存入相册")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+    }
+    #endif
 
     /// The folder the batch goes into: chosen once, kept for the next.
     private var folderRow: some View {
