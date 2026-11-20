@@ -20,6 +20,7 @@
 //  `spk_memory_report` is the truth about what the engine holds.
 
 import Foundation
+import os
 
 struct MemoryReading: Codable, Equatable, Sendable {
     /// The app's remaining allowance, in bytes.
@@ -71,6 +72,12 @@ enum MemoryProbe {
     /// The allowance where the operating system gives none to read: the physical memory. Off the Mac only; on
     /// the Mac `macAllowance` answers.
     static func appAvailable() -> UInt64 {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        // The iPad: iPadOS ends an app at a limit well under the physical memory (8 GB on the iPad mini 7), and says
+        // how far it is: what this process may still take before it is ended. That is the allowance, not the RAM.
+        let left = os_proc_available_memory()
+        if left > 0 { return UInt64(left) }
+        #endif
         return ProcessInfo.processInfo.physicalMemory
     }
 

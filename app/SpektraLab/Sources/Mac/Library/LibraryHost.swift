@@ -118,9 +118,12 @@ actor LibraryHost {
     }
 
     private func spawn() async throws {
+        // The iPad has no helper file: spklib is linked in and served on a thread (`HelperProcess`).
+        #if targetEnvironment(macCatalyst) || !SPK_ENGINE
         guard FileManager.default.isExecutableFile(atPath: launch.executable.path) else {
             throw LibraryError(.unavailable, "The library helper is not in the app (\(launch.executable.path)).")
         }
+        #endif
         do {
             try FileManager.default.createDirectory(at: launch.store, withIntermediateDirectories: true)
         } catch {

@@ -156,6 +156,9 @@ def main() -> None:
                     help="pad (default): scaled Catalyst metrics, the interface at the size it was "
                          "drawn, scaled for the Mac. mac: \"Optimize for Mac\", the Mac idiom, which changes the "
                          "controls' metrics")
+    ap.add_argument("--run-config", choices=("Debug", "Release"), default="Debug",
+                    help="the configuration the scheme's Run uses. Release for the iPad: an unoptimised Swift build of "
+                         "this interface is slow on a phone-class chip (tools/run_ipad.sh)")
     ap.add_argument("--unhardened", action="store_true",
                     help="the diagnosing Release build: do NOT strip the executable's symbol table, so the engine "
                          "and scheduler can be read and debugged. The shipped build (default) strips it. See "
@@ -170,6 +173,14 @@ def main() -> None:
         # The kernels: engine/build.sh's spektralab.metallib, built with safe math.
         return (base / "EngineResources" / "spektralab.metallib").exists()
     engine = not args.no_engine and engine_built()
+
+    # The iPad build's engine and library SDK, where `tools/build_engine_ios.sh` has left them
+    # (`build/engine-iphoneos`): linked for `sdk=iphoneos` alone, as the Mac's are for `sdk=macosx`.
+    def ios_engine_built() -> bool:
+        base = HERE / "build" / "engine-iphoneos"
+        return all((base / p).exists() for p in
+                   ("libspektralab_engine.a", "libspklib.a", "EngineResources/spektralab.metallib"))
+    ios_engine = not args.no_engine and ios_engine_built()
     # The Mac app's own id (app/SpektraLab): not the 1.x desktop app's com.hanze.filmify,
     # so neither its preferences nor its library are shared.
     bundle = args.bundle_id or ("com.spektralab.mac." + args.team.lower() if args.team else "com.spektralab.mac.local")
@@ -265,7 +276,7 @@ def main() -> None:
     # The engine's resources are the build's own (`build/engine-$PLATFORM_NAME`, macosx for a Mac
     # Catalyst build), so they are copied by a script that reads `PLATFORM_NAME`, not listed as a folder.
     ph_engine = None
-    if engine:
+    if engine or ios_engine:
         script = ('src=\\"$PROJECT_DIR/build/engine-$PLATFORM_NAME/EngineResources\\"\\n'
                   'dst=\\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/EngineResources\\"\\n'
                   'if [ -d \\"$src\\" ]; then mkdir -p \\"$dst\\" && rsync -a --delete \\"$src/\\" \\"$dst/\\"; '
@@ -379,6 +390,21 @@ def main() -> None:
             '"-framework", Metal, "-framework", QuartzCore, "-framework", CoreText, "-framework", CoreGraphics, '
             '"-framework", Accelerate)')
         target['"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=macosx*]"'] = '"$(inherited) SPK_ENGINE"'
+    if ios_engine:
+        # The iPad: the engine, and spklib with the helper's loop in it (`HelperProcess` runs it on a
+        # thread; iPadOS starts no child process). CoreFoundation for spklib's NFC paths.
+        target['"OTHER_LDFLAGS[sdk=iphoneos*]"'] = (
+            '("$(inherited)", "-lsqlite3", "$(PROJECT_DIR)/build/engine-iphoneos/libspektralab_engine.a", '
+            '"$(PROJECT_DIR)/build/engine-iphoneos/libspklib.a", "-lc++", '
+            '"-framework", Metal, "-framework", QuartzCore, "-framework", CoreText, "-framework", CoreGraphics, '
+            '"-framework", Accelerate, "-framework", CoreFoundation)')
+        target['"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphoneos*]"'] = '"$(inherited) SPK_ENGINE"'
+    # The iPad (a personal build for an iPad mini 7): the Mac page needs 1,100 × 700 points, which the mini
+    # has across, 1,133 × 744, and not upright. Landscape only, full screen, and Files sees the app's
+    # Documents folder, a place to drop pictures. Info.plist keys the Mac does not read.
+    target["INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad"] = (
+        '"UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"')
+    target["INFOPLIST_KEY_UIRequiresFullScreen"] = "YES"
     conditions = []
     # The log's sending (`Diagnostics.swift`, `LogShipping.swift`): a debug build's, for its checks, and
     # a release build's only where it has a log server (logs.local). Set per configuration below.
@@ -451,7 +477,7 @@ def main() -> None:
          </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
-   <LaunchAction buildConfiguration = "Debug" selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle = "0" useCustomWorkingDirectory = "NO" ignoresPersistentStateOnLaunch = "NO" debugDocumentVersioning = "YES" debugServiceExtension = "internal" allowLocationSimulation = "YES">
+   <LaunchAction buildConfiguration = "{args.run_config}" selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle = "0" useCustomWorkingDirectory = "NO" ignoresPersistentStateOnLaunch = "NO" debugDocumentVersioning = "YES" debugServiceExtension = "internal" allowLocationSimulation = "YES">
       <BuildableProductRunnable runnableDebuggingMode = "0">
          {ref}
       </BuildableProductRunnable>
@@ -462,7 +488,7 @@ def main() -> None:
     host = (logs_url.split("//", 1)[-1].split("/", 1)[0] if logs_url
             else "none: no logs.local, so the release build has no sending compiled (only a debug build's checks do)")
     print(f"wrote {out} ({len(sources)} sources, bundle id {bundle}, team {args.team or 'none: signed to run locally'}, "
-          f"engine {'macosx' if engine else 'not linked'}, version {args.version} ({args.build}), log server {host})")
+          f"engine {' + '.join(n for n, on in (('macosx', engine), ('iphoneos', ios_engine)) if on) or 'not linked'}, version {args.version} ({args.build}), log server {host})")
 
 
 if __name__ == "__main__":

@@ -13,7 +13,13 @@ enum InterfaceScale: Int, CaseIterable, Identifiable {
     case p80 = 80, p100 = 100, p120 = 120, p150 = 150
 
     static let key = "ui.scale"
+    #if targetEnvironment(macCatalyst)
     static let standard: InterfaceScale = .p100
+    #else
+    /// The iPad (a build for the iPad mini 7, 1,133 × 744 points across): at 100 % the develop page is drawn
+    /// 1.25 × and laid out in 906 points, short of the 1,100 it needs; at 80 % it is drawn 1:1 in all 1,133.
+    static let standard: InterfaceScale = .p80
+    #endif
     var id: Int { rawValue }
 
     /// "100 %", in the app's language's way of writing a percentage.

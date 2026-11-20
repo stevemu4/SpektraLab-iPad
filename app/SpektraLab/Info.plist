@@ -23,5 +23,9 @@
 	     build's choice, never a change to the code. -->
 	<key>SPKUpdateFeedURL</key>
 	<string>$(SPK_UPDATE_FEED_URL)</string>
+	<!-- The iPad build: the app's Documents folder shows in Files (On My iPad › SpektraLab), a place to
+	     put pictures. The Mac does not read it. -->
+	<key>UIFileSharingEnabled</key>
+	<true/>
 </dict>
 </plist>

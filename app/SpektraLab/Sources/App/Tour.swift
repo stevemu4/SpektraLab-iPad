@@ -45,8 +45,10 @@ enum Tour {
             let page = CGSize(width: Theme.Metric.designWidth, height: Theme.Metric.designHeight)
             scene.sizeRestrictions?.minimumSize = page
             scene.sizeRestrictions?.maximumSize = page
+            #if targetEnvironment(macCatalyst)
             scene.titlebar?.titleVisibility = .hidden
             scene.titlebar?.toolbar = nil
+            #endif
         }
         try? await Task.sleep(nanoseconds: 1_200_000_000)
 

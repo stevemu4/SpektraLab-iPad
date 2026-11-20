@@ -31,6 +31,12 @@ enum MacDisplay {
     private(set) static var problem: String?
 
     static func reading(for window: UIWindow?) -> MacDisplayReading? {
+        #if !targetEnvironment(macCatalyst)
+        // The iPad: CoreGraphics' display calls are the Mac's alone, and there is no AppKit window to ask.
+        // Actual Size is disabled, as on a Mac whose display does not say its size.
+        problem = "not a Mac"
+        return nil
+        #else
         guard let window, window.bounds.width > 0 else { problem = "no window"; return nil }
         guard let ns = nsWindow(for: window) else { problem = "no AppKit window for \(window.bounds.size): \(nsWindows())"; return nil }
         guard let screen = ns.value(forKey: "screen") as? NSObject,
@@ -54,6 +60,7 @@ enum MacDisplay {
             pixels: CGSize(width: mode.pixelWidth, height: mode.pixelHeight),
             macPointsPerScenePoint: macPerScene,
             drawableScale: Double(window.screen.scale))
+        #endif
     }
 
     /// Scene points a millimetre on the display `window` is on; nil where it does not know its size.

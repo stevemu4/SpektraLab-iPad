@@ -70,7 +70,7 @@ final class MacLibraryMove {
     init(store: CatalogSourcesStore, model: AppServices?) {
         self.store = store
         self.model = model
-        let pictures = URL(fileURLWithPath: NSHomeDirectory()).appending(path: "Pictures")
+        let pictures = MacCatalogActions.pictures   // ~/Pictures; the iPad's Documents
         destination = pictures.appending(path: MacImportSession.freeName("SpektraLab Library", in: pictures) + ".spkcatalog")
     }
 

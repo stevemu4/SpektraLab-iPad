@@ -119,7 +119,9 @@ struct FloatingBrowser<Content: View>: View {
             .frame(width: MacMetric.pt(9))
             .contentShape(Rectangle())
             .onHover { inside in
-                if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
+                // The Mac's resize cursor, through the runtime (`MacCursor`): AppKit's `NSCursor` is not in
+                // the iPad's SDK, and on the iPad these do nothing.
+                if inside { MacCursor.resize(sideways: true) } else { MacCursor.arrow() }
             }
             // Measured in the window: the grip rides the edge it drags, so its own space moves under the
             // pointer and the width shook back and forth (the owner, 2026-10-27).

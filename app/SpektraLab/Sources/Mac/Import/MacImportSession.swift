@@ -420,7 +420,13 @@ final class MacImportSession {
     /// Capture One's defaults: a catalog references the files where they are; a session copies them into
     /// its Capture folder (MAC-LIBRARY-DATA §6.1).
     var defaultPlacement: Placement {
+        #if !targetEnvironment(macCatalyst)
+        // The iPad: a picture referenced where it is (Files, iCloud Drive, a card) is readable only while the
+        // picker's grant lasts, so a catalog there could not open it again. Every import is copied in.
+        return .intoLibrary
+        #else
         picksAreCopies || destinationSource?.defaultImport == .copy ? .intoLibrary : .inPlace
+        #endif
     }
 
     private func destinationChanged() {
@@ -468,6 +474,9 @@ final class MacImportSession {
         if picked.isEmpty { return L("Choose a folder or pictures to import.") }
         if destination == nil { return L("Choose where to import to.") }
         if placement == .copyToFolder, copyFolder == nil { return L("Choose the folder to copy to.") }
+        #if !targetEnvironment(macCatalyst)
+        if placement == .inPlace { return "在 iPad 上照片需要复制进图库，留在原处的照片之后无法再次打开。" }
+        #endif
         if placement == .inPlace, picksAreCopies {
             return destinationSource?.kind == .session
                 ? L("These pictures came from another app: copy them into the session's Capture folder or to a folder.")

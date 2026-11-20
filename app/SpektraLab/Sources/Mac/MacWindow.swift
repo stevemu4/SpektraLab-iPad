@@ -15,9 +15,11 @@ enum MacWindow {
     /// ground, it was all but unreadable). The title bar's title is hidden; the window keeps its name for the
     /// Window menu and Mission Control (`UIWindowScene.title` is not touched), and its buttons.
     @MainActor static func hideTitle() {
+        #if targetEnvironment(macCatalyst)   // the iPad has no title bar
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             scene.titlebar?.titleVisibility = .hidden
         }
+        #endif
     }
 
     /// Every window of the app, as it appears and as the interface scale changes (`RootView`). From 2026-10-24

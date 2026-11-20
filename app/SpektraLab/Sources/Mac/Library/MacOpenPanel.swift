@@ -28,6 +28,10 @@ enum MacOpenPanel {
     }
 
     static func choose(multiple: Bool) async -> [URL]? {
+        #if !targetEnvironment(macCatalyst)
+        // The iPad: Files' picker, pictures (RAW too) and folders.
+        return await PadDocumentPicker.pick(types: [.image, .rawImage, .folder], multiple: multiple)
+        #endif
         guard let cls = NSClassFromString("NSOpenPanel") as? NSObject.Type,
               let panel = cls.perform(NSSelectorFromString("openPanel"))?.takeUnretainedValue() as? NSObject else { return nil }
         panel.setValue(true, forKey: "canChooseFiles")
@@ -58,6 +62,10 @@ enum MacOpenPanel {
     /// One Adobe lens profile (`.lcp`) for 镜头校正's Add .lcp File… and Settings' Add .lcp…: files only, filtered to
     /// the extension (Adobe registers no type for it, so it is matched by name).
     static func chooseLensProfile() async -> URL? {
+        #if !targetEnvironment(macCatalyst)
+        let padLCP = UTType(filenameExtension: "lcp") ?? .xml
+        return await PadDocumentPicker.pick(types: [padLCP, .xml], multiple: false)?.first
+        #endif
         guard let cls = NSClassFromString("NSOpenPanel") as? NSObject.Type,
               let panel = cls.perform(NSSelectorFromString("openPanel"))?.takeUnretainedValue() as? NSObject else { return nil }
         panel.setValue(true, forKey: "canChooseFiles")
@@ -72,6 +80,9 @@ enum MacOpenPanel {
     /// PNG files for Settings › Watermarks' Add…: files only, several at once, filtered to PNG. The filter is the panel's
     /// courtesy; the library checks every file by its content (`WatermarkStore.validate`).
     static func choosePNGs() async -> [URL]? {
+        #if !targetEnvironment(macCatalyst)
+        return await PadDocumentPicker.pick(types: [.png], multiple: true)
+        #endif
         guard let cls = NSClassFromString("NSOpenPanel") as? NSObject.Type,
               let panel = cls.perform(NSSelectorFromString("openPanel"))?.takeUnretainedValue() as? NSObject else { return nil }
         panel.setValue(true, forKey: "canChooseFiles")
@@ -101,3 +112,52 @@ enum MacOpenPanel {
         }
     }
 }
+
+#if !targetEnvironment(macCatalyst)
+/// **The iPad's open panel**: UIKit's document picker over the key window, its answer as the Mac panel's —
+/// the URLs picked, or nil for Cancel. The URLs are security-scoped, and every caller already brackets its
+/// reads with `startAccessingSecurityScopedResource` (the Mac's sandboxed ways in need the same).
+@MainActor
+final class PadDocumentPicker: NSObject, UIDocumentPickerDelegate {
+    /// The picker on screen keeps its delegate alive: UIKit holds it weakly.
+    private static var showing: PadDocumentPicker?
+    private var answer: CheckedContinuation<[URL]?, Never>?
+
+    static func pick(types: [UTType], multiple: Bool) async -> [URL]? {
+        guard showing == nil, let presenter = topController() else { return nil }
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: false)
+        picker.allowsMultipleSelection = multiple
+        picker.shouldShowFileExtensions = true
+        let me = PadDocumentPicker()
+        picker.delegate = me
+        showing = me
+        return await withCheckedContinuation { (c: CheckedContinuation<[URL]?, Never>) in
+            me.answer = c
+            presenter.present(picker, animated: true)
+        }
+    }
+
+    nonisolated func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        MainActor.assumeIsolated { finish(urls.isEmpty ? nil : urls) }
+    }
+
+    nonisolated func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        MainActor.assumeIsolated { finish(nil) }
+    }
+
+    private func finish(_ urls: [URL]?) {
+        answer?.resume(returning: urls)
+        answer = nil
+        Self.showing = nil
+    }
+
+    /// The front-most controller of the key window, which the picker is presented over.
+    private static func topController() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let window = scenes.flatMap(\.windows).first { $0.isKeyWindow } ?? scenes.first?.windows.first
+        var top = window?.rootViewController
+        while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
+        return top
+    }
+}
+#endif

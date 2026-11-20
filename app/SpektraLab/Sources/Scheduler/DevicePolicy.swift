@@ -56,7 +56,18 @@ struct DevicePolicy: Sendable {
 
     /// The Mac's: the 6,144 MB allowance of a machine with 7 GB or more of memory, which every Mac
     /// this app runs on has (8 GB at the least).
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    /// The iPad's: iPadOS's own limit for this app (what it may still take at launch and what it holds), never
+    /// more than the Mac's 6,144 MB. On an iPad mini 7 that is far above a Nikon Zf's 24.5 MP.
+    static let current = DevicePolicy(developCapMegapixels: ceiling(allowanceMB: padAllowanceMB))
+
+    static var padAllowanceMB: Double {
+        let limit = Double(MemoryProbe.appAvailable() + MemoryProbe.footprint()) / 1_048_576
+        return min(6_144, max(3_072, limit))
+    }
+    #else
     static let current = DevicePolicy(developCapMegapixels: ceiling(allowanceMB: 6_144))
+    #endif
 
     /// The largest frame an allowance develops: less 1.5 GB for the app, at 40 bytes a pixel.
     static func ceiling(allowanceMB: Double) -> Double {
