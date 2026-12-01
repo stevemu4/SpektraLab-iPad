@@ -278,7 +278,11 @@ enum LightTableExportPresenter {
             hand: { url, done in share(url, over: holder.host, done) })
         let host = UIHostingController(rootView: sheet)
         holder.host = host
+        #if targetEnvironment(macCatalyst)
         host.overrideUserInterfaceStyle = .dark
+        #else
+        host.overrideUserInterfaceStyle = top.traitCollection.userInterfaceStyle
+        #endif
         host.view.backgroundColor = UIColor(Theme.sheet)
         host.modalPresentationStyle = .pageSheet
         if let s = host.sheetPresentationController {

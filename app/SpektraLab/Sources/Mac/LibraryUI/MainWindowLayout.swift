@@ -152,6 +152,15 @@ enum MacLibraryGo {
     }
 }
 
+#if os(iOS) && !targetEnvironment(macCatalyst)
+struct PadEditorFocusPreference: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+#endif
+
 struct MainWindowLayout: View {
     @Environment(AppServices.self) private var model
     @Environment(AppRouter.self) private var router
@@ -159,6 +168,10 @@ struct MainWindowLayout: View {
     @AppStorage(InterfaceScale.key) private var scaleChoice = InterfaceScale.standard.rawValue
     /// A drag the import page takes is over the window (`MacImportDropZone`, `MacDropOffer`).
     @State private var dropWatch = MacImportDropWatch()
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    @State private var editorFocused = false
+    @Environment(\.colorScheme) private var systemAppearance
+    #endif
 
     private var browser: MacLibraryBrowser { MacLibraryBrowser.shared }
     private var bar: MacShellBar { MacShellBar.shared }
@@ -168,8 +181,26 @@ struct MainWindowLayout: View {
         let store = MacLibraryUI.store(model)
         let rows = store.images
         let develop = MacShellPath.develop(router.path)
-        let f = (InterfaceScale(rawValue: scaleChoice) ?? .standard).factor(.macPoints)
         VStack(spacing: 0) {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            content(develop)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onPreferenceChange(PadEditorFocusPreference.self) { editorFocused = $0 }
+                .statusBarHidden(develop != nil)
+                .overlay(alignment: .top) {
+                    if case let .develop(id)? = develop, !editorFocused {
+                        OwnReads {
+                            let dev = bar.develop
+                            if dev?.inCrop != true {
+                                PadEditorToolbar(name: library.frame(dev?.frameID ?? id)?.fileName ?? "",
+                                                 bar: dev, back: { router.toLibrary() })
+                            }
+                        }
+                    }
+                }
+                .environment(\.colorScheme, develop == nil ? systemAppearance : .dark)
+            #else
+            let f = (InterfaceScale(rawValue: scaleChoice) ?? .standard).factor(.macPoints)
             // The bar, the keys and the watches of the develop page's half read apart (`OwnReads`): the page republishes
             // its half for every Undo that greys (each press and lift), and read here each re-made the whole window —
             // its browser grid and the develop page under it (2.4.0 A2).
@@ -189,6 +220,7 @@ struct MainWindowLayout: View {
                     }
                 }
             }
+            #endif
         }
         .background(Theme.background.ignoresSafeArea())
         // Pictures and folders dragged from Finder, in every mode: the import page with them as picked

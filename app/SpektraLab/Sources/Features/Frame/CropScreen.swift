@@ -223,7 +223,11 @@ private struct CropPage: View {
     var body: some View {
         Group {
             // Mac (the owner, 2026-10-25): the controls are an inspector, every part out at once.
+            #if targetEnvironment(macCatalyst)
             if let inline { inlinePage(inline) } else { macCoverPage }
+            #else
+            touchCoverPage
+            #endif
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.text)
@@ -890,6 +894,128 @@ private struct CropPage: View {
     // the column holds every part at once, in sections as the develop column has them (Decode, Effects:
     // a 13 pt semibold name, a round Reset at its right, the column's chips and rulers). Flip and Rotate
     // are buttons in a section of their own. The bar over it is the Mac's (`MacFlowBar`), unchanged.
+
+    #if !targetEnvironment(macCatalyst)
+    private var touchCoverPage: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                Button(action: close) {
+                    Text(L("Cancel")).font(.body.weight(.medium))
+                        .padding(.horizontal, 14).frame(minWidth: 76, minHeight: 48)
+                        .padGlass(in: Capsule(), interactive: true)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("ipad.crop.cancel")
+                Spacer()
+                Text(L("Crop")).font(.headline)
+                Spacer()
+                Button(action: done) {
+                    Text(L("Done")).font(.body.weight(.semibold))
+                        .padding(.horizontal, 16).frame(minWidth: 76, minHeight: 48)
+                        .foregroundStyle(Theme.onSelection).background(Theme.accent, in: Capsule())
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("crop.done")
+            }
+            .padding(.horizontal, 14).frame(minHeight: 60)
+            GeometryReader { geo in stage(geo.size) }
+                .background(Theme.canvas)
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    if allowsPerspective {
+                        Menu {
+                            ForEach(dials) { item in Button(touchDialName(item)) { dial = item } }
+                        } label: {
+                            Label(touchDialName(dial), systemImage: "chevron.up.chevron.down")
+                                .font(.subheadline.weight(.semibold)).padding(.horizontal, 9)
+                                .frame(minWidth: 48, minHeight: 48)
+                                .contentShape(Rectangle())
+                        }
+                    } else { Text(touchDialName(.straighten)).font(.subheadline.weight(.semibold)) }
+                    let limit = dial == .straighten ? Geometry.maxAngle : Geometry.maxPerspective
+                    Slider(value: Binding(get: { value(dial) }, set: { set(dial, $0) }),
+                           in: -limit...limit, step: 0.1, onEditingChanged: { dialing = $0 })
+                        .frame(minHeight: 50).tint(Theme.text)
+                        .accessibilityLabel(touchDialName(dial))
+                    Text(Fmt.signed(value(dial)) + "°").font(.subheadline.monospacedDigit())
+                        .frame(minWidth: 48, alignment: .trailing)
+                }
+                .padding(.horizontal, 18)
+                Divider()
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        Menu {
+                            ForEach(Self.ratios, id: \.self) { ratio in
+                                Button(ratioName(ratio)) { pickRatio(ratio) }
+                            }
+                            if geometry.aspect.hasOrientation {
+                                Divider()
+                                Button(L("Portrait")) { setTouchOrientation(portrait: true) }
+                                Button(L("Landscape")) { setTouchOrientation(portrait: false) }
+                            }
+                        } label: { touchCropLabel(ratioName(geometry.aspect), "aspectratio") }
+                        .disabled(heldByFilm)
+                        .accessibilityLabel(L("Aspect ratio"))
+                        Button {
+                            withAnimation(glide) { geometry = geometry.turned(by: -1); turns -= 1 }
+                        } label: { touchCropLabel(L("Rotate Left"), "rotate.left") }
+                        .accessibilityIdentifier("crop.rotate")
+                        Button {
+                            withAnimation(glide) { geometry.flipH.toggle() }
+                        } label: { touchCropLabel(L("Flip"), "arrow.left.and.right") }
+                        .accessibilityIdentifier("crop.flip")
+                        .accessibilityAddTraits(geometry.flipH ? .isSelected : [])
+                        Menu {
+                            Button(L("Undo"), action: macUndo).disabled(!macHistory.canUndo)
+                            Button(L("Redo"), action: macRedo).disabled(!macHistory.canRedo)
+                            Button(L("Reset"), action: reset).disabled(!changed)
+                            if !frame.isDouble {
+                                Divider()
+                                Button(L("The picture, before the film")) { switchCrop(to: .source) }
+                                Button(L("The finished picture")) { switchCrop(to: .finished) }
+                            }
+                            if allowsPerspective && !heldByFilm {
+                                Menu(L("Guides")) {
+                                    ForEach(CropGuides.Mode.allCases) { mode in
+                                        Button(guideTitle(mode)) { pull(mode) }
+                                    }
+                                }
+                            }
+                        } label: { touchCropLabel(L("More"), "ellipsis") }
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                }
+                .scrollIndicators(.hidden)
+            }
+            .frame(maxWidth: 620)
+            .padGlass(in: RoundedRectangle(cornerRadius: 24))
+            .padding(.horizontal, 14).padding(.vertical, 6)
+        }
+    }
+
+    private func touchCropLabel(_ title: String, _ symbol: String) -> some View {
+        Label(title, systemImage: symbol).font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 14).frame(minHeight: 46)
+            .contentShape(Rectangle())
+    }
+
+    private func touchDialName(_ value: Dial) -> String {
+        switch value {
+        case .straighten: L("Straighten")
+        case .vertical: L("Vertical", as: "perspective")
+        case .horizontal: L("Horizontal", as: "perspective")
+        }
+    }
+
+    private func setTouchOrientation(portrait: Bool) {
+        guard geometry.aspect.hasOrientation, portraitOutput != portrait else { return }
+        withAnimation(glide) {
+            var next = geometry
+            next.aspect = oriented(next.aspect, portrait: portrait)
+            geometry = next.constrained(in: imageSize)
+        }
+    }
+    #endif
 
     /// A page of its own on the Mac (a cover, not the develop page's crop): the inspector at the left as the
     /// develop column is, the crop beside it; in a window too narrow for that, the inspector under the crop.

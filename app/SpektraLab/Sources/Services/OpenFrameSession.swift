@@ -68,9 +68,103 @@ import Observation
 import UIKit
 import os
 
+enum LightSolveState: Equatable {
+    case idle, working
+    case solved(ev: Double, filters: SolvedFilterPack?)
+    case failed(String)
+}
+
 @MainActor
 @Observable
 final class OpenFrameSession {
+    private(set) var lightSolveState: LightSolveState = .idle
+    @ObservationIgnored private var lightTask: Task<Void, Never>?
+    @ObservationIgnored private var lightJob: UUID?
+
+    var lightSolveUnavailableReason: String? {
+        guard let frame, !frame.isComposite else { return L("Select a single photograph to meter.") }
+        guard edit.appliesFilm else { return L("Turn on Film to meter this photo.") }
+        guard darkroom?.makesPictures == true else { return L("Not measured") }
+        return nil
+    }
+
+    var canSolveLight: Bool { lightSolveUnavailableReason == nil && lightSolveState != .working }
+
+    func cancelLightSolve() {
+        lightTask?.cancel()
+        lightTask = nil
+        if let lightJob { scheduler.cancel(lightJob) }
+        lightJob = nil
+        if lightSolveState != .idle { lightSolveState = .idle }
+    }
+
+    func solveLight() {
+        guard canSolveLight, opened, let frame, let darkroom else { return }
+        let wanted = edit
+        let id = UUID()
+        lightJob = id
+        lightSolveState = .working
+        lightTask = Task { [weak self] in
+            guard let self, self.lightJob == id else { return }
+            defer {
+                if self.lightJob == id {
+                    self.lightJob = nil
+                    self.lightTask = nil
+                    if self.lightSolveState == .working { self.lightSolveState = .idle }
+                }
+            }
+            if darkroom.needsBringing(frame, edit: wanted) {
+                let result = await darkroom.bring(frame, asked: true)
+                guard !Task.isCancelled, self.lightJob == id else { return }
+                guard result == .here else { self.lightSolveState = .failed(result.words); return }
+            }
+            guard !Task.isCancelled, self.opened, self.sameLightRecipe(as: wanted), let source = self.frame,
+                  !source.isComposite, source.assetIdentifier == frame.assetIdentifier else { return }
+            let size = source.previewDevelopLongEdge(wanted)
+            let stocks = StockCatalog.shared
+            let params = wanted.params
+            let prints = !stocks.isScanned(params) && !params.digitalIntermediateActive(filmIsPositive: stocks.isSlide(params.filmStock))
+            if prints, stocks.isSilverPrint(params), stocks.stock(params.printStock)?.neutralPack?.count != 3 {
+                self.lightSolveState = .failed(L("The paper has no neutral filter calibration.")); return
+            }
+            var job = RenderJob(id: id, frameID: source.id, kind: .lightSolve, tier: .live,
+                                canvas: source.originalSize.scaled(toLongEdge: size),
+                                what: L("Meter and balance"), decodesOriginal: true,
+                                original: darkroom.openSize(source, edit: wanted), rawDecode: darkroom.decodesRAW(source, edit: wanted))
+            job.solveWithPaper = prints
+            defer { darkroom.forget(id) }
+            guard darkroom.prepare(job, frame: source, edit: wanted, purpose: .keep, longEdge: size) else {
+                self.lightSolveState = .failed(L("Original missing")); return
+            }
+            self.scheduler.submit(job)
+            let outcome = await self.scheduler.outcome(of: job.id)
+            guard !Task.isCancelled, self.opened, self.lightJob == job.id else { return }
+            guard self.sameLightRecipe(as: wanted), let current = self.frame, current.developSource == source.developSource,
+                  current.assetIdentifier == source.assetIdentifier, current.stampOrigin == source.stampOrigin else { return }
+            switch outcome {
+            case .finished(let result):
+                guard let reading = result.lightSolve else { self.lightSolveState = .failed(L("Not measured")); return }
+                self.lightSolveState = .idle
+                self.change { next in
+                    // The meter's EV is applied once by the normal develop and export. The manual offset is independent.
+                    next.params.autoExposure = true
+                    if reading.filters != nil { next.params.yFilterShift = 0; next.params.mFilterShift = 0 }
+                }
+                self.lightSolveState = .solved(ev: reading.ev, filters: reading.filters)
+            case .cancelled: self.lightSolveState = .idle
+            case .failed(let reason): self.lightSolveState = .failed(L(shown: reason))
+            }
+        }
+    }
+
+    /// The decode or another preview may report its meter or camera values while this measurement is in flight.
+    private func sameLightRecipe(as wanted: FrameEdit) -> Bool {
+        let current = historySnapshot()
+        var proposed = current
+        proposed.edit = wanted
+        return current.isSameEdit(as: proposed)
+    }
+
     let frameID: LibraryFrame.ID
     @ObservationIgnored private let library: FrameCatalog
     @ObservationIgnored private let scheduler: RenderQueue
@@ -1041,6 +1135,7 @@ final class OpenFrameSession {
         }
         if frame?.isDouble == true { next = next.asDoubleLook }
         guard next != edit || pieceMoved else { return }
+        if lightSolveState != .idle, pieceMoved || !sameLightRecipe(as: next) { cancelLightSolve() }
         // The picture under the placement moves on: a measurement that is out
         // is of another (`measure`).
         if pieceMoved || !ChangeDescriber.layers(from: edit.withoutPlacement, to: next.withoutPlacement).isEmpty { turns &+= 1 }
@@ -1367,6 +1462,7 @@ final class OpenFrameSession {
     /// leaves behind is the frame's kept develop — its last picture when that
     /// is of the edit as it stands, a develop in the queue when it is not.
     private func close() {
+        cancelLightSolve()
         landMoving()
         landMovingLayers()
         if layerMoving { layerMoving = false; Layer2Copies.shared.release(frameID) }

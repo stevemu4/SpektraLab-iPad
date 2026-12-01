@@ -55,7 +55,11 @@ struct MacMetadataPicker: View {
                 Image(systemName: "chevron.down").font(MacMetric.font(8, .semibold)).foregroundStyle(Theme.dim)
             }
             .padding(.horizontal, MacMetric.pt(3))
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            .frame(minWidth: 48, minHeight: 44)
+            #else
             .frame(minHeight: MacMetric.pt(24))
+            #endif
             .contentShape(Rectangle())
         }
         .menuIndicator(.hidden)

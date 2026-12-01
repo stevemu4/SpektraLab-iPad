@@ -11,6 +11,32 @@ enum Theme {
 
     // MARK: colours (gen.py's names in the comments)
 
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    static let background = ground(dark: AppBackground.darkDefault, light: AppBackground.lightDefault)
+    static let card = ground(dark: 0x303030, light: 0xE6E6E6)
+    static let plot = ground(dark: 0x202020, light: 0xFAFAFA)
+    static let sheet = Color(uiColor: .systemGroupedBackground)
+    static let rule = Color(uiColor: .separator)
+    static let field = Color(uiColor: .secondarySystemFill)
+    static let panel = ground(dark: 0x242424, light: 0xFFFFFF)
+    static let text = Color(uiColor: .label)
+    static let secondaryText = Color(uiColor: .secondaryLabel)
+    static let dim = secondaryText
+    static let faint = secondaryText
+    // Keep blue legible as a text link as well as a fill under its inverse label.
+    static let accent = Color(uiColor: UIColor { traits in
+        let dark = traits.userInterfaceStyle == .dark
+        if traits.accessibilityContrast == .high { return UIColor(hex: dark ? 0x9CCBFF : 0x00448D) }
+        return UIColor(hex: dark ? 0x79B8FF : 0x005BBD)
+    })
+    static let selection = Color(uiColor: .label)
+    static let onSelection = tone(dark: 0x101010, light: 0xFFFFFF)
+    static let selectionFrame = Color(uiColor: .label)
+    static let danger = Color(uiColor: .systemRed)
+    /// The photographic surround stays achromatic, including when a custom page colour is selected.
+    static let canvas = Color(hex: 0x1E1E1E)
+    static let glassFallback = tone(dark: 0x2C2C2E, light: 0xFFFFFF)
+    #else
     /// `BG` — the page. The host's ground is black, not the desktop's grey
     /// canvas surround: an OLED page under a photograph. A Mac's and a window's
     /// is a dark blue-grey (`tone`): the owner, 2026-10-24, "the current black
@@ -50,6 +76,7 @@ enum Theme {
     static let selectionFrame = tone(dark: 0xFAF8F4, light: 0x1C1E22)
     /// `DANGER` — remove, missing, not connected.
     static let danger = tone(dark: 0xE8796B, light: 0xC4473A)
+    #endif
     /// The Latitude meter (the desktop's v4 graph).
     static let latitudeInside = tone(dark: 0x9C9C9A, light: 0x8C9096)
     static let latitudeInsideEdge = tone(dark: 0xD6D5D2, light: 0x5B5F66)
@@ -105,6 +132,13 @@ enum Theme {
     // MARK: metrics (points; the drawings are 1 unit = 1 pt)
 
     enum Metric {
+        static func controlHeight(_ desktopHeight: CGFloat) -> CGFloat {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            max(44, desktopHeight)
+            #else
+            desktopHeight
+            #endif
+        }
         /// The drawings' page: reference device. A layout may assume nothing
         /// wider or narrower than a host; it must not assume exactly this.
         static let designWidth: CGFloat = 393
@@ -207,3 +241,37 @@ extension View {
         opacity(enabled ? 1 : Theme.disabledOpacity).allowsHitTesting(enabled)
     }
 }
+
+#if os(iOS) && !targetEnvironment(macCatalyst)
+private struct PadGlass<Surface: Shape>: ViewModifier {
+    let shape: Surface
+    let interactive: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        Group {
+            if reduceTransparency {
+                content.background(Theme.glassFallback, in: shape)
+            } else if #available(iOS 26.0, *) {
+                content.glassEffect(.regular.interactive(interactive), in: shape)
+            } else {
+                content.background(.regularMaterial, in: shape)
+            }
+        }
+        .overlay {
+            if contrast == .increased || reduceTransparency {
+                shape.stroke(contrast == .increased ? Theme.text.opacity(0.65) : Theme.rule, lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+extension View {
+    /// Apply to one floating control or to its group, with the content supplied before the effect.
+    func padGlass<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
+        modifier(PadGlass(shape: shape, interactive: interactive))
+    }
+}
+#endif

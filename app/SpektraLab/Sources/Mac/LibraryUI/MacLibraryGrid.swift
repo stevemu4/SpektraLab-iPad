@@ -47,6 +47,10 @@ struct MacLibraryGrid: View {
     /// Nil: the bar shows no Crop.
     var crop: ((MacImage) -> Void)? = nil
 
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    var touchSelection: Bool? = nil
+    #endif
+
     @Environment(AppRouter.self) private var router
     @Environment(FrameCatalog.self) private var library
     @Environment(AppServices.self) private var model
@@ -58,7 +62,17 @@ struct MacLibraryGrid: View {
     /// Why *New Catalog…* on the empty library did not make one.
     @State private var notMade: String?
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if let selecting = touchSelection {
+            PadLibraryContactSheet(store: store, rows: rows, browser: browser, selecting: selecting, menu: menu)
+        } else { desktopGrid }
+        #else
+        desktopGrid
+        #endif
+    }
+
+    private var desktopGrid: some View {
         VStack(spacing: 0) {
             switch bar {
             case .full: header
@@ -897,12 +911,9 @@ struct MacBrowserCell: View {
     let line: CGFloat
     let selected: Bool
     var focused = false
-    @Environment(FrameCatalog.self) private var library
-    @Environment(AppServices.self) private var model
-
     var body: some View {
         VStack(spacing: 0) {
-            shown.frame(width: picture.width, height: picture.height)
+            MacBrowserThumbnail(image: image, picture: picture).frame(width: picture.width, height: picture.height)
                 .frame(width: side, height: side)
             MacBadgeLine(image: image).frame(width: side, height: line)
         }
@@ -917,7 +928,15 @@ struct MacBrowserCell: View {
         .contentShape(Rectangle())
     }
 
-    @ViewBuilder private var shown: some View {
+}
+
+struct MacBrowserThumbnail: View {
+    let image: MacImage
+    let picture: CGSize
+    @Environment(FrameCatalog.self) private var library
+    @Environment(AppServices.self) private var model
+
+    @ViewBuilder var body: some View {
         if let id = image.develop?.frameID, let kept = library.frame(id) {
             let frame = MacShownFrame.of(kept, model: model)
             FrameView(frame: frame, pointSize: max(picture.width, picture.height), contentMode: .fit)

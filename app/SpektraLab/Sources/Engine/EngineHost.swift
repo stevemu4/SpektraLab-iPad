@@ -313,6 +313,10 @@ final class EngineHost: FrameSource, @unchecked Sendable {
     /// and the copy of a kept decode it lays them into — a card's of the strip's, the page's of its own. 0 without marks.
     func baseBytes(_ job: RenderJob) -> UInt64 {
         guard let r = request(job.id), let base = r.base else { return 0 }
+        if job.kind == .lightSolve {
+            let meter = job.pricedOpen.scaled(toLongEdge: WatermarkComposite.meterSide)
+            return UInt64(meter.width * meter.height) * 16
+        }
         let copies: Bool
         switch r.purpose {
         case .canvas, .card: copies = true
@@ -472,6 +476,10 @@ final class EngineHost: FrameSource, @unchecked Sendable {
             if case .canvas = r.purpose { keepBaseSource(r.keepsBaseSource ? (r.decodeKey, frame) : nil) }
             return said
         }
+        if job.kind == .lightSolve {
+            guard let clean = cleanMeterFrame(said) else { throw EngineError.failed("The meter returned no reading.") }
+            return clean
+        }
         if case .canvas = r.purpose {
             // The page's: this decode kept clean, the marks laid into the job's own copy of it.
             keepBaseSource((r.decodeKey, frame))
@@ -564,10 +572,15 @@ final class EngineHost: FrameSource, @unchecked Sendable {
     /// side (the frame itself where it is no larger), opened in a session of its own (`SpkEngine.meterOnQueue`) with this
     /// job's wire, its own exposure, film edge and date off. Nil where it cannot be read.
     private func meterAlone(_ frame: DecodedFrame, wire: [String: ParamValue]) -> Double? {
-        guard let engine, frame.channels == 4 else { return nil }
-        let alone = WatermarkComposite.meterWire(wire)
+        guard let engine, let clean = cleanMeterFrame(frame) else { return nil }
+        return try? engine.meterOnQueue(clean, wire: WatermarkComposite.meterWire(wire))
+    }
+
+    /// The same sampling for a marked photograph's automatic exposure and its explicit light reading.
+    private func cleanMeterFrame(_ frame: DecodedFrame) -> DecodedFrame? {
+        guard frame.channels == 4 else { return nil }
         let side = WatermarkComposite.meterSide
-        guard frame.size.longEdge > side else { return try? engine.meterOnQueue(frame, wire: alone) }
+        guard frame.size.longEdge > side else { return frame }
         let small = frame.size.scaled(toLongEdge: side)
         guard let buffer = device.makeBuffer(length: small.width * small.height * 16, options: .storageModeShared) else { return nil }
         var from = vImage_Buffer(data: frame.buffer.contents(), height: vImagePixelCount(frame.size.height),
@@ -575,7 +588,7 @@ final class EngineHost: FrameSource, @unchecked Sendable {
         var to = vImage_Buffer(data: buffer.contents(), height: vImagePixelCount(small.height), width: vImagePixelCount(small.width),
                                rowBytes: small.width * 16)
         guard vImageScale_ARGBFFFF(&from, &to, nil, vImage_Flags(kvImageHighQualityResampling)) == kvImageNoError else { return nil }
-        return try? engine.meterOnQueue(DecodedFrame(buffer: buffer, size: small, channels: 4), wire: alone)
+        return DecodedFrame(buffer: buffer, size: small, channels: 4)
     }
 
     /// A decode's word as a job's record carries it. The RAW decoder names its
@@ -645,6 +658,7 @@ final class EngineHost: FrameSource, @unchecked Sendable {
     /// (`SpkEngine.open` asks after it), so the engine's meter never reads the mark.
     func params(_ job: RenderJob) -> [String: ParamValue] {
         guard let r = request(job.id) else { return [:] }
+        if job.kind == .lightSolve, r.base != nil { return WatermarkComposite.meterWire(r.wire) }
         guard r.base != nil, WatermarkComposite.meters(r.wire) else { return r.wire }
         lock.lock(); let reading = baseReadings[Self.meterKey(r)]; lock.unlock()
         return WatermarkComposite.metered(r.wire, reading: reading)

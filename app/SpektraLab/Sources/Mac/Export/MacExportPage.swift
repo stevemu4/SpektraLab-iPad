@@ -28,6 +28,121 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+#if os(iOS) && !targetEnvironment(macCatalyst)
+struct PadSaveToPhotos: View {
+    let frameID: LibraryFrame.ID
+    @Environment(AppRouter.self) private var router
+    @Environment(AppServices.self) private var model
+    @Environment(AppSettings.self) private var settings
+    @State private var phase: Phase = .permission
+    @State private var attempt = 0
+    @State private var cancelled = false
+
+    private enum Phase: Equatable {
+        case permission, render, adding, saved, denied, failed(String)
+    }
+
+    private var current: Bool { !cancelled && router.sheets.last == .saveToPhotos(frameID) }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Spacer(minLength: 0)
+            switch phase {
+            case .saved:
+                Label(L("Saved to Photos"), systemImage: "checkmark.circle.fill")
+                    .accessibilityIdentifier("ipad.photos.status")
+            case .denied, .failed:
+                Text(message).multilineTextAlignment(.center).accessibilityIdentifier("ipad.photos.status")
+            default:
+                ProgressView()
+                Text(phase == .render ? L("Exporting") : L("Saving to Photos…"))
+                    .accessibilityIdentifier("ipad.photos.status")
+            }
+            if let name = model.library.frame(frameID)?.stem {
+                Text(name).font(.subheadline).foregroundStyle(Theme.secondaryText).lineLimit(1).truncationMode(.middle)
+            }
+            HStack(spacing: 12) {
+                if phase == .saved {
+                    Button { close() } label: { action(L("Done")) }
+                        .accessibilityIdentifier("ipad.photos.done").keyboardShortcut(.defaultAction)
+                } else if phase != .adding {
+                    Button { close() } label: { action(L("Cancel")) }
+                        .accessibilityIdentifier("ipad.photos.cancel").keyboardShortcut(.cancelAction)
+                    if phase == .denied, let url = URL(string: UIApplication.openSettingsURLString) {
+                        Link(destination: url) { action(L("Settings")) }
+                    }
+                    if canRetry {
+                        Button { phase = .permission; attempt += 1 } label: { action(L("Retry")) }
+                            .accessibilityIdentifier("ipad.photos.retry")
+                    }
+                }
+            }.buttonStyle(.plain)
+            Spacer(minLength: 0)
+        }
+        .padding(20).font(.headline).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .interactiveDismissDisabled()
+        .task(id: attempt) { await save() }
+    }
+
+    private func action(_ title: String) -> some View {
+        Text(title).padding(.horizontal, 12).frame(minWidth: 48, minHeight: 44)
+            .background(Theme.card, in: Capsule()).contentShape(Capsule())
+    }
+
+    private var canRetry: Bool {
+        switch phase { case .failed, .denied: true; default: false }
+    }
+
+    private var message: String {
+        if case .failed(let reason) = phase { return reason }
+        return L("Allow SpektraLab to add photos in Settings.")
+    }
+
+    private func close() {
+        guard current else { return }
+        cancelled = true
+        router.dismissSheet()
+    }
+
+    @MainActor private func save() async {
+        guard current, phase == .permission else { return }
+        guard let session = model.openSession(frameID), model.library.frame(frameID) != nil else {
+            phase = .failed(L("This picture cannot be opened")); return
+        }
+        if let why = LayerRules.refusal(session.layerPiece, has: { model.library.frame($0) != nil }) {
+            phase = .failed(why); return
+        }
+        let recipe = ExportRecipe.opening(settings.recipe)
+        guard let access = await PadPhotoLibrary.requestAddAccess() else {
+            if current { phase = .denied }
+            return
+        }
+        guard current, !Task.isCancelled else { return }
+        phase = .render
+        do {
+            let outcome = try await model.exporter.withRenderedPhoto(frameID, recipe: recipe) { file in
+                guard current, !Task.isCancelled else { throw CancellationError() }
+                phase = .adding
+                return await PadPhotoLibrary.save(file, named: file.lastPathComponent, access: access)
+            }
+            guard current else { return }
+            switch outcome {
+            case .saved, .savedWithoutAlbum: phase = .saved
+            case .denied: phase = .denied; return
+            case .failed(let why): phase = .failed(why); return
+            }
+            UIAccessibility.post(notification: .announcement, argument: L("Saved to Photos"))
+            try await Task.sleep(for: .seconds(2))
+            close()
+        } catch is CancellationError {
+            if current { close() }
+        } catch {
+            if current { phase = .failed(error.localizedDescription) }
+        }
+    }
+}
+#endif
+
 struct MacExportPage: View {
     /// One picture of the page: the library's row (or a frame's, made into one), its frame, and why it has
     /// none where it has none.
@@ -164,6 +279,7 @@ private struct MacExportScreen: View {
     #if os(iOS) && !targetEnvironment(macCatalyst)
     /// The iPad: every file put in the folder goes into Photos too (`PadPhotoLibrary`).
     @AppStorage(PadPhotoLibrary.exportKey) private var padToPhotos = true
+    @State private var showsExportOptions = false
     #endif
     @State private var sharing: [URL] = []
     /// The picture shown's file, estimated (`measureEstimate`); nil while it is worked out.
@@ -176,11 +292,17 @@ private struct MacExportScreen: View {
 
     var body: some View {
         let binding = Binding(get: { recipe ?? opening }, set: { recipe = $0 })
-        HStack(spacing: 0) {
+        Group {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            padLayout(binding)
+            #else
+            HStack(spacing: 0) {
             column(binding)
                 .frame(width: WindowLayout.columnWidth)
             Rectangle().fill(Theme.wall).frame(width: 1).ignoresSafeArea()
             preview
+            }
+            #endif
         }
         .background(Theme.background.ignoresSafeArea())
         .appColorScheme()
@@ -232,6 +354,176 @@ private struct MacExportScreen: View {
         }
         return r
     }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    private func padLayout(_ recipe: Binding<ExportRecipe>) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 14) {
+                Button(action: done) {
+                    Image(systemName: "xmark").font(.body.weight(.semibold))
+                        .frame(width: 48, height: 48).padGlass(in: Circle(), interactive: true).contentShape(Rectangle())
+                }
+                .accessibilityLabel(L("Close")).accessibilityIdentifier("ipad.export.close")
+                Text(L("Export")).font(.title2.bold())
+                Spacer()
+                Text(subtitle).font(.subheadline).foregroundStyle(Theme.secondaryText)
+                    .lineLimit(1).truncationMode(.middle)
+            }
+            .padding(.horizontal, 16).frame(minHeight: 64)
+            .background(Theme.background)
+            GeometryReader { geo in
+                if geo.size.width >= 850 && geo.size.width > geo.size.height {
+                    HStack(spacing: 0) {
+                        padProof
+                        Divider()
+                        padExportForm(recipe).frame(width: min(390, geo.size.width * 0.39))
+                    }
+                } else {
+                    VStack(spacing: 0) {
+                        padProof.frame(height: geo.size.height * 0.32)
+                        Divider()
+                        padExportForm(recipe)
+                    }
+                }
+            }
+        }
+        .foregroundStyle(Theme.text)
+        .buttonStyle(.plain)
+    }
+
+    private var padProof: some View {
+        VStack(spacing: 0) {
+            let i = focus ?? 0
+            BrowserViewerSplit(image: pictures.indices.contains(i) ? pictures[i].image : nil,
+                               open: { _ in }, showsInfo: false)
+            if pictures.count > 1 {
+                HStack(spacing: 10) {
+                    Button { focus = max(0, i - 1) } label: {
+                        Image(systemName: "chevron.left").frame(width: 48, height: 48)
+                    }
+                    .accessibilityLabel(L("Previous")).disabled(i <= 0)
+                    Text(L("\(i + 1) of \(pictures.count)")).font(.subheadline.monospacedDigit())
+                    Button { focus = min(pictures.count - 1, i + 1) } label: {
+                        Image(systemName: "chevron.right").frame(width: 48, height: 48)
+                    }
+                    .accessibilityLabel(L("Next")).disabled(i + 1 >= pictures.count)
+                }.foregroundStyle(Theme.text).padGlass(in: Capsule()).padding(.vertical, 5)
+                    .frame(maxWidth: .infinity).background(Theme.background)
+            }
+        }
+        .background(Theme.canvas)
+        .onChange(of: focus, initial: true) { _, i in
+            if let i, pictures.indices.contains(i) { want(pictures[i]) }
+        }
+        .environment(\.gamutProof, CanvasGamut((recipe ?? opening).colour))
+    }
+
+    @ViewBuilder private func padExportForm(_ recipe: Binding<ExportRecipe>) -> some View {
+        if choosingSize {
+            ExportSizePage(frames: frames, size: recipe.size, backTitle: L("Export")) { choosingSize = false }
+        } else {
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(L("Save to")).font(.headline)
+                        HStack(spacing: 8) {
+                            ForEach(ExportRecipe.Destination.allCases, id: \.self) { dest in
+                                let active = recipe.wrappedValue.destination == dest
+                                Button { recipe.wrappedValue.destination = dest } label: {
+                                    Label(dest.shownTitle, systemImage: dest == .files ? "folder" : "square.and.arrow.up")
+                                        .font(.body.weight(.medium))
+                                        .frame(maxWidth: .infinity, minHeight: 48)
+                                        .foregroundStyle(active ? Theme.onSelection : Theme.text)
+                                        .background(active ? Theme.selection : Theme.card,
+                                                    in: RoundedRectangle(cornerRadius: 12))
+                                }
+                                .accessibilityAddTraits(active ? .isSelected : [])
+                            }
+                        }
+                        if recipe.wrappedValue.destination == .files {
+                            Toggle(isOn: $padToPhotos) {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "photo.on.rectangle").font(.title3).accessibilityHidden(true)
+                                    Text(L("Also save to Photos")).font(.body.weight(.semibold))
+                                    Spacer()
+                                    Image(systemName: padToPhotos ? "checkmark.circle.fill" : "circle")
+                                        .font(.title2).foregroundStyle(padToPhotos ? Theme.text : Theme.dim)
+                                        .accessibilityHidden(true)
+                                }
+                                .padding(.horizontal, 12).frame(minHeight: 48)
+                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
+                                .contentShape(Rectangle())
+                            }
+                            .toggleStyle(.button).buttonStyle(.plain)
+                            .accessibilityHint(L("Full access places exports in the SpektraLab album."))
+                            .accessibilityIdentifier("ipad.export.photos")
+                            folderRow.background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
+                        }
+                        Divider()
+                        Menu {
+                            Picker(L("Format"), selection: recipe.format) {
+                                ForEach(ExportRecipe.Format.allCases, id: \.self) { Text($0.title).tag($0) }
+                            }
+                        } label: { optionRow(L("Format"), recipe.wrappedValue.format.title, icon: "chevron.up.chevron.down") }
+                        Button { choosingSize = true } label: {
+                            optionRow(L("Size"), ExportWords.short(recipe.wrappedValue.size), icon: "chevron.right")
+                        }
+                        Button { showsExportOptions.toggle() } label: {
+                            optionRow(L("Export options"), "", icon: showsExportOptions ? "chevron.up" : "chevron.down")
+                        }
+                        .accessibilityIdentifier("ipad.export.options")
+                        if showsExportOptions { padAdvanced(recipe) }
+                    }
+                    .padding(20).disabled(busy)
+                }
+                if run.photosSaved > 0 {
+                    Text(L("Saved to Photos: \(run.photosSaved).") + (run.photosOutsideAlbum > 0
+                        ? " " + L("\(run.photosOutsideAlbum) saved outside the SpektraLab album.") : ""))
+                        .font(.footnote).padding(.horizontal)
+                }
+                if let issue = run.photosProblem {
+                    Text(L("\(run.photosMissed) saved only in the export folder.") + " " + issue)
+                        .font(.footnote).padding(.horizontal)
+                }
+                footer(recipe.wrappedValue)
+            }
+            .background(Theme.background)
+        }
+    }
+
+    private func optionRow(_ label: String, _ value: String, icon: String) -> some View {
+        HStack(spacing: 12) {
+            Text(label).font(.body.weight(.medium))
+            Spacer()
+            Text(value).foregroundStyle(Theme.secondaryText)
+            Image(systemName: icon).font(.footnote.weight(.semibold)).foregroundStyle(Theme.dim)
+        }
+        .frame(minHeight: 46).contentShape(Rectangle())
+    }
+
+    private func padAdvanced(_ recipe: Binding<ExportRecipe>) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if recipe.wrappedValue.format.takesQuality {
+                HStack { Text(L("Quality")); Spacer(); Text(verbatim: "\(recipe.wrappedValue.quality)") }
+                Slider(value: Binding(get: { Double(recipe.wrappedValue.quality) },
+                                      set: { recipe.wrappedValue.quality = Int($0) }), in: 1...100, step: 1)
+                    .frame(minHeight: 44).tint(Theme.accent).accessibilityLabel(L("Quality"))
+            }
+            Menu {
+                Picker(L("Colour"), selection: recipe.colour) {
+                    ForEach(ExportRecipe.Colour.allCases, id: \.self) { Text($0.fullName).tag($0) }
+                }
+            } label: { optionRow(L("Colour"), recipe.wrappedValue.colour.rawValue, icon: "chevron.up.chevron.down") }
+            if recipe.wrappedValue.mayBand { Text(L("In 8 bits ProPhoto can band in smooth tones")).font(.footnote) }
+            Text(L("Recipe")).font(.headline)
+            RecipeChips(recipe: recipe, admit: { ExportRecipe.opening($0) }, wraps: true)
+            Text(L("Naming")).font(.headline)
+            ExportNamingBox(recipe: recipe, sample: sampleName(recipe.wrappedValue))
+            ExportEstimateRow(bytes: estimate, of: frames.count > 1 ? shown?.stem : nil)
+        }
+        .task(id: estimateKey(recipe.wrappedValue)) { await measureEstimate(recipe.wrappedValue) }
+    }
+    #endif
 
     // MARK: the column
 
@@ -316,20 +608,6 @@ private struct MacExportScreen: View {
                 GroupBox(radius: 14) { folderRow }
                     .padding(.horizontal, Theme.Metric.margin)
                     .padding(.top, 10)
-                #if os(iOS) && !targetEnvironment(macCatalyst)
-                GroupBox(radius: 14) { padPhotosRow }
-                    .padding(.horizontal, Theme.Metric.margin)
-                    .padding(.top, 10)
-                if run.photosSaved > 0 {
-                    Note(L("Saved to Photos: \(run.photosSaved).")
-                         + (run.photosOutsideAlbum > 0 ? " " + L("\(run.photosOutsideAlbum) saved outside the SpektraLab album.") : ""))
-                        .padding(.horizontal, 20).padding(.top, 8)
-                }
-                if let problem = run.photosProblem {
-                    Note(L("\(run.photosMissed) saved only in the export folder.") + " " + problem)
-                        .padding(.horizontal, 20).padding(.top, 8)
-                }
-                #endif
             }
             Note(L("Every size develops again from the original. ")
                  + (FeatureFlags.backgroundFinish ? L("You can leave the app while it works.")
@@ -340,22 +618,6 @@ private struct MacExportScreen: View {
         }
     }
 
-    #if os(iOS) && !targetEnvironment(macCatalyst)
-    /// The iPad: "Also save to Photos", into the SpektraLab album.
-    private var padPhotosRow: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(L("Also save to Photos")).font(Theme.Font.ui(14, .semibold)).foregroundStyle(Theme.text)
-                Text(L("Full access places exports in the SpektraLab album.")).font(Theme.Font.ui(11.5, .medium)).foregroundStyle(Theme.dim)
-            }
-            Spacer(minLength: 8)
-            SpkToggle(isOn: $padToPhotos)
-                .accessibilityLabel(L("Also save to Photos"))
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-    }
-    #endif
 
     /// The folder the batch goes into: chosen once, kept for the next.
     private var folderRow: some View {
@@ -396,14 +658,27 @@ private struct MacExportScreen: View {
                     if run.isRunning { run.stop() } else { exporter.stop() }
                 }
             } else {
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                if run.isFinished, run.problems.isEmpty, !run.wasStopped,
+                   run.saved == frames.count, run.recipe == recipe {
+                    CapsuleButton(title: L("Done"), height: 48, action: done)
+                        .accessibilityIdentifier("ipad.export.done")
+                } else {
+                    CapsuleButton(title: buttonTitle(recipe), height: 48, enabled: !frames.isEmpty) { start(recipe) }
+                        .accessibilityIdentifier("ipad.export.run")
+                }
+                #else
                 CapsuleButton(title: buttonTitle(recipe), height: 48, enabled: !frames.isEmpty) { start(recipe) }
+                #endif
             }
         }
-        .padding(.horizontal, Theme.Metric.margin)
-        .padding(.top, 12)
-        .padding(.bottom, 16)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 12)
+        #else
+        .padding(.horizontal, Theme.Metric.margin).padding(.top, 12).padding(.bottom, 16)
         .background(Theme.background)
         .overlay(alignment: .top) { Rectangle().fill(Theme.wall).frame(height: 1) }
+        #endif
     }
 
     /// "Exporting  3 of 12", the bar, the picture under way; when it has ended, what it came to; and every
@@ -519,7 +794,11 @@ private struct MacExportScreen: View {
         }
         let out = exporter.outputSize(frame, recipe)
         let held: String = switch exporter.limit(frame, recipe) {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        case .device?: L(", this iPad's limit")
+        #else
         case .device?: L(", this Mac's limit")
+        #endif
         case nil: ""
         }
         return out.text + Fmt.dot + Fmt.megapixels(out.megapixels) + held

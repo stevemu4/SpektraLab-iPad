@@ -102,7 +102,7 @@ struct ExportNamingBox: View {
                     .fixedSize()
                 Spacer(minLength: 8)
                 SegmentedSwitch(options: ExportRecipe.Naming.separators, selection: $recipe.naming.separator,
-                                title: Self.separatorTitle, segmentWidth: 58)
+                                title: Self.separatorTitle, segmentWidth: 58, height: Theme.Metric.controlHeight(28))
             }
             .padding(.horizontal, 14)
             .frame(minHeight: 46)
@@ -136,7 +136,7 @@ struct ExportNamingBox: View {
                         .lineLimit(1).fixedSize()
                 }
                 .padding(.horizontal, 12)
-                .frame(height: 28)
+                .frame(height: Theme.Metric.controlHeight(28))
                 .background(Capsule().fill(on ? Theme.selection : Theme.field))
                 .contentShape(Capsule())
         }

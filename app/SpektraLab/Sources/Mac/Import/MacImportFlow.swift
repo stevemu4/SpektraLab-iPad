@@ -286,7 +286,18 @@ private struct MacImportPage: View {
     private var library: MacLibraryBrowser { MacLibraryBrowser.shared }
     private static let columnWidth: CGFloat = 290
 
-    var body: some View {
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    @State private var omitted = Set<MacImage.ID>()
+    @State private var showsOptions = false
+    @State private var pendingPicker: MacImportPicker?
+    @State private var partialFailure: String?
+    @State private var retryRows: [MacImage] = []
+    #endif
+
+    @ViewBuilder private var pageLayout: some View {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        padLayout
+        #else
         VStack(spacing: 0) {
             titleBar
             Rectangle().fill(Theme.wall).frame(height: 1)
@@ -300,11 +311,16 @@ private struct MacImportPage: View {
             Rectangle().fill(Theme.wall).frame(height: 1)
             bottomBar
         }
-        .background(Theme.background.ignoresSafeArea())
         .background { keys }
         .macPageActions(confirmTitle: session.importTitle, confirmEnabled: session.canImport && !choosingSources && !panelShown,
                         cancelEnabled: session.progress == nil && !choosingSources && !panelShown,
                         confirm: { Task { if await session.run() != nil { done() } } }, cancel: cancel)
+        #endif
+    }
+
+    var body: some View {
+        pageLayout
+        .background(Theme.background.ignoresSafeArea())
         .onChange(of: naming) { _, on in browser.typing = on }
         .onChange(of: panelShown) { _, up in session.finderUp = up || choosingSources }
         // A drop on the page, or on the window while the page is up: what was dropped joins the picks.
@@ -540,11 +556,18 @@ struct MacImportDropNote: View {
             }
         }
         .padding(.horizontal, MacMetric.pt(28)).padding(.vertical, MacMetric.pt(18))
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 18))
+        .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Theme.rule, lineWidth: 1) }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.selectionFrame, style: StrokeStyle(lineWidth: 2, dash: [8, 6])).padding(8) }
+        #else
         .background(Theme.panel.opacity(0.96), in: RoundedRectangle(cornerRadius: MacMetric.pt(12), style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: MacMetric.pt(12), style: .continuous).strokeBorder(Theme.accent, lineWidth: 1.5))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.opacity(0.3))
         .overlay(Rectangle().strokeBorder(Theme.accent, lineWidth: 2))
+        #endif
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -1097,3 +1120,194 @@ struct MacImportButtonStyle: ButtonStyle {
             .contentShape(Rectangle())
     }
 }
+
+#if os(iOS) && !targetEnvironment(macCatalyst)
+private extension MacImportPage {
+    /// A tap includes or excludes one of the files already chosen in Photos or Files. Clearing the last
+    /// picture leaves the confirmation disabled; the desktop importer's implicit “all” is never used.
+    var padLayout: some View {
+        let eligible = session.rows.filter { !session.isExcluded($0.id) }
+        let chosen = eligible.filter { !omitted.contains($0.id) }
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("Import Images")).font(.title2.bold())
+                    Text(session.destinationSource?.name ?? session.newCatalogName).font(.subheadline)
+                        .lineLimit(1).truncationMode(.middle).foregroundStyle(Theme.secondaryText)
+                }.accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                Button { showsOptions = true } label: {
+                    Label(L("Import Options"), systemImage: "slider.horizontal.3").padding(.horizontal, 12)
+                        .frame(minHeight: 44).padGlass(in: Capsule(), interactive: true).contentShape(Rectangle())
+                }.disabled(session.progress != nil).accessibilityIdentifier("pad.import.options")
+            }.padding(.horizontal, 20).padding(.vertical, 10)
+            if session.rows.isEmpty {
+                Spacer()
+                if session.scanning || session.readingHeaders || session.picked.isEmpty {
+                    ProgressView().tint(Theme.secondaryText).frame(maxWidth: .infinity)
+                } else {
+                    Text(L("No pictures were found.")).frame(maxWidth: .infinity).foregroundStyle(Theme.secondaryText)
+                }
+                Spacer()
+            } else {
+                GeometryReader { geo in
+                    let gap: CGFloat = 12
+                    let width = max(1, geo.size.width - 40)
+                    let count = max(1, Int((width + gap) / (152 + gap)))
+                    let side = max(1, floor((width - CGFloat(count - 1) * gap) / CGFloat(count)))
+                    ScrollView {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap), count: count), spacing: 16) {
+                            ForEach(session.rows) { image in
+                                let duplicate = session.isExcluded(image.id)
+                                let selected = !duplicate && !omitted.contains(image.id)
+                                Button {
+                                    if selected { omitted.insert(image.id) } else { omitted.remove(image.id) }
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        PadPhotoTile(image: image, side: side, selected: selected)
+                                        Text(image.fileName).font(.subheadline).lineLimit(1).truncationMode(.middle)
+                                        if duplicate { Text(L("Already Imported")).font(.caption).foregroundStyle(Theme.secondaryText) }
+                                    }
+                                }
+                                .buttonStyle(.plain).disabled(duplicate || session.progress != nil)
+                                .opacity(duplicate ? 0.6 : 1).accessibilityLabel(image.fileName)
+                                .accessibilityValue(duplicate ? L("Already Imported") : "")
+                                .accessibilityAddTraits(selected ? .isSelected : []).accessibilityIdentifier("pad.import.cell")
+                            }
+                        }.padding(.horizontal, 20).padding(.vertical, 16)
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                if let p = session.progress {
+                    ProgressView(value: Double(p.done), total: Double(max(p.total, 1))) { Text(Self.words(p)) }
+                        .tint(Theme.secondaryText).padding(.horizontal, 12)
+                } else if let why = session.problem ?? session.notReady {
+                    if !session.scanning, !session.readingHeaders, !session.picked.isEmpty {
+                        Text(L(shown: why)).font(.subheadline).foregroundStyle(Theme.secondaryText)
+                    }
+                } else if session.scanning || session.readingHeaders || session.loadingExisting {
+                    ProgressView().controlSize(.small).tint(Theme.secondaryText).padding(.horizontal, 12)
+                } else if chosen.isEmpty, !session.rows.isEmpty {
+                    Text(eligible.isEmpty ? L("Already Imported") : L("No photos selected"))
+                        .font(.subheadline).foregroundStyle(Theme.secondaryText)
+                }
+                HStack(spacing: 10) {
+                    if session.progress != nil {
+                        Button { session.stopAsked = true } label: { touchText(L("Stop")) }.disabled(session.stopAsked)
+                    } else {
+                        Button(action: cancel) { touchText(L("Cancel")) }.accessibilityIdentifier("pad.import.cancel")
+                    }
+                    if eligible.count > 1 {
+                        Button {
+                            if chosen.count == eligible.count { omitted.formUnion(eligible.map(\.id)) }
+                            else { omitted.subtract(eligible.map(\.id)) }
+                        } label: { touchText(chosen.count == eligible.count ? L("Select None") : L("Select All")) }
+                        .disabled(session.progress != nil)
+                    }
+                    Spacer(minLength: 0)
+                    Button { confirmPad(chosen) } label: {
+                        Text(L("Import \(chosen.count.formatted()) Selected")).font(.headline).foregroundStyle(Theme.onSelection)
+                            .padding(.horizontal, 18).frame(minHeight: 46).background(Theme.accent, in: Capsule()).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).disabled(!session.canImport || session.loadingExisting || chosen.isEmpty)
+                    .opacity(session.canImport && !session.loadingExisting && !chosen.isEmpty ? 1 : 0.45)
+                    .accessibilityIdentifier("mac.import.go")
+                }
+            }
+            .padding(6).frame(maxWidth: 680)
+            .padGlass(in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16).padding(.vertical, 8)
+        }.foregroundStyle(Theme.text)
+        .sheet(isPresented: $showsOptions, onDismiss: {
+            if let picker = pendingPicker { pendingPicker = nil; ask(picker) }
+        }) { padOptions }
+        .alert(L("Import Images"), isPresented: Binding(get: { partialFailure != nil }, set: { if !$0 { partialFailure = nil } })) {
+            if !retryRows.isEmpty { Button(L("Retry")) { confirmPad(retryRows) } }
+            Button(L("Done")) { done() }
+        } message: { Text(partialFailure ?? "") }
+    }
+
+    func touchText(_ title: String) -> some View {
+        Text(title).padding(.horizontal, 10).frame(minWidth: 48, minHeight: 46)
+            .foregroundStyle(Theme.text).contentShape(Rectangle())
+    }
+
+    func confirmPad(_ images: [MacImage]) {
+        guard session.canImport, !images.isEmpty else { return }
+        Task {
+            guard let result = await session.run(images) else { return }
+            if result.failed.isEmpty { done() } else {
+                let failures = result.failed.sorted { $0.key < $1.key }
+                let names = failures.prefix(3).map { URL(fileURLWithPath: $0.key).lastPathComponent + " — " + L(shown: $0.value) }
+                // A custom copy folder can report a failed destination path. Only retry failures the
+                // importer can identify exactly among these inputs, never the successful photographs.
+                let failedPaths = Set(failures.map { URL(fileURLWithPath: $0.key).standardizedFileURL.path })
+                let identified = images.filter { failedPaths.contains($0.url.standardizedFileURL.path) }
+                retryRows = identified.count == failures.count ? identified : []
+                let summary = names.joined(separator: "\n") + (failures.count > names.count ? "\n… +\(failures.count - names.count)" : "")
+                partialFailure = L("Skipped: \(summary).")
+            }
+        }
+    }
+
+    var padOptions: some View {
+        NavigationStack {
+            Form {
+                Section(L("Import From")) {
+                    Button { pickAfterOptions(.sources) } label: {
+                        LabeledContent(L("Choose…"), value: session.pickedTitle)
+                    }
+                    Toggle(L("Include Subfolders"), isOn: $session.includeSubfolders)
+                    Toggle(L("Exclude Duplicates"), isOn: $session.excludeDuplicates)
+                }
+                Section(L("Import To")) {
+                    Picker(L("Import To"), selection: $session.destination) {
+                        ForEach(session.destinations) { source in Text(source.name).tag(Optional(MacImportSession.Destination.source(source.id))) }
+                        Text(L("New Catalog…")).tag(Optional(MacImportSession.Destination.newCatalog))
+                    }
+                    if let note = session.captureOneNote { Text(note).font(.footnote) }
+                    if session.destination == .newCatalog {
+                        TextField(L("Name"), text: $session.newCatalogName)
+                        Button { pickAfterOptions(.catalogFolder) } label: {
+                            LabeledContent(L("Where"), value: session.newCatalogFolder.lastPathComponent)
+                        }
+                    }
+                    Button { session.placement = .intoLibrary } label: {
+                        HStack { Text(session.intoLibraryTitle); Spacer(); if session.placement == .intoLibrary { Image(systemName: "checkmark") } }
+                    }
+                    Button { pickAfterOptions(.copyFolder) } label: {
+                        HStack {
+                            Text(L("Copy to Folder…")); Spacer()
+                            if session.placement == .copyToFolder { Text(session.copyFolder?.lastPathComponent ?? ""); Image(systemName: "checkmark") }
+                        }
+                    }
+                }
+                if session.formatCounts.count > 1 || session.dayCounts.count > 1 {
+                    Section(L("Filters")) {
+                        ForEach(session.formatCounts, id: \.format) { item in
+                            Toggle(item.format, isOn: Binding(get: { session.formats.contains(item.format) }, set: { on in
+                                if on { session.formats.insert(item.format) } else { session.formats.remove(item.format) }
+                            }))
+                        }
+                        ForEach(session.dayCounts, id: \.day) { item in
+                            Toggle(MacImportColumn.dayTitle(item.day), isOn: Binding(get: { session.days.contains(item.day) }, set: { on in
+                                if on { session.days.insert(item.day) } else { session.days.remove(item.day) }
+                            }))
+                        }
+                    }
+                }
+            }
+            .environment(\.defaultMinListRowHeight, 48)
+            .navigationTitle(L("Import Options")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button { showsOptions = false } label: { Text(L("Done")).frame(minWidth: 48, minHeight: 44).contentShape(Rectangle()) } } }
+        }.presentationDragIndicator(.visible)
+    }
+
+    func pickAfterOptions(_ picker: MacImportPicker) {
+        pendingPicker = picker
+        showsOptions = false
+    }
+}
+#endif

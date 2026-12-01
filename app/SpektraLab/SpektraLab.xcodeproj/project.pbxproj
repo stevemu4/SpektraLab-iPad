@@ -491,6 +491,8 @@
 				"CODE_SIGN_STYLE[sdk=iphoneos*]" = Automatic;
 				"INFOPLIST_FILE[sdk=iphoneos*]" = "build/Info-iPad.plist";
 				"INFOPLIST_FILE[sdk=iphonesimulator*]" = "build/Info-iPad.plist";
+				"INFOPLIST_KEY_UIUserInterfaceStyle[sdk=iphoneos*]" = Automatic;
+				"INFOPLIST_KEY_UIUserInterfaceStyle[sdk=iphonesimulator*]" = Automatic;
 				"IPHONEOS_DEPLOYMENT_TARGET[sdk=macosx*]" = 17.0;
 				"OTHER_LDFLAGS[sdk=iphoneos*]" = ("$(inherited)", "-lsqlite3", "$(PROJECT_DIR)/build/engine-iphoneos/libspektralab_engine.a", "$(PROJECT_DIR)/build/engine-iphoneos/libspklib.a", "-lc++", "-framework", Metal, "-framework", QuartzCore, "-framework", CoreText, "-framework", CoreGraphics, "-framework", Accelerate, "-framework", CoreFoundation);
 				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = ("$(inherited)", "-lsqlite3", "$(PROJECT_DIR)/build/engine-iphonesimulator/libspektralab_engine.a", "$(PROJECT_DIR)/build/engine-iphonesimulator/libspklib.a", "-lc++", "-framework", Metal, "-framework", QuartzCore, "-framework", CoreText, "-framework", CoreGraphics, "-framework", Accelerate, "-framework", CoreFoundation);
@@ -501,7 +503,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 6;
 				ENABLE_PREVIEWS = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = ("$(PROJECT_DIR)/../../engine/include");
@@ -727,6 +729,7 @@
 				7954D65A0556D418983ED254 /* LensEdgePanels.swift */,
 				DDEDAC5844B31D8767A2AB0B /* NeutralPickSession.swift */,
 				C424F12D313DD8AF47CDF923 /* PadDevelopPage.swift */,
+				AC3C373A808F2344EDC19402 /* PadTouchEditor.swift */,
 				902EC57EF384C3F937548EEE /* PairOriginalPreview.swift */,
 				909280D8F6F80DD1B075485E /* PairPanels.swift */,
 				8A4D4C6C2EBA2EFA5C2876EC /* PaneDividers.swift */,
@@ -873,6 +876,8 @@
 				C9166ECF597DB5A9B99D8FF6 /* MacSharedControls.swift */,
 				955EE356EC441489A8C3F409 /* MacVariantActions.swift */,
 				8C72AAF1761476B9C849BCB6 /* MainWindowLayout.swift */,
+				F38218846B8668BEB421F5FD /* PadEditorToolbar.swift */,
+				8C059252A4E3466310017B5A /* PadLibraryWorkspace.swift */,
 				5C3039B0E487639159682EE3 /* WindowToolbar.swift */,
 				A52F1BB5C82D330698B63CA5 /* MacDisplay.swift */,
 				930AF744547FED5684357191 /* MacLightTableAddPage.swift */,
@@ -1222,11 +1227,13 @@
 		7F53927C8F6F6FBF206049EC /* MacDoubleRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15DE3B069FD0B9EA53483D76 /* MacDoubleRows.swift */; };
 		7FBCE1C61100E28132893BA3 /* DevicePolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevicePolicy.swift; sourceTree = "<group>"; };
 		806CA75FACB855E02484D2E0 /* MacRenderCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRenderCache.swift; sourceTree = "<group>"; };
+		809AA14F4450FE881A59ACD7 /* PadEditorToolbar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadEditorToolbar.swift; sourceTree = "<group>"; };
 		80B8FCB241B760C31B19D437 /* CineonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CineonView.swift; sourceTree = "<group>"; };
 		80F6A6597797456F679ED6F6 /* LibraryHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryHost.swift; sourceTree = "<group>"; };
 		819216FCE81E529AA992521E /* MemoryProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8FB05E0478DF7E03776E9C5 /* MemoryProbe.swift */; };
 		81B876A5D0C7EED692836B18 /* FilmLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmLayout.swift; sourceTree = "<group>"; };
 		81B989948C15D30A71BE44ED /* MacSavePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B707CACFA39BD7C5F1C38922 /* MacSavePanel.swift */; };
+		825E26A721E3AB918113A47F /* PadTouchEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadTouchEditor.swift; sourceTree = "<group>"; };
 		830B2710B4076FBC2AB5B287 /* ExportPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportPlan.swift; sourceTree = "<group>"; };
 		83C362294C3339C8848BC9B5 /* AppServices+DoubleDarkroom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppServices+DoubleDarkroom.swift"; sourceTree = "<group>"; };
 		83CAF441508B705CD27BE8D8 /* StockPreviewGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StockPreviewGrid.swift; sourceTree = "<group>"; };
@@ -1263,6 +1270,7 @@
 		8B7F85FF4C9467FC761F1980 /* LibraryAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryAPI.swift; sourceTree = "<group>"; };
 		8BB1B6F967EFD6D5797F7DA7 /* MaskStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B85AC6924937C576E38E33E /* MaskStage.swift */; };
 		8BE0CA9D7D07E66456FB4D03 /* MacWheelRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWheelRow.swift; sourceTree = "<group>"; };
+		8C059252A4E3466310017B5A /* PadLibraryWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCC51678E39E959C3B5B173C /* PadLibraryWorkspace.swift */; };
 		8C1B96C5D2C355BF1F9D8F4F /* LensProfileReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensProfileReader.swift; sourceTree = "<group>"; };
 		8C2D12905261E08561AFAC84 /* ImportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5830F76710A2DCEA70F461F /* ImportService.swift */; };
 		8C72AAF1761476B9C849BCB6 /* MainWindowLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6612F91AB847363573C055D3 /* MainWindowLayout.swift */; };
@@ -1390,6 +1398,7 @@
 				74F18D170CFE7B99837B931B /* LensEdgePanels.swift */,
 				A5431DC1F200C603D7039710 /* NeutralPickSession.swift */,
 				610C107A887F0E653E80D32D /* PadDevelopPage.swift */,
+				825E26A721E3AB918113A47F /* PadTouchEditor.swift */,
 				1AEF1053C986EBC89A174A4A /* PairOriginalPreview.swift */,
 				5BEAB01098E89E57E5BAA040 /* PairPanels.swift */,
 				A1D1DA80476563F2C9E68A0F /* PaneDividers.swift */,
@@ -1562,6 +1571,8 @@
 				D5A3568DE16F373C074D695B /* MacSharedControls.swift */,
 				68CDF1B276DE5467D1CB8EB4 /* MacVariantActions.swift */,
 				6612F91AB847363573C055D3 /* MainWindowLayout.swift */,
+				809AA14F4450FE881A59ACD7 /* PadEditorToolbar.swift */,
+				BCC51678E39E959C3B5B173C /* PadLibraryWorkspace.swift */,
 				F93D1D3D983C8E739EAFE157 /* WindowToolbar.swift */,
 			);
 			path = LibraryUI;
@@ -1610,6 +1621,7 @@
 		AA7BB6AD6149D74BF2C29044 /* LibraryFrame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryFrame.swift; sourceTree = "<group>"; };
 		ABAEE27F621ED5477C8CD315 /* FilmCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmCanvasView.swift; sourceTree = "<group>"; };
 		ABF0C0C0AF5EA4E6110AB577 /* MaskFinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaskFinding.swift; sourceTree = "<group>"; };
+		AC3C373A808F2344EDC19402 /* PadTouchEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 825E26A721E3AB918113A47F /* PadTouchEditor.swift */; };
 		AD4428AC886DB43542DA8C3D /* FrameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameView.swift; sourceTree = "<group>"; };
 		AD93199714967CF686CACB3E /* Build configuration list for PBXNativeTarget "SpektraLab" */ = {
 			isa = XCConfigurationList;
@@ -1733,6 +1745,7 @@
 		BBA9B4086F546FD4833D8996 /* LibraryPreviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryPreviews.swift; sourceTree = "<group>"; };
 		BC8C4EA7A9BA20175E1752BE /* WatermarkCanvasStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E54F26E0E2CD3E29F8F7B47 /* WatermarkCanvasStage.swift */; };
 		BCBD2BC1097BF22838FD7191 /* MaskRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91864D73C262242E78B94CF3 /* MaskRules.swift */; };
+		BCC51678E39E959C3B5B173C /* PadLibraryWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadLibraryWorkspace.swift; sourceTree = "<group>"; };
 		BCD9B74B4A73E19A5A84AF39 /* MacHistoryPageCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FF02992C68D02F18BDCB59C /* MacHistoryPageCheck.swift */; };
 		BDEE8AE5F8AD76E74CCF4157 /* LibraryPreviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBA9B4086F546FD4833D8996 /* LibraryPreviews.swift */; };
 		BE520CA670DB5CF255A2FA07 /* MacWatermarkCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EAE8884D6A1A513C5484E6D /* MacWatermarkCheck.swift */; };
@@ -1753,6 +1766,8 @@
 				"CODE_SIGN_STYLE[sdk=iphoneos*]" = Automatic;
 				"INFOPLIST_FILE[sdk=iphoneos*]" = "build/Info-iPad.plist";
 				"INFOPLIST_FILE[sdk=iphonesimulator*]" = "build/Info-iPad.plist";
+				"INFOPLIST_KEY_UIUserInterfaceStyle[sdk=iphoneos*]" = Automatic;
+				"INFOPLIST_KEY_UIUserInterfaceStyle[sdk=iphonesimulator*]" = Automatic;
 				"IPHONEOS_DEPLOYMENT_TARGET[sdk=macosx*]" = 17.0;
 				"OTHER_LDFLAGS[sdk=iphoneos*]" = ("$(inherited)", "-lsqlite3", "$(PROJECT_DIR)/build/engine-iphoneos/libspektralab_engine.a", "$(PROJECT_DIR)/build/engine-iphoneos/libspklib.a", "-lc++", "-framework", Metal, "-framework", QuartzCore, "-framework", CoreText, "-framework", CoreGraphics, "-framework", Accelerate, "-framework", CoreFoundation);
 				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = ("$(inherited)", "-lsqlite3", "$(PROJECT_DIR)/build/engine-iphonesimulator/libspektralab_engine.a", "$(PROJECT_DIR)/build/engine-iphonesimulator/libspklib.a", "-lc++", "-framework", Metal, "-framework", QuartzCore, "-framework", CoreText, "-framework", CoreGraphics, "-framework", Accelerate, "-framework", CoreFoundation);
@@ -1763,7 +1778,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 6;
 				ENABLE_PREVIEWS = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = ("$(PROJECT_DIR)/../../engine/include");
@@ -2186,6 +2201,7 @@
 		F154C6E8C9F0FCEB3736F12A /* Supporters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Supporters.swift; sourceTree = "<group>"; };
 		F2080FFCEBEDFECEA32FF678 /* Chips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Chips.swift; sourceTree = "<group>"; };
 		F3419AD5DDAB7E8EAC306487 /* BlackAndWhiteSnapshots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlackAndWhiteSnapshots.swift; sourceTree = "<group>"; };
+		F38218846B8668BEB421F5FD /* PadEditorToolbar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 809AA14F4450FE881A59ACD7 /* PadEditorToolbar.swift */; };
 		F397A0E7F5C7BA94805F007F /* MacMaskToolsCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacMaskToolsCheck.swift; sourceTree = "<group>"; };
 		F3C73E4933C9B48268A67D46 /* Supporters.json in Resources */ = {isa = PBXBuildFile; fileRef = 9ADCF2687FF7DBD24500C0B5 /* Supporters.json */; };
 		F3DABE77D6C66596706A6092 /* FoundMaskKeeping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoundMaskKeeping.swift; sourceTree = "<group>"; };

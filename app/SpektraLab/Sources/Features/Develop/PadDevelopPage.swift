@@ -29,6 +29,53 @@ extension DevelopWorkspace {
 
     /// The page: the picture side and the column (`DevelopRegions`).
     var pageBody: some View {
+        Group {
+            #if targetEnvironment(macCatalyst)
+            desktopPageLayout
+            #else
+            touchEditor
+            #endif
+        }
+
+        // The keys and the menu bar.
+        .background { keys }
+        // ⌘Z and ⇧⌘Z are the menu bar's: it is told what they mean here (DevelopMenuCommands.swift). Told from a view of
+        // its own (`OwnReads`), and without Undo's state, which greys inside every drag's step: read in the page's body,
+        // each press re-made the whole page (2.4.0 A2: a brush's press 60–120 ms to its first frame on 45 MP, Debug).
+        .background { OwnReads { Color.clear.frame(width: 0, height: 0).accessibilityHidden(true).focusedSceneValue(\.padEditActions, editActions) } }
+        .focusable(true)
+        .focusEffectDisabled()
+        .focused($keysFocused)
+        .onKeyPress(keys: [.space], phases: [.down, .repeat, .up]) { press in
+            spaceOriginal(press.phase) ? .handled : .ignored
+        }
+        // the page takes this frame's crops in place (`AppRouter.show`).
+        .onAppear {
+            #if DEBUG && SPK_ENGINE
+            TransitionMarks.mark("page.appear")
+            #endif
+            joinWideWindow(); unfoldInColumn()
+            #if targetEnvironment(macCatalyst)
+            router.inlineCropHost = frame.id
+            #endif
+        }
+        .onDisappear {
+            if UndoRedoRecipient.session === session { UndoRedoRecipient.session = nil }
+            leaveInlineCrop()
+        }
+        // Another frame on the same page (2.4.0 A2b): the keys, Undo and the crop's host are the next frame's — what a
+        // page made for it did on appearing — and a crop of the last frame goes, unwritten, as it went with its page.
+        .onChange(of: frame.id) { last, _ in
+            if router.inlineCrop?.frameID == last { router.inlineCrop = nil }
+            joinWideWindow(); unfoldInColumn()
+            #if targetEnvironment(macCatalyst)
+            router.inlineCropHost = frame.id
+            #endif
+        }
+        .onChange(of: navigation.panelFolded) { _, _ in unfoldInColumn() }
+    }
+
+    private var desktopPageLayout: some View {
         GeometryReader { geo in
             let cropping = inlineCrop
             // The pair's 44-unit band under the picture is gone on the Mac: its rows are the 图层 panel's, in the
@@ -93,46 +140,16 @@ extension DevelopWorkspace {
                 }
             }
         }
-        // The keys and the menu bar.
-        .background { keys }
-        // ⌘Z and ⇧⌘Z are the menu bar's: it is told what they mean here (DevelopMenuCommands.swift). Told from a view of
-        // its own (`OwnReads`), and without Undo's state, which greys inside every drag's step: read in the page's body,
-        // each press re-made the whole page (2.4.0 A2: a brush's press 60–120 ms to its first frame on 45 MP, Debug).
-        .background { OwnReads { Color.clear.frame(width: 0, height: 0).accessibilityHidden(true).focusedSceneValue(\.padEditActions, editActions) } }
-        .focusable(true)
-        .focusEffectDisabled()
-        .focused($keysFocused)
-        .onKeyPress(keys: [.space], phases: [.down, .repeat, .up]) { press in
-            spaceOriginal(press.phase) ? .handled : .ignored
-        }
-        // the page takes this frame's crops in place (`AppRouter.show`).
-        .onAppear {
-            #if DEBUG && SPK_ENGINE
-            TransitionMarks.mark("page.appear")
-            #endif
-            joinWideWindow(); unfoldInColumn(); router.inlineCropHost = frame.id
-        }
-        .onDisappear {
-            if UndoRedoRecipient.session === session { UndoRedoRecipient.session = nil }
-            leaveInlineCrop()
-        }
-        // Another frame on the same page (2.4.0 A2b): the keys, Undo and the crop's host are the next frame's — what a
-        // page made for it did on appearing — and a crop of the last frame goes, unwritten, as it went with its page.
-        .onChange(of: frame.id) { last, _ in
-            if router.inlineCrop?.frameID == last { router.inlineCrop = nil }
-            joinWideWindow(); unfoldInColumn(); router.inlineCropHost = frame.id
-        }
-        .onChange(of: navigation.panelFolded) { _, _ in unfoldInColumn() }
     }
 
     /// The canvas with what lies over it (`pageBody`'s, read apart).
-    @ViewBuilder private func canvas(cropping: InlineCrop?, arranging: LayerPick?) -> some View {
+    @ViewBuilder func canvas(cropping: InlineCrop?, arranging: LayerPick?) -> some View {
         #if DEBUG && SPK_ENGINE
         let _ = TransitionMarks.mark("canvas.body")
         let _ = TransitionMarks.canvas(frame.id)
         #endif
-        DevelopCanvas(frame: frame, edit: session.edit, showsOriginal: original,
-                      comparing: comparing, split: $split, initialZoom: opening.zoom,
+        DevelopCanvas(frame: frame, edit: session.edit, showsOriginal: canvasOriginal,
+                      comparing: canvasComparing, split: $split, initialZoom: opening.zoom,
                       developed: session.developed, progress: status.progress, piece: pieceMarks,
                       allowsOriginalHold: true)
             // under an inline crop the crop is the picture; the canvas stays (a crop
@@ -429,7 +446,7 @@ extension DevelopWorkspace {
     /// photographs' and the rows'.
     private var watermarkKeysOn: Bool { watermarkPage != nil && session.watermarkSelected && columnShown }
 
-    @ViewBuilder private func columnPanel(width: CGFloat, room: CGFloat) -> some View {
+    @ViewBuilder func columnPanel(width: CGFloat, room: CGFloat) -> some View {
         if let mark = watermarkPage {
             WatermarkPage(session: session, placement: mark)
         } else if let layer = maskPage {

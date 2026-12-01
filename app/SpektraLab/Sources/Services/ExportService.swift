@@ -124,9 +124,47 @@ final class ExportService {
         self.scheduler = scheduler
         self.darkroom = darkroom
         // Whatever an earlier launch left: a batch's files are its own, for as long as its sheet is.
-        let folder = Self.folder
-        Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: folder) }
+        let prior = (try? FileManager.default.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: nil)) ?? []
+        Task.detached(priority: .utility) { for url in prior { try? FileManager.default.removeItem(at: url) } }
     }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    /// An editor save uses this same renderer and scheduler, with a separate batch and temporary directory.
+    private init(photoJobFrom source: ExportService) {
+        library = source.library
+        scheduler = source.scheduler
+        darkroom = source.darkroom
+        film = source.film
+        finishedLayers = source.finishedLayers
+        cropIsFrame = source.cropIsFrame
+        variantNumber = source.variantNumber
+    }
+
+    func withRenderedPhoto<Result>(_ id: LibraryFrame.ID, recipe: ExportRecipe,
+                                   consume: @MainActor (URL) async throws -> Result) async throws -> Result {
+        try Task.checkCancellation()
+        let job = ExportService(photoJobFrom: self)
+        job.start([id], recipe: recipe)
+        defer { job.stop(); job.clear() }
+        guard let worker = job.worker else { throw PhotoExportError(reason: L("This picture cannot be opened")) }
+        await withTaskCancellationHandler {
+            await worker.value
+        } onCancel: { Task { @MainActor in job.stop() } }
+        try Task.checkCancellation()
+        guard let item = job.batch?.items.first, item.id == id else {
+            throw PhotoExportError(reason: L("This picture cannot be opened"))
+        }
+        if item.state == .stopped { throw CancellationError() }
+        if case .notSaved(let why) = item.state { throw PhotoExportError(reason: L(shown: why)) }
+        guard item.state == .done, let file = item.file else { throw PhotoExportError(reason: L("The file was not written")) }
+        return try await consume(file)
+    }
+
+    private struct PhotoExportError: LocalizedError {
+        let reason: String
+        var errorDescription: String? { reason }
+    }
+    #endif
 
     var isExporting: Bool { batch.map { !$0.finished } ?? false }
 

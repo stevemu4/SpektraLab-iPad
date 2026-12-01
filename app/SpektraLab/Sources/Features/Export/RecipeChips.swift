@@ -112,7 +112,7 @@ struct RecipeChips: View {
                 }
             }
             .contentMargins(.horizontal, Theme.Metric.margin, for: .scrollContent)
-            .frame(height: 30)
+            .frame(height: Theme.Metric.controlHeight(30))
             // The chip in hand is on the page whole, with its words: a recipe saved
             // just now is the row's last but one, and the one a sheet opens with may
             // lie past the row's edge.
@@ -168,7 +168,7 @@ struct RecipeChips: View {
                 }
           }
                 .padding(.horizontal, 12)
-                .frame(height: 30)
+                .frame(height: Theme.Metric.controlHeight(30))
                 .background(Capsule().fill(on ? Theme.selection : Theme.card))
                 .contentShape(Capsule())
         }
@@ -197,7 +197,7 @@ struct RecipeChips: View {
                     }
             }
             .padding(.horizontal, 12)
-            .frame(height: 30)
+            .frame(height: Theme.Metric.controlHeight(30))
             .background(Capsule().fill(on ? Theme.selection : Theme.card))
             .contentShape(Capsule())
         }

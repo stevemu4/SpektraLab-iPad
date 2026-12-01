@@ -15,6 +15,7 @@ struct BrowserViewerSplit: View {
     let open: (MacImage) -> Void
     /// How many pictures are chosen: the strip under the picture says so above one (`MacInfoStrip`).
     var chosen = 1
+    var showsInfo = true
     @Environment(FrameCatalog.self) private var library
     @Environment(AppServices.self) private var model
 
@@ -29,7 +30,12 @@ struct BrowserViewerSplit: View {
                             .contentShape(Rectangle())
                             .onTapGesture(count: 2) { open(image) }
                     } else {
-                        Text(L("No image selected")).font(MacMetric.font(13)).foregroundStyle(Theme.dim)
+                        Text(L("No image selected")).font(MacMetric.font(13))
+                            #if os(iOS) && !targetEnvironment(macCatalyst)
+                            .foregroundStyle(.white)
+                            #else
+                            .foregroundStyle(Theme.dim)
+                            #endif
                     }
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
@@ -43,9 +49,15 @@ struct BrowserViewerSplit: View {
                     }
                 }
             }
-            MacInfoStrip(image: image.map(MacInfoStrip.Item.init), chosen: chosen, status: image.flatMap(statusLine))
+            if showsInfo {
+                MacInfoStrip(image: image.map(MacInfoStrip.Item.init), chosen: chosen, status: image.flatMap(statusLine))
+            }
         }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        .background(Theme.canvas)
+        #else
         .background(Theme.background)
+        #endif
     }
 
     @ViewBuilder private func picture(_ image: MacImage, in box: CGSize) -> some View {
@@ -122,6 +134,18 @@ struct MacDevelopVeil: View {
         if frame.develop.isBusy {
             let progress: Double? = { if case .developing(let p) = frame.develop { p } else { nil } }()
             let running = { if case .developing = frame.develop { true } else { false } }()
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            HStack(spacing: 8) {
+                ProgressRing(progress: progress, diameter: ring, lineWidth: ring < 24 ? 2 : 2.5,
+                             track: Theme.secondaryText.opacity(0.35), ink: Theme.text)
+                if words {
+                    Text(running ? L("Developing") : L("Waiting to develop")).font(.subheadline)
+                        .foregroundStyle(Theme.text)
+                }
+            }
+            .padding(words ? 8 : 4).background(Theme.panel, in: Capsule())
+            .allowsHitTesting(false)
+            #else
             ZStack {
                 Color.black.opacity(running ? 0.5 : 0)
                 VStack(spacing: MacMetric.pt(8)) {
@@ -136,6 +160,7 @@ struct MacDevelopVeil: View {
                 }
             }
             .allowsHitTesting(false)
+            #endif
         }
     }
 }

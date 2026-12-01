@@ -26,6 +26,9 @@ enum SheetRoute: Equatable, Identifiable, Sendable {
     case copySettings(LibraryFrame.ID)
     /// E1, and F4 when an original is away.
     case export([LibraryFrame.ID])
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    case saveToPhotos(LibraryFrame.ID)
+    #endif
     /// E2.
     case exporting
     /// H2 (design/pair v2): the second frame of a half-frame pair that begins
@@ -44,6 +47,9 @@ enum SheetRoute: Equatable, Identifiable, Sendable {
         case .locate: "locate"
         case .copySettings: "copy"
         case .export, .exporting: "export"
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        case .saveToPhotos(let frame): "saveToPhotos." + frame.uuidString
+        #endif
         case .pairWith: "pairWith"
         case .history: "history"
         }
@@ -59,6 +65,9 @@ enum SheetRoute: Equatable, Identifiable, Sendable {
         // raises the sheet by its row, as far as under the status bar.
         case .copySettings: max(56, 150 - 54 * CGFloat(max(0, ClipboardGroup.offered.count - 7)))
         case .export: 128
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        case .saveToPhotos: 602
+        #endif
         case .exporting: 380
         case .pairWith: 232
         // As tall as Info: up to 256 rows scroll in it.
@@ -146,6 +155,9 @@ final class AppRouter {
 
     /// Present a sheet over whatever is on top.
     func present(_ sheet: SheetRoute) {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if case .saveToPhotos = sheet, !sheets.isEmpty { return }
+        #endif
         sheets.append(sheet)
     }
 
@@ -227,7 +239,7 @@ struct SheetHost: ViewModifier {
         }
         .fullScreenCover(item: page) { route in
             MacExportRoute(level: level, opened: route)
-                .interfaceScaled(.macPoints)                  // at the interface scale (InterfaceScale.swift, 2026-10-24)
+                .desktopInterfaceScale(.macPoints)
                 .modifier(SheetHost(level: level + 1))      // a sheet over it, as over the window's sheet
                 .appEnvironment(model)
         }
@@ -241,6 +253,16 @@ extension SheetRoute {
     var isMacExportPage: Bool {
         switch self {
         case .export, .exporting: true
+        default: false
+        }
+    }
+
+    var handlesItsOwnCancel: Bool {
+        switch self {
+        case .exporting: true
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        case .saveToPhotos: true
+        #endif
         default: false
         }
     }
@@ -289,7 +311,7 @@ private struct SheetLevel: View {
             // A hardware keyboard's Escape puts the top sheet away, as its ✕ does (a window's
             // keyboard, PAGES.md §6). Not the Exporting sheet: its work is under way.
             .background {
-                if current != .exporting, router.sheets.count == level + 1 {
+                if !current.handlesItsOwnCancel, router.sheets.count == level + 1 {
                     Color.clear.frame(width: 0, height: 0)
                         .macPageActions(cancel: { router.dismissSheet() })
                 }

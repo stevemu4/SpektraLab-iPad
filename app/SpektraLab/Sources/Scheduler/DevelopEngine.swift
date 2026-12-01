@@ -105,7 +105,19 @@ struct RunMeasurement: Codable, Equatable, Sendable {
     var decodedBy: String? = nil
 }
 
+struct SolvedFilterPack: Equatable, Sendable {
+    let c: Double
+    let m: Double
+    let y: Double
+}
+
+struct LightSolveReading: Equatable, Sendable {
+    let ev: Double
+    let filters: SolvedFilterPack?
+}
+
 struct RenderResult: Equatable, Sendable {
+    var lightSolve: LightSolveReading? = nil
     /// Decode, open and render. The save is the host's and is not counted.
     var seconds: Double
     /// The job's measured peak over the engine's resting footprint; 0 when the

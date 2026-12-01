@@ -557,6 +557,9 @@ struct StockCardButton<Face: View>: View {
     let selected: Bool
     /// False: greyed, never chosen and never rendered (a paper that cannot print the film, the film not applied).
     let live: Bool
+    /// The touch tray offers only stocks this frame can use. Picking one there can turn emulation back on.
+    var activateFilmOnPick = false
+    var accessibilityID: String? = nil
     /// Told as a live card is tapped, before what the tap chooses: the grid tells a card chosen under the pointer
     /// from one chosen elsewhere (`StockGridLayout.reveal`).
     var tapped: () -> Void = {}
@@ -567,7 +570,7 @@ struct StockCardButton<Face: View>: View {
         Button(action: pick) { face(live ? strip.state(card) : nil, isStarred) }
             .buttonStyle(.plain)
             .accessibilityLabel(accessibilityName)
-            .accessibilityIdentifier("stock-preview." + card.slot)
+            .accessibilityIdentifier(accessibilityID ?? ("stock-preview." + card.slot))
             .accessibilityValue(live && strip.state(card).isRendering ? L("Developing") : "")
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityActions {
@@ -578,19 +581,21 @@ struct StockCardButton<Face: View>: View {
     }
 
     private func pick() {
-        // A greyed card is not chosen. It is not `.disabled` either: a disabled button may take its context menu
-        // with it, and a greyed card keeps its Favourite (the rule: "a greyed card still has its menu").
-        guard live else { return }
+        let activate = activateFilmOnPick && !session.edit.appliesFilm
+        guard live || activate else { return }
         tapped()
-        // The chosen card again changes nothing (`StockPreviewRules.pick`).
         let p = session.edit.params
-        switch StockPreviewRules.pick(card, film: p.filmStock, paper: StockPreviewRules.chosenPaper(p)) {
-        case .film(let film): session.change { $0.params.load(film: film) }
-        case .paper(let paper): session.change { $0.params.print(on: paper) }
-        case .digitalIntermediate: session.change { $0.params.scanFilm = false; $0.params.digitalIntermediate = true }
-        // The paper stays as it was: "which paper" and "is there a paper" are two questions, as for the DI.
-        case .noPaper: session.change { $0.params.scanFilm = true; $0.params.digitalIntermediate = false }
-        case nil: break
+        let choice = StockPreviewRules.pick(card, film: p.filmStock, paper: StockPreviewRules.chosenPaper(p))
+        guard activate || choice != nil else { return }
+        session.change { edit in
+            if activate { edit.setAppliesFilm(true) }
+            switch choice {
+            case .film(let film): edit.params.load(film: film)
+            case .paper(let paper): edit.params.print(on: paper)
+            case .digitalIntermediate: edit.params.scanFilm = false; edit.params.digitalIntermediate = true
+            case .noPaper: edit.params.scanFilm = true; edit.params.digitalIntermediate = false
+            case nil: break
+            }
         }
     }
 

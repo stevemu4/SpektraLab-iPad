@@ -68,7 +68,7 @@ enum Planner {
             return .capture
         }
         switch job.kind {
-        case .export, .importDevelop, .fullView:
+        case .export, .importDevelop, .fullView, .lightSolve:
             // "camera live, idle: export waits."
             return .camera
         case .stockPreview:

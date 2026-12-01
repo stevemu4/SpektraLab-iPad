@@ -27,6 +27,8 @@ enum JobKind: String, Codable, Sendable, CaseIterable {
     case canvasReprint
     /// A film-side edit on the canvas: the negative develops again.
     case canvasDevelop
+    /// Reads the frame's meter and its film/paper calibration without making a picture.
+    case lightSolve
     /// The shot just taken, developed behind the viewfinder **at preview
     /// size**, while the photographer goes on shooting. Its full-size render
     /// belongs to the develop page (the owner's flow, 2026-10-03).
@@ -48,7 +50,7 @@ enum JobKind: String, Codable, Sendable, CaseIterable {
 
     var priority: Int {
         switch self {
-        case .canvasReprint, .canvasDevelop: 1
+        case .canvasReprint, .canvasDevelop, .lightSolve: 1
         case .shot: 2
         case .export, .fullView: 3
         // The page's own cards before the library's develops of other frames (2026-10-21: on the owner's
@@ -64,7 +66,7 @@ enum JobKind: String, Codable, Sendable, CaseIterable {
     /// A job someone is looking at the screen for: an edit on the develop page, the page's
     /// full-size zoom, an export. It is planned against more of the host, the app gives back what
     /// it holds before it waits, and it does not wait for long (`RenderQueue.reclaim`).
-    var isAsked: Bool { isCanvas || self == .fullView || self == .export }
+    var isAsked: Bool { isCanvas || self == .lightSolve || self == .fullView || self == .export }
 }
 
 /// Why a job is not running, in the words the page shows (RFC-036 §3.5: a job
@@ -185,6 +187,7 @@ struct FrontendState: Equatable, Sendable {
 
 /// One thing to render.
 struct RenderJob: Identifiable, Equatable, Sendable {
+    var solveWithPaper = false
     let id: UUID
     let frameID: UUID
     let kind: JobKind

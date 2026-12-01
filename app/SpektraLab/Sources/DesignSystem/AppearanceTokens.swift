@@ -5,7 +5,11 @@ import SwiftUI
 extension Theme {
     /// The one line where the picture side meets the column, and over the filmstrip: on the blue-grey a
     /// darker line (`Theme.tone`), following a chosen ground (`Theme.ground`).
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    static let wall = Color(uiColor: .separator)
+    #else
     static let wall = ground(dark: 0x0E1013, light: 0xBDC1C7)
+    #endif
 }
 
 /// The app's appearance — System (following macOS), Light or Dark — chosen in Settings › Appearance and
@@ -14,7 +18,11 @@ extension Theme {
 enum AppAppearance: String, CaseIterable {
     case system = "system", light = "light", dark = "dark"
     static let key = "ui.appearance"
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    static let standard: AppAppearance = .system
+    #else
     static let standard: AppAppearance = .dark
+    #endif
 
     /// The scheme the app's pages ask for, for the kept choice `raw`; nil follows the system.
     @MainActor static func scheme(_ raw: String) -> ColorScheme? {

@@ -28,8 +28,13 @@ enum AppBackground {
     static let darkKey = "ui.background.dark"
     static let lightKey = "ui.background.light"
     /// The default grounds: the Mac's and the window's dark blue-grey and its light (`Theme.background`).
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    static let darkDefault: UInt32 = 0x171717
+    static let lightDefault: UInt32 = 0xF3F3F3
+    #else
     static let darkDefault: UInt32 = 0x1A1D22
     static let lightDefault: UInt32 = 0xE8EAED
+    #endif
 
     /// The ground for a mode: the chosen one, or the default.
     static func ground(light: Bool) -> UInt32 {

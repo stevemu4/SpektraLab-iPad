@@ -42,6 +42,17 @@ struct MacLibraryPage: View {
     /// the browser panel and what they keep (the search, the store's start, the rows' develop column)
     /// are the shell's, mounted once for every mode.
     @ViewBuilder private func window(_ store: any MacLibraryData, _ rows: [MacImage]) -> some View {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        PadLibraryWorkspace(store: store, browser: browser, openSettings: openSettings,
+                            open: open, openCollection: open(collection:)) { selecting in
+            MacLibraryGrid(store: store, browser: browser, rows: rows, open: open,
+                           lightTable: { MacLibraryGo.putOnLightTable($0, model: model) },
+                           makePair: makePair, makeDouble: { actions.makeDouble($0, store: store, model: model) },
+                           confirmRemoval: confirmRemoval, bar: .none, viewer: false, crop: crop,
+                           touchSelection: selecting)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if library.importBanner != nil { importBanner.frame(maxWidth: 560) } }
+        #else
         HStack(spacing: 0) {
             if browser.sidebarShown { columnPane(store, rows) }
             // The grid has the window (`MacLibraryBrowser.fullGrid`): the viewer steps aside for it.
@@ -52,6 +63,7 @@ struct MacLibraryPage: View {
         .overlay(alignment: .bottom) {
             if library.importBanner != nil { importBanner.frame(maxWidth: 560) }
         }
+        #endif
     }
 
     /// 图库 is in front: no develop on the path (`MacShellPath`). Under 冲洗/编辑 this page stays mounted,
@@ -70,19 +82,19 @@ struct MacLibraryPage: View {
             .fullScreenCover(item: Binding(get: { browser.importPresented }, set: { if $0 == nil, let up = browser.importPresented { browser.closeImport(up.id) } })) { request in
                 MacImportFlow(store: store, request: request.id) { browser.closeImport(request.id) }
                     .id(request.id)
-                    .interfaceScaled(.macPoints)
+                    .desktopInterfaceScale(.macPoints)
                     .appEnvironment(model)
             }
             .fullScreenCover(isPresented: Binding(get: { browser.exportAsked }, set: { browser.exportAsked = $0 })) {
                 MacExportPage(store: store, images: store.images.filter { browser.selection.contains($0.id) }) { browser.exportAsked = false }
-                    .interfaceScaled(.macPoints)
+                    .desktopInterfaceScale(.macPoints)
                     .appEnvironment(model)
             }
             // The SpektraLab Library becoming a catalog, once (`MacLibraryMove`, 2026-10-24): offered at
             // the store's start while the app library has frames no catalog took.
             .fullScreenCover(isPresented: Binding(get: { store.move.showsPage }, set: { if !$0 { store.move.dismiss() } })) {
                 MacLibraryMovePage(move: store.move)
-                    .interfaceScaled(.macPoints)
+                    .desktopInterfaceScale(.macPoints)
                     .appEnvironment(model)
             }
             .onChange(of: store.move.showsPage, initial: true) { _, on in browser.moveShown = on }

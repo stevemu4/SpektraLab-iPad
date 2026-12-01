@@ -92,7 +92,11 @@ struct DevelopCanvas: View {
     /// where the preview still had pixels to spare, its part on screen was made at 1.69x the
     /// pixels shown, and 100 % was 130 %. PAGES.md, render-parity.
     private var pixelsPerPoint: CGFloat {
+        #if targetEnvironment(macCatalyst)
         return UIDevice.current.userInterfaceIdiom == .pad ? displayScale * 0.77 : displayScale
+        #else
+        return displayScale
+        #endif
     }
 
     @State private var zoom: CGFloat
@@ -155,7 +159,11 @@ struct DevelopCanvas: View {
             let _ = allowsOriginalHold ? (Self.probe = Probe(frame: frame.id, zoom: zoom, offset: offset, stamp: developed?.stamp)) : ()
             #endif
             ZStack {
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                Theme.canvas
+                #else
                 Theme.background
+                #endif
                 printCropped(size: size, pointSize: max(fit.width, fit.height) * min(decodeZoom, decodeCap(fit: fit)))
                     .frame(width: size.width, height: size.height)
                     .position(centre)
@@ -199,7 +207,7 @@ struct DevelopCanvas: View {
                         }
                     }
             )
-            .overlay(alignment: .topLeading) {
+            .overlay(alignment: originalBadgeAlignment) {
                 if displaysOriginal || (requestsOriginal && allowsOriginalHold) {
                     Text(displaysOriginal ? L("Original", as: "the picture") : (sourceLoading ? L("Loading original") : L("Original unavailable")))
                         .font(Theme.Font.ui(12, .medium)).padding(8)
@@ -580,6 +588,14 @@ struct DevelopCanvas: View {
         return area.width / max(area.height, 1) > a
             ? CGSize(width: (area.height * a).rounded(), height: area.height)
             : CGSize(width: area.width, height: (area.width / a).rounded())
+    }
+
+    private var originalBadgeAlignment: Alignment {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        .bottom
+        #else
+        .topLeading
+        #endif
     }
 
     /// How much more of the source a cut needs decoded than a whole frame:

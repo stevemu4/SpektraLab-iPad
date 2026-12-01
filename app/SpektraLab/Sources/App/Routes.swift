@@ -15,7 +15,7 @@ struct RouteContent: View {
         switch route {
         case .photo(let id): PhotoRoute(id: id, back: router.backWay(for: route)).interfaceScaled(.padPoints)   // a reference device: LibraryScreen(viewerID:); a window: DevelopController.swift
         case .lightTable: LightTablePane()
-        case .develop(let id): DevelopRoute(id: id, opening: { var o = DevelopOpening(); o.back = router.backWay(for: route); return o }()).interfaceScaled(.padPoints)
+        case .develop(let id): DevelopRoute(id: id, opening: { var o = DevelopOpening(); o.back = router.backWay(for: route); return o }()).desktopInterfaceScale(.padPoints)
         }
     }
 }
@@ -29,6 +29,9 @@ struct SheetContent: View {
         case .locate(let id): LocateSheet(frameID: id)
         case .copySettings(let id): CopySettingsDialog(frameID: id)
         case .export, .exporting: EmptyView()     // the Export page, over the window (SheetHost)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        case .saveToPhotos(let frame): PadSaveToPhotos(frameID: frame)
+        #endif
         case .pairWith(let first, let keepFilmEdge): PairWithSheet(first: first, keepFilmEdge: keepFilmEdge)
         case .history(let id): MacHistoryPage(frameID: id)
         }
@@ -42,8 +45,8 @@ struct CoverContent: View {
         switch route {
         case .settings:
             SettingsWindowRoot().interfaceScaled(.macPoints)       // the Mac's change : its own page, Sources/Mac/Settings
-        case .crop(let id): CropScreen(frameID: id).interfaceScaled(.padPoints)
-        case .printCrop(let id): CropScreen(frameID: id, target: .finished).interfaceScaled(.padPoints)
+        case .crop(let id): CropScreen(frameID: id).desktopInterfaceScale(.padPoints)
+        case .printCrop(let id): CropScreen(frameID: id, target: .finished).desktopInterfaceScale(.padPoints)
         case .filmEdge(let id, let step): FilmEdgeFlow(frameID: id, entry: step).interfaceScaled(.padPoints)
         case .pairPlace(let id, let side): PairPlaceFlow(pairID: id, side: side).interfaceScaled(.padPoints)
         }

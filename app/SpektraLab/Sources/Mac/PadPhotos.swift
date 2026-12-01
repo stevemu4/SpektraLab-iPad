@@ -238,6 +238,15 @@ enum PadPhotoLibrary {
         case failed(String)
     }
 
+    /// Saving from the editor needs only add permission. Existing full access also permits filing in the album.
+    enum AddAccess { case album, library }
+    static func requestAddAccess() async -> AddAccess? {
+        if PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized { return .album }
+        var status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
+        if status == .notDetermined { status = await PHPhotoLibrary.requestAuthorization(for: .addOnly) }
+        return status == .authorized || status == .limited ? .library : nil
+    }
+
     static func save(_ file: URL, named name: String) async -> Outcome {
         let read = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         var add = PHPhotoLibrary.authorizationStatus(for: .addOnly)
@@ -257,6 +266,11 @@ enum PadPhotoLibrary {
             guard add == .authorized else { return .denied }
             canUseAlbum = false
         }
+        return await save(file, named: name, access: canUseAlbum ? .album : .library)
+    }
+
+    static func save(_ file: URL, named name: String, access: AddAccess) async -> Outcome {
+        let canUseAlbum = access == .album
         let existingID = canUseAlbum ? findAlbumID() : nil
         let filed = OSAllocatedUnfairLock(initialState: false)
         do {

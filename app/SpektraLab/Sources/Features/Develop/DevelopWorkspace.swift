@@ -11,6 +11,14 @@ struct DevelopWorkspace: View {
     let opening: DevelopOpening
     var stockStrip: StockStrip? = nil
     @State var compact = false
+    #if !targetEnvironment(macCatalyst)
+    @State var touchMode: PadEditorTool = .film
+    @State var touchFocused = false
+    @State var touchAdvanced: PadAdvancedTool = .layers
+    @State var touchAdjustment: Layer2Control = .exposure
+    @State var touchStockBrowser = PadStockBrowser()
+    @State var touchRailHeld = false
+    #endif
 
     @Environment(AppServices.self) var model
     @Environment(AppRouter.self) var router
@@ -43,6 +51,20 @@ struct DevelopWorkspace: View {
     @FocusState var keysFocused: Bool
 
     var navigation: DevelopPageNavigation { session.pageNavigation }
+    var canvasOriginal: Bool {
+        #if !targetEnvironment(macCatalyst)
+        return original || touchRailHeld
+        #else
+        return original
+        #endif
+    }
+    var canvasComparing: Bool {
+        #if !targetEnvironment(macCatalyst)
+        return comparing && !touchRailHeld
+        #else
+        return comparing
+        #endif
+    }
     var hasOriginal: Bool { frame.originalPicture != nil || session.developed != nil || frame.developed != nil }
     var pair: HalfFramePair? { FeatureFlags.halfFramePair ? session.pair : nil }
     var motion: Animation? { reduceMotion ? nil : .easeOut(duration: 0.18) }

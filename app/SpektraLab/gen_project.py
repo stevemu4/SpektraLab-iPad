@@ -403,6 +403,7 @@ def main() -> None:
                 '"-framework", Accelerate, "-framework", CoreFoundation)')
             target[f'"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk={platform}*]"'] = '"$(inherited) SPK_ENGINE"'
             target[f'"INFOPLIST_FILE[sdk={platform}*]"'] = '"build/Info-iPad.plist"'
+            target[f'"INFOPLIST_KEY_UIUserInterfaceStyle[sdk={platform}*]"'] = 'Automatic'
         if "iphonesimulator" in ipad_platforms:
             target['"ARCHS[sdk=iphonesimulator*]"'] = "arm64"
         # Put the privacy keys in the device build's actual plist. PhotoKit reads that file
@@ -410,7 +411,8 @@ def main() -> None:
         ipad_info = plistlib.loads((HERE / "Info.plist").read_bytes())
         ipad_info.update({
             "UISupportedInterfaceOrientations~ipad": [
-                "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"],
+                "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight",
+                "UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown"],
             "UIRequiresFullScreen": True,
             "UIFileSharingEnabled": True,
             "LSSupportsOpeningDocumentsInPlace": True,

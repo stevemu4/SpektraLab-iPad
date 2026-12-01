@@ -14,13 +14,14 @@ struct ProgressRing: View {
     var diameter: CGFloat = 26
     var lineWidth: CGFloat = 2.5
     var track: Color = Color.white.opacity(0.25)
+    var ink: Color = Theme.accent
 
     var body: some View {
         ZStack {
             Circle().stroke(track, lineWidth: lineWidth)
             if let progress {
                 Circle().trim(from: 0, to: progress.clamped(to: 0...1))
-                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                    .stroke(ink, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
         }

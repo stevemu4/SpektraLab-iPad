@@ -333,13 +333,13 @@ final class MacLibraryBrowser {
     /// presentation, the panel's start-up over it, and a 520 ms dismissal after (measured 2026-11-16,
     /// `MacImportCheck` step 8), and now costs the panel alone. Library documents alone (a catalog, a session) are opened
     /// here, with no page. One ask at a time: Import while the panel or a page is up does nothing.
-    func askImport(_ store: any MacLibraryData) {
+    func askImport(_ store: any MacLibraryData, pick: @escaping @MainActor () async -> [URL]? = MacOpenPanel.chooseSources) {
         guard importRequest == nil, !importFinding else { return }
         importFinding = true
         MacImportClock.start("import")
         Task {
             MacImportClock.mark("panel asked", ["from": "library"])
-            let answer = await MacOpenPanel.chooseSources()
+            let answer = await pick()
             importFinding = false
             MacImportClock.mark("panel answered", ["picked": answer?.count ?? 0])
             guard let urls = answer, !urls.isEmpty else { MacImportClock.mark("idle", ["by": "panel cancelled"]); return }

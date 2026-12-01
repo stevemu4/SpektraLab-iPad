@@ -572,6 +572,7 @@ final class SpkEngine: DevelopEngine, @unchecked Sendable {
         }
         defer { forget(job.id) }
         try throwIfCancelled(job.id)
+        if job.kind == .lightSolve { return try solveLight(job) }
         if let kept = try deliverKept(job, progress) { return kept }
         if let made = try deliverDigital(job, bandCount: bandCount, progress) { return made }
 
@@ -802,6 +803,34 @@ final class SpkEngine: DevelopEngine, @unchecked Sendable {
                 done.resume(with: Result { try self.outputTransformOnQueue(from: source, to: target, gamutCompress: gamutCompress) })
             }
         }
+    }
+
+    /// On the render queue. Opening from the job also works after restoring a cached preview and for a RAW proxy.
+    /// The ephemeral session never takes the canvas's cached negative or changes its filter pack.
+    private func solveLight(_ job: RenderJob) throws -> RenderResult {
+        let started = Self.now()
+        let opened = try open(job)
+        defer { spk_session_release(opened.session) }
+        try throwIfCancelled(job.id)
+        var reply: UnsafeMutablePointer<CChar>?
+        let rc = spk_solve(opened.session, job.solveWithPaper ? "both" : "exposure", &reply)
+        defer { if let reply { spk_string_free(reply) } }
+        guard Int(rc) == Int(SPK_OK), let reply else { throw EngineError.failed(String(cString: spk_last_error(engine))) }
+        try throwIfCancelled(job.id)
+        let fields = Self.object(String(cString: reply))["solved_params"] as? [String: NSNumber]
+        guard let ev = fields?["exposure_compensation_ev"]?.doubleValue, ev.isFinite else {
+            throw EngineError.failed("The meter returned no reading.")
+        }
+        var pack: SolvedFilterPack?
+        if job.solveWithPaper {
+            guard let c = fields?["c_filter_neutral"]?.doubleValue, let m = fields?["m_filter_neutral"]?.doubleValue,
+                  let y = fields?["y_filter_neutral"]?.doubleValue, [c, m, y].allSatisfy({ (0...200).contains($0) }) else {
+                throw EngineError.failed("The paper has no neutral filter calibration.")
+            }
+            pack = SolvedFilterPack(c: c, m: m, y: y)
+        }
+        return RenderResult(lightSolve: LightSolveReading(ev: ev, filters: pack), seconds: Self.since(started),
+                            peakBytes: 0, reprint: false, size: opened.size)
     }
 
     private func open(_ job: RenderJob) throws -> (session: OpaquePointer, decode: Double, open: Double,

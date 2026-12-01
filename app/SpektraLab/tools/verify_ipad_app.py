@@ -17,9 +17,12 @@ expected = {
 for key, value in expected.items():
     if info.get(key) != value:
         sys.exit(f"{key}: expected {value!r}, got {info.get(key)!r}")
-orientations = {"UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"}
+if info.get("UIUserInterfaceStyle", "Automatic") != "Automatic":
+    sys.exit("The iPad app must allow the user's appearance setting")
+orientations = {"UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight",
+                "UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown"}
 if set(info.get("UISupportedInterfaceOrientations~ipad", [])) != orientations:
-    sys.exit("The iPad bundle does not declare both landscape orientations")
+    sys.exit("The iPad bundle does not support portrait and landscape in both directions")
 for key in ("NSPhotoLibraryAddUsageDescription", "NSPhotoLibraryUsageDescription"):
     if not info.get(key):
         sys.exit(f"Missing Photos usage description: {key}")

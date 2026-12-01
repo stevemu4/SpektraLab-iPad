@@ -29,7 +29,7 @@ struct LibraryScreen: View {
         }
         .background(Theme.background.ignoresSafeArea())
         // The page at the interface scale Settings › Appearance chose (InterfaceScale.swift), in Mac points.
-        .interfaceScaled(.macPoints)
+        .desktopInterfaceScale(.macPoints)
         .confirmationDialog(removalTitle, isPresented: $confirmingRemoval, titleVisibility: .visible) {
             Button(L("Remove from Library"), role: .destructive) { remove(removing) }
             Button(L("Cancel"), role: .cancel) { removing = [] }
@@ -75,6 +75,7 @@ struct LibraryScreen: View {
             }
         }
         .padding(.bottom, 3)
+        #if targetEnvironment(macCatalyst) || os(macOS)
         .background(alignment: .bottom) {
             LinearGradient(stops: [.init(color: .black.opacity(0), location: 0),
                                    .init(color: .black.opacity(0.85), location: 0.45),
@@ -84,6 +85,7 @@ struct LibraryScreen: View {
                 .ignoresSafeArea(edges: .bottom)
                 .allowsHitTesting(false)
         }
+        #endif
     }
 
     private func openSettings(_ page: SettingsPage?) {
@@ -179,7 +181,11 @@ private struct ImportBanner: View {
                 .padding(.trailing, 16)
         }
         .frame(height: 46)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        .padGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        #else
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.panel.opacity(0.96)))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.rule, lineWidth: 1))
+        #endif
     }
 }

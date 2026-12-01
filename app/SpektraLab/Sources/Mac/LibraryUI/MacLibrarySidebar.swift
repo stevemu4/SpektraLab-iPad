@@ -28,6 +28,10 @@ struct MacLibrarySidebar: View {
     /// A collection's pictures into Develop, its filmstrip theirs (a right click on its row).
     let openCollection: (MacCollection) -> Void
 
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    var touchDetails = false
+    #endif
+
     @Environment(AppRouter.self) private var router
     @Environment(FrameCatalog.self) private var library
     @Environment(AppServices.self) private var model
@@ -35,7 +39,81 @@ struct MacLibrarySidebar: View {
     @State private var picking = false
     @State private var refusal: String?
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if touchDetails {
+            if browser.navigator == .info { padInfo } else { padFilters }
+        } else { navigator }
+        #else
+        navigator
+        #endif
+    }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    @ViewBuilder private var padInfo: some View {
+        if let image = browser.primary(rows) {
+            List {
+                Section {
+                    if browser.selection.count > 1 {
+                        Text(L("\(browser.selection.count.formatted()) selected; the first of them:"))
+                            .font(.subheadline).foregroundStyle(Theme.secondaryText)
+                    }
+                    Text(image.fileName).font(.headline)
+                    ForEach(infoRows(image), id: \.0) { row in
+                        if row.0 == L("Rating") || row.0 == L("Colour Label") {
+                            LabeledContent(row.0) {
+                                MacMetadataPicker(field: row.0 == L("Rating") ? .rating : .color,
+                                                  images: rows.filter { browser.selection.contains($0.id) })
+                            }
+                        } else {
+                            LabeledContent(row.0, value: row.1)
+                        }
+                    }
+                }
+                Button { open(image) } label: {
+                    Label(L("Open in Develop"), systemImage: "slider.horizontal.3")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                }
+            }
+        } else {
+            Text(L("No Selection")).font(.headline).foregroundStyle(Theme.secondaryText)
+        }
+    }
+
+    private var padFilters: some View {
+        List {
+            if store.query.isFiltered {
+                Button { browser.search = ""; change { $0 = $0.cleared } } label: {
+                    Text(L("Clear Filters")).frame(minWidth: 48, minHeight: 46).contentShape(Rectangle())
+                }
+            }
+            ForEach(facetGroups(), id: \.id) { group in
+                if !group.rows.isEmpty {
+                    Section(group.title) {
+                        ForEach(group.rows) { row in
+                            HStack {
+                                Button(action: row.toggle) {
+                                    HStack {
+                                        if let color = row.swatch { Circle().fill(color).frame(width: 12, height: 12) }
+                                        Text(row.title); Spacer(); Text(row.count.formatted()).foregroundStyle(Theme.dim)
+                                        Image(systemName: row.on ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.text)
+                                    }.frame(minHeight: 44).contentShape(Rectangle())
+                                }.accessibilityAddTraits(row.on ? .isSelected : [])
+                                if let expanded = row.opens {
+                                    Button { fold("open." + row.id) } label: {
+                                        Image(systemName: expanded ? "chevron.down" : "chevron.forward").frame(width: 44, height: 44).contentShape(Rectangle())
+                                    }.accessibilityLabel(row.title)
+                                }
+                            }.padding(.leading, CGFloat(row.depth * 12))
+                        }
+                    }
+                }
+            }
+        }.buttonStyle(.borderless)
+    }
+    #endif
+
+    private var navigator: some View {
         VStack(spacing: 0) {
             tabs
             Rectangle().fill(Theme.wall).frame(height: 1)

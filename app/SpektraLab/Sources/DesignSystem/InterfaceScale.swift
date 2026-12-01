@@ -65,6 +65,15 @@ extension EnvironmentValues {
 }
 
 extension View {
+    /// The touch workspaces lay out in iPad points so that a control's hit area stays finger-sized.
+    @ViewBuilder func desktopInterfaceScale(_ page: InterfaceScale.Page) -> some View {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        self
+        #else
+        interfaceScaled(page)
+        #endif
+    }
+
     /// A page tree drawn at the kept interface scale (`InterfaceScale`): laid out in `1/f` of its room and
     /// drawn `f` times larger, crisp.
     func interfaceScaled(_ page: InterfaceScale.Page) -> some View {

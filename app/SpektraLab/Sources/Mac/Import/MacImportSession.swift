@@ -584,6 +584,11 @@ final class MacImportSession {
         } catch {
             progress = nil
             problem = error.localizedDescription
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            // Earlier chunks can already be in the catalog when a later chunk fails. Refresh duplicate
+            // checks before enabling Retry so those originals do not get copied into it again.
+            readExisting()
+            #endif
             Log.warn(.library, "mac import: stopped", ["error": error.localizedDescription])
             return nil
         }
