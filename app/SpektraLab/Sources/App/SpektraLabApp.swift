@@ -12,10 +12,12 @@ import UIKit
 @main
 enum SpektraLabMain {
     @MainActor static func main() {
+        #if targetEnvironment(macCatalyst)
         let arguments = CommandLine.arguments
         if arguments.count > 1, arguments[1] == "cli" || arguments[1] == "mcp" {
             exit(AgentClient.run(Array(arguments.dropFirst())))
         }
+        #endif
         SpektraLabApp.main()
     }
 }

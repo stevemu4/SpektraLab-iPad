@@ -24,22 +24,25 @@ final class HelperProcess: @unchecked Sendable {
 
     var isRunning: Bool { lock.withLock { pid != 0 && !exited } }
 
-    #if !targetEnvironment(macCatalyst) && SPK_ENGINE
+    #if os(iOS) && !targetEnvironment(macCatalyst) && SPK_ENGINE
     /// The helper as a thread: `arguments`' `--store DIR` is its store, as on the command line.
     func run() throws {
         guard let input = standardInput, let output = standardOutput else { throw POSIXError(.EINVAL) }
-        var store = ""
-        if let i = arguments.firstIndex(of: "--store"), i + 1 < arguments.count { store = arguments[i + 1] }
+        let store = arguments.firstIndex(of: "--store").flatMap { arguments.dropFirst($0 + 1).first } ?? ""
+        guard fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
         // The loop's own copies of the far ends; ours are closed below, as after a spawn, so the loop's
         // closing them is what the reader sees as the helper exiting.
         let inFD = dup(input.fileHandleForReading.fileDescriptor)
         let outFD = dup(output.fileHandleForWriting.fileDescriptor)
         let errFD = standardError.map { dup($0.fileHandleForWriting.fileDescriptor) } ?? -1
-        guard inFD >= 0, outFD >= 0 else {
+        guard inFD >= 0, outFD >= 0, standardError == nil || errFD >= 0 else {
+            let error = POSIXError(POSIXErrorCode(rawValue: errno) ?? .EMFILE)
             if inFD >= 0 { close(inFD) }
             if outFD >= 0 { close(outFD) }
             if errFD >= 0 { close(errFD) }
-            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EMFILE)
+            throw error
         }
         try? input.fileHandleForReading.close()
         try? output.fileHandleForWriting.close()
@@ -55,11 +58,9 @@ final class HelperProcess: @unchecked Sendable {
         thread.start()
     }
 
-    /// A thread cannot be killed. LibraryHost's `shutdown` already ends the loop the two ways it
-    /// knows (`host.shutdown`, then its end of the input closed); a loop left by a failed start
-    /// holds only an idle SQLite handle until the app quits, so nothing more is done here.
-    func terminate() {}
-    #else
+    /// Wake a worker waiting for input after a failed startup or a cancelled connection.
+    func terminate() { try? standardInput?.fileHandleForWriting.close() }
+    #elseif targetEnvironment(macCatalyst) || os(macOS)
     func run() throws {
         guard let executableURL else { throw POSIXError(.ENOENT) }
         var actions: posix_spawn_file_actions_t?
@@ -96,5 +97,8 @@ final class HelperProcess: @unchecked Sendable {
         let p = lock.withLock { exited ? 0 : pid }
         if p != 0 { kill(p, SIGTERM) }
     }
+    #else
+    func run() throws { throw POSIXError(.ENOTSUP) }
+    func terminate() {}
     #endif
 }

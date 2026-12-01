@@ -173,6 +173,12 @@ final class CatalogSourcesStore: MacLibraryData {
         guard let data = try? Data(contentsOf: Self.registryURL) else { return }
         do {
             (sources, selectedSourceID) = try Self.readRegistry(data)
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            for index in sources.indices {
+                sources[index].path = sources[index].path.map { PadContainerPath.restored(URL(fileURLWithPath: $0)).path }
+                sources[index].libraryPath = sources[index].libraryPath.map { PadContainerPath.restored(URL(fileURLWithPath: $0)).path }
+            }
+            #endif
         } catch {
             KeptFileAside.setAside(Self.registryURL, error: error)   // and the log says so
         }
@@ -751,6 +757,11 @@ final class CatalogSourcesStore: MacLibraryData {
 
     func open(_ picked: URL) async throws -> MacSource {
         let url = MacLibraryDocuments.sourceURL(picked)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        guard MacCatalogActions.isInDocuments(url) else {
+            throw MacLibraryError.notSupported(L("Move the catalog to On My iPad › SpektraLab, then open it again."))
+        }
+        #endif
         let path = url.standardizedFileURL.path
         if let known = sources.first(where: { $0.path.map(Self.key) == Self.key(path) }) {
             await select(source: known.id)

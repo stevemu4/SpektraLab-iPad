@@ -34,7 +34,13 @@ enum LibRawDecode {
         return Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/spkraw-host")
     }
 
-    static var isAvailable: Bool { FileManager.default.isExecutableFile(atPath: executable.path) }
+    static var isAvailable: Bool {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        return false
+        #else
+        return FileManager.default.isExecutableFile(atPath: executable.path)
+        #endif
+    }
 
     /// The helper's LibRaw ("0.23.0-Snapshot202611"), asked once; nil when there is no helper that answers.
     static let version: String? = {
@@ -210,6 +216,9 @@ enum LibRawDecode {
     /// Runs the helper with `arguments` to its end and returns its one JSON line. An error reply (exit 2) is returned as
     /// it is (`ok` false); a crash or no JSON throws.
     static func run(_ arguments: [String], stdin: Data? = nil) throws -> [String: Any] {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        throw Failure.spawn(ENOTSUP)
+        #else
         var inPipe: [Int32] = [-1, -1], outPipe: [Int32] = [-1, -1]
         guard pipe(&outPipe) == 0 else { throw Failure.spawn(errno) }
         if stdin != nil, pipe(&inPipe) != 0 { close(outPipe[0]); close(outPipe[1]); throw Failure.spawn(errno) }
@@ -256,5 +265,6 @@ enum LibRawDecode {
             throw Failure.unreadable(String(decoding: output, as: UTF8.self))
         }
         return object
+        #endif
     }
 }

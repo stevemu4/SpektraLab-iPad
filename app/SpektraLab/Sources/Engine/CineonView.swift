@@ -54,10 +54,16 @@ final class CineonView {
             throw EngineError.resource("no \(length >> 20) MB buffer for the DI view")
         }
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: w, height: h, mipmapped: false)
-        descriptor.storageMode = .shared
         descriptor.usage = [.shaderRead]
-        guard let texture = out.makeTexture(descriptor: descriptor, offset: 0, bytesPerRow: bytesPerRow),
-              let commands = queue.makeCommandBuffer(), let encoder = commands.makeComputeCommandEncoder() else {
+        #if targetEnvironment(simulator)
+        descriptor.storageMode = .private
+        let outputTexture = device.makeTexture(descriptor: descriptor)
+        #else
+        descriptor.storageMode = .shared
+        let outputTexture = out.makeTexture(descriptor: descriptor, offset: 0, bytesPerRow: bytesPerRow)
+        #endif
+        guard let texture = outputTexture, let commands = queue.makeCommandBuffer(),
+              let encoder = commands.makeComputeCommandEncoder() else {
             throw EngineError.failed("the DI view's picture could not be made")
         }
         var uniforms: [UInt32] = [UInt32(bytesPerRow / 8), UInt32(size)]
@@ -70,6 +76,15 @@ final class CineonView {
         encoder.dispatchThreadgroups(MTLSize(width: (w + tw - 1) / tw, height: (h + th - 1) / th, depth: 1),
                                      threadsPerThreadgroup: MTLSize(width: tw, height: th, depth: 1))
         encoder.endEncoding()
+        #if targetEnvironment(simulator)
+        guard let blit = commands.makeBlitCommandEncoder() else {
+            throw EngineError.failed("the DI view's simulator copy could not be made")
+        }
+        blit.copy(from: out, sourceOffset: 0, sourceBytesPerRow: bytesPerRow, sourceBytesPerImage: length,
+                  sourceSize: MTLSize(width: w, height: h, depth: 1), to: texture,
+                  destinationSlice: 0, destinationLevel: 0, destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
+        blit.endEncoding()
+        #endif
         commands.commit()
         commands.waitUntilCompleted()
         if let error = commands.error { throw EngineError.failed("the DI view failed: \(error.localizedDescription)") }

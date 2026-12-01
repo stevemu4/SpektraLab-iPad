@@ -259,6 +259,9 @@ enum MacImportDrop {
     /// Removes the temporary copies among `urls` (anything else is left alone): each copy's folder, and
     /// its drop's folder once empty.
     nonisolated static func discard(_ urls: [URL]) {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        PadPhotosImport.discard(urls)
+        #endif
         let root = tempRoot.standardizedFileURL.path + "/"
         let fm = FileManager.default
         for url in urls {

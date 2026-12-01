@@ -50,6 +50,7 @@ and copies the folder into the app. Where they are not -- a clean checkout, CI
 import argparse
 import hashlib
 import os
+import plistlib
 import shutil
 import subprocess
 from pathlib import Path
@@ -176,11 +177,12 @@ def main() -> None:
 
     # The iPad build's engine and library SDK, where `tools/build_engine_ios.sh` has left them
     # (`build/engine-iphoneos`): linked for `sdk=iphoneos` alone, as the Mac's are for `sdk=macosx`.
-    def ios_engine_built() -> bool:
-        base = HERE / "build" / "engine-iphoneos"
+    def ios_engine_built(platform: str) -> bool:
+        base = HERE / "build" / f"engine-{platform}"
         return all((base / p).exists() for p in
                    ("libspektralab_engine.a", "libspklib.a", "EngineResources/spektralab.metallib"))
-    ios_engine = not args.no_engine and ios_engine_built()
+    ipad_platforms = [platform for platform in ("iphoneos", "iphonesimulator")
+                      if not args.no_engine and ios_engine_built(platform)]
     # The Mac app's own id (app/SpektraLab): not the 1.x desktop app's com.hanze.filmify,
     # so neither its preferences nor its library are shared.
     bundle = args.bundle_id or ("com.spektralab.mac." + args.team.lower() if args.team else "com.spektralab.mac.local")
@@ -276,7 +278,7 @@ def main() -> None:
     # The engine's resources are the build's own (`build/engine-$PLATFORM_NAME`, macosx for a Mac
     # Catalyst build), so they are copied by a script that reads `PLATFORM_NAME`, not listed as a folder.
     ph_engine = None
-    if engine or ios_engine:
+    if engine or ipad_platforms:
         script = ('src=\\"$PROJECT_DIR/build/engine-$PLATFORM_NAME/EngineResources\\"\\n'
                   'dst=\\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/EngineResources\\"\\n'
                   'if [ -d \\"$src\\" ]; then mkdir -p \\"$dst\\" && rsync -a --delete \\"$src/\\" \\"$dst/\\"; '
@@ -390,27 +392,32 @@ def main() -> None:
             '"-framework", Metal, "-framework", QuartzCore, "-framework", CoreText, "-framework", CoreGraphics, '
             '"-framework", Accelerate)')
         target['"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=macosx*]"'] = '"$(inherited) SPK_ENGINE"'
-    if ios_engine:
+    if ipad_platforms:
         # The iPad: the engine, and spklib with the helper's loop in it (`HelperProcess` runs it on a
         # thread; iPadOS starts no child process). CoreFoundation for spklib's NFC paths.
-        target['"OTHER_LDFLAGS[sdk=iphoneos*]"'] = (
-            '("$(inherited)", "-lsqlite3", "$(PROJECT_DIR)/build/engine-iphoneos/libspektralab_engine.a", '
-            '"$(PROJECT_DIR)/build/engine-iphoneos/libspklib.a", "-lc++", '
-            '"-framework", Metal, "-framework", QuartzCore, "-framework", CoreText, "-framework", CoreGraphics, '
-            '"-framework", Accelerate, "-framework", CoreFoundation)')
-        target['"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphoneos*]"'] = '"$(inherited) SPK_ENGINE"'
-    # The iPad (a personal build for an iPad mini 7): the Mac page needs 1,100 × 700 points, which the mini
-    # has across, 1,133 × 744, and not upright. Landscape only, full screen, and Files sees the app's
-    # Documents folder, a place to drop pictures. Info.plist keys the Mac does not read.
-    target["INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad"] = (
-        '"UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"')
-    target["INFOPLIST_KEY_UIRequiresFullScreen"] = "YES"
-    # The iPad's export into Photos (Sources/Mac/PadPhotos.swift): adding a picture, and reading the library's albums
-    # to put it in the SpektraLab one. Import from Photos uses the system's picker, which needs neither.
-    target["INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription"] = (
-        '"导出的成片会存进「照片」，方便直接查看和分享。"')
-    target["INFOPLIST_KEY_NSPhotoLibraryUsageDescription"] = (
-        '"导出的成片会归进「照片」里的 SpektraLab 相簿；只给「仅添加照片」也能存，只是不归相簿。"')
+        for platform in ipad_platforms:
+            target[f'"OTHER_LDFLAGS[sdk={platform}*]"'] = (
+                f'("$(inherited)", "-lsqlite3", "$(PROJECT_DIR)/build/engine-{platform}/libspektralab_engine.a", '
+                f'"$(PROJECT_DIR)/build/engine-{platform}/libspklib.a", "-lc++", '
+                '"-framework", Metal, "-framework", QuartzCore, "-framework", CoreText, "-framework", CoreGraphics, '
+                '"-framework", Accelerate, "-framework", CoreFoundation)')
+            target[f'"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk={platform}*]"'] = '"$(inherited) SPK_ENGINE"'
+            target[f'"INFOPLIST_FILE[sdk={platform}*]"'] = '"build/Info-iPad.plist"'
+        if "iphonesimulator" in ipad_platforms:
+            target['"ARCHS[sdk=iphonesimulator*]"'] = "arm64"
+        # Put the privacy keys in the device build's actual plist. PhotoKit reads that file
+        # before it can display its permission dialog. Keep the Catalyst plist independent.
+        ipad_info = plistlib.loads((HERE / "Info.plist").read_bytes())
+        ipad_info.update({
+            "UISupportedInterfaceOrientations~ipad": [
+                "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"],
+            "UIRequiresFullScreen": True,
+            "UIFileSharingEnabled": True,
+            "LSSupportsOpeningDocumentsInPlace": True,
+            "NSPhotoLibraryAddUsageDescription": "Save exported images to Photos.",
+            "NSPhotoLibraryUsageDescription": "Place exported images in the SpektraLab album in Photos.",
+        })
+        (HERE / "build" / "Info-iPad.plist").write_bytes(plistlib.dumps(ipad_info, sort_keys=False))
     conditions = []
     # The log's sending (`Diagnostics.swift`, `LogShipping.swift`): a debug build's, for its checks, and
     # a release build's only where it has a log server (logs.local). Set per configuration below.
@@ -424,6 +431,9 @@ def main() -> None:
     else:
         target["CODE_SIGN_STYLE"] = "Manual"
         target["CODE_SIGN_IDENTITY"] = '"-"'
+        if "iphoneos" in ipad_platforms:
+            target['"CODE_SIGN_STYLE[sdk=iphoneos*]"'] = "Automatic"
+            target['"CODE_SIGN_IDENTITY[sdk=iphoneos*]"'] = '"Apple Development"'
 
     def settings(d: dict) -> str:
         return "".join(f"\t\t\t\t{k} = {v};\n" for k, v in sorted(d.items()))
@@ -494,7 +504,7 @@ def main() -> None:
     host = (logs_url.split("//", 1)[-1].split("/", 1)[0] if logs_url
             else "none: no logs.local, so the release build has no sending compiled (only a debug build's checks do)")
     print(f"wrote {out} ({len(sources)} sources, bundle id {bundle}, team {args.team or 'none: signed to run locally'}, "
-          f"engine {' + '.join(n for n, on in (('macosx', engine), ('iphoneos', ios_engine)) if on) or 'not linked'}, version {args.version} ({args.build}), log server {host})")
+          f"engine {' + '.join((['macosx'] if engine else []) + ipad_platforms) or 'not linked'}, version {args.version} ({args.build}), log server {host})")
 
 
 if __name__ == "__main__":

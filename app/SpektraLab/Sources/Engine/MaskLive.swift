@@ -352,6 +352,7 @@ final class MaskLive {
         let n = presents
         let start = t0
         let committed = CACurrentMediaTime()
+        #if !targetEnvironment(simulator)
         drawable.addPresentedHandler { d in
             let at = d.presentedTime, back = CACurrentMediaTime()
             Task { @MainActor in
@@ -360,6 +361,7 @@ final class MaskLive {
                 if at > 0 { MaskLive.shared.timings[n]?.presented = (at - start) * 1000 } else { MaskLive.shared.unshown += 1 }
             }
         }
+        #endif
         cb.addCompletedHandler { _ in
             let done = CACurrentMediaTime()
             Task { @MainActor in

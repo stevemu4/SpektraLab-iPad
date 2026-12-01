@@ -161,7 +161,7 @@ private struct MacExportScreen: View {
     /// The folder was asked for by Export: the batch begins once it is chosen.
     @State private var startsAfterPicking = false
     @State private var folder: URL? = MacExportFolder.saved()
-    #if !targetEnvironment(macCatalyst)
+    #if os(iOS) && !targetEnvironment(macCatalyst)
     /// The iPad: every file put in the folder goes into Photos too (`PadPhotoLibrary`).
     @AppStorage(PadPhotoLibrary.exportKey) private var padToPhotos = true
     #endif
@@ -316,12 +316,18 @@ private struct MacExportScreen: View {
                 GroupBox(radius: 14) { folderRow }
                     .padding(.horizontal, Theme.Metric.margin)
                     .padding(.top, 10)
-                #if !targetEnvironment(macCatalyst)
+                #if os(iOS) && !targetEnvironment(macCatalyst)
                 GroupBox(radius: 14) { padPhotosRow }
                     .padding(.horizontal, Theme.Metric.margin)
                     .padding(.top, 10)
+                if run.photosSaved > 0 {
+                    Note(L("Saved to Photos: \(run.photosSaved).")
+                         + (run.photosOutsideAlbum > 0 ? " " + L("\(run.photosOutsideAlbum) saved outside the SpektraLab album.") : ""))
+                        .padding(.horizontal, 20).padding(.top, 8)
+                }
                 if let problem = run.photosProblem {
-                    Note(problem).padding(.horizontal, 20).padding(.top, 8)
+                    Note(L("\(run.photosMissed) saved only in the export folder.") + " " + problem)
+                        .padding(.horizontal, 20).padding(.top, 8)
                 }
                 #endif
             }
@@ -334,17 +340,17 @@ private struct MacExportScreen: View {
         }
     }
 
-    #if !targetEnvironment(macCatalyst)
+    #if os(iOS) && !targetEnvironment(macCatalyst)
     /// The iPad: "Also save to Photos", into the SpektraLab album.
     private var padPhotosRow: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("同时存入相册").font(Theme.Font.ui(14, .semibold)).foregroundStyle(Theme.text)
-                Text("存进「照片」里的 SpektraLab 相簿").font(Theme.Font.ui(11.5, .medium)).foregroundStyle(Theme.dim)
+                Text(L("Also save to Photos")).font(Theme.Font.ui(14, .semibold)).foregroundStyle(Theme.text)
+                Text(L("Full access places exports in the SpektraLab album.")).font(Theme.Font.ui(11.5, .medium)).foregroundStyle(Theme.dim)
             }
             Spacer(minLength: 8)
             SpkToggle(isOn: $padToPhotos)
-                .accessibilityLabel("同时存入相册")
+                .accessibilityLabel(L("Also save to Photos"))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
@@ -425,11 +431,13 @@ private struct MacExportScreen: View {
             if run.problems.count > 5 {
                 Text(L("\(run.problems.count - 5) more")).font(Theme.Font.ui(11.5, .medium)).foregroundStyle(Theme.danger)
             }
+            #if targetEnvironment(macCatalyst) || os(macOS)
             if run.isFinished, let folder = run.folder, run.saved > 0 {
                 Button(L("Show in Finder")) { UIApplication.shared.open(folder) }
                     .font(Theme.Font.ui(12.5, .semibold)).foregroundStyle(Theme.accent)
                     .buttonStyle(.plain)
             }
+            #endif
         }
         .padding(.bottom, 4)
     }
@@ -450,7 +458,11 @@ private struct MacExportScreen: View {
         let stopped = run.wasStopped ? L("Stopped. ") : ""
         guard made > 0 else { return stopped + L("No file was made.") }
         if let folder = run.folder {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            let place = MacExportFolder.place(folder)
+            #else
             let place = folder.lastPathComponent
+            #endif
             return stopped + (all == 1 ? L("Saved to \(place).") : L("\(made) of \(all) saved to \(place)."))
         }
         return stopped + (all == 1 ? L("The file is ready to share.") : L("\(made) of \(all) ready to share."))
@@ -525,7 +537,7 @@ private struct MacExportScreen: View {
         guard !frames.isEmpty else { return }
         let folder = chosen ?? self.folder
         // Files with no folder yet (or one that has gone): Finder's panel first, then the batch.
-        if recipe.destination == .files, folder.map({ FileManager.default.fileExists(atPath: $0.path) }) != true {
+        if recipe.destination == .files, folder.map(MacExportFolder.isReachable) != true {
             startsAfterPicking = true
             picking = true
             return

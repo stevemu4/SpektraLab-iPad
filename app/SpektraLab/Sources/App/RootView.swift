@@ -35,7 +35,7 @@ struct RootView: View {
         .onAppear { MacWindow.applyMinimumSize() }                       // the Mac: no narrow window (Sources/Mac/MacWindow.swift)
         .onAppear { MacWindow.hideTitle() }                              // …and no "SpektraLab" over it
         .onChange(of: interfaceScale) { _, _ in MacWindow.applyMinimumSize() }   // …for the page's scale (InterfaceScale.swift)
-        #if DEBUG
+        #if DEBUG && targetEnvironment(macCatalyst)
         .onAppear { MacDriver.startIfAsked(model: model) }               // the Mac: `--mac-drive` (Sources/Mac)
         .onAppear { MacLibraryCheck.startIfAsked(model: model) }         // the Mac: `--library-check <dir>` (Sources/Mac/Library)
         .onAppear { MacLibraryEntryCheck.startIfAsked(model: model) }    // --library-entry-check: picker dispatch and metadata persistence
@@ -57,7 +57,9 @@ struct RootView: View {
         #if SPK_LOG_UPLOAD
         .modifier(ShareLogAsk())                                          // the log: may it be shared? (a testers' build's)
         #endif
-        .modifier(UpdateAnnounce())                                       // Check for Updates at launch (Settings › General)
+        #if targetEnvironment(macCatalyst)
+        .modifier(UpdateAnnounce())                                       // The update feed distributes the Mac app.
+        #endif
         // GPU work is refused in the background: the scheduler holds every job
         // until the app is in front again (RFC-036 §6.7).
         .onChange(of: phase, initial: true) { _, new in

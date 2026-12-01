@@ -1431,6 +1431,50 @@
         }
       }
     },
+    "%@ saved only in the export folder." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 枚は書き出しフォルダにのみ保存しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %@ 张仅保存在导出文件夹。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %@ 張僅儲存在輸出檔案夾。"
+          }
+        }
+      }
+    },
+    "%@ saved outside the SpektraLab album." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "うち %@ 枚は SpektraLab アルバムの外に保存されています。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其中 %@ 张保存在照片图库中，未归入 SpektraLab 相簿。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其中 %@ 張保存在照片圖庫，未歸入 SpektraLab 相簿。"
+          }
+        }
+      }
+    },
     "%@ selected" : {
       "localizations" : {
         "ja" : {
@@ -4489,6 +4533,28 @@
         }
       }
     },
+    "Allow SpektraLab to add photos in Settings." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「設定」で SpektraLab に写真の追加を許可してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可在“设置”中允许 SpektraLab 添加照片。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可在「設定」中允許 SpektraLab 加入照片。"
+          }
+        }
+      }
+    },
     "Allow agents to use SpektraLab" : {
       "localizations" : {
         "ja" : {
@@ -4529,6 +4595,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已匯入"
+          }
+        }
+      }
+    },
+    "Also save to Photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「写真」にも保存"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同时存入相册"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同時儲存至照片"
           }
         }
       }
@@ -6843,6 +6931,50 @@
         }
       }
     },
+    "Choose a catalog name without a path." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パスを含まないカタログ名を入力してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图库名称请只填名称，无需填写路径。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖庫名稱請只填名稱，無須填寫路徑。"
+          }
+        }
+      }
+    },
+    "Choose a folder inside On My iPad › SpektraLab for these copies." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピー先には「この iPad 内 › SpektraLab」のフォルダを選んでください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在“我的 iPad › SpektraLab”内选取存放副本的文件夹。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在「我的 iPad › SpektraLab」內選取存放拷貝的檔案夾。"
+          }
+        }
+      }
+    },
     "Choose a folder or pictures to import." : {
       "localizations" : {
         "ja" : {
@@ -8207,6 +8339,28 @@
         }
       }
     },
+    "Copy these pictures so the iPad can reopen them later." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "後で iPad で開けるように写真をコピーしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请复制照片，以便 iPad 之后能重新打开。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請拷貝照片，以便 iPad 日後重新開啟。"
+          }
+        }
+      }
+    },
     "Copy to Folder…" : {
       "localizations" : {
         "ja" : {
@@ -8515,6 +8669,28 @@
         }
       }
     },
+    "Could not prepare the import folder." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み込み用フォルダを準備できませんでした。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法准备导入文件夹。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法準備匯入檔案夾。"
+          }
+        }
+      }
+    },
     "Counting" : {
       "localizations" : {
         "ja" : {
@@ -8621,6 +8797,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建立"
+          }
+        }
+      }
+    },
+    "Create the catalog inside On My iPad › SpektraLab." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「この iPad 内 › SpektraLab」にカタログを作成してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在“我的 iPad › SpektraLab”内新建图库。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在「我的 iPad › SpektraLab」內建立圖庫。"
           }
         }
       }
@@ -11793,6 +11991,28 @@
         }
       }
     },
+    "Files or memory card" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルまたはメモリーカード"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件或读卡器"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檔案或讀卡機"
+          }
+        }
+      }
+    },
     "Fill both exposures to export the double exposure." : {
       "localizations" : {
         "ja" : {
@@ -13707,6 +13927,28 @@
         }
       }
     },
+    "Full access places exports in the SpektraLab album." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フルアクセスを許可すると、書き出した写真は SpektraLab アルバムに入ります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许完全访问时，成片会归入 SpektraLab 相簿。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許完整取用時，成品會歸入 SpektraLab 相簿。"
+          }
+        }
+      }
+    },
     "Full image" : {
       "localizations" : {
         "ja" : {
@@ -15221,6 +15463,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匯入影像"
+          }
+        }
+      }
+    },
+    "Import Photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真を読み込む"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入照片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯入照片"
           }
         }
       }
@@ -18877,6 +19141,28 @@
         }
       }
     },
+    "Move the catalog to On My iPad › SpektraLab, then open it again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「ファイル」でカタログを「この iPad 内 › SpektraLab」に移動してから、もう一度開いてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先用“文件”把图库移到“我的 iPad › SpektraLab”，然后再打开。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先用「檔案」將圖庫移到「我的 iPad › SpektraLab」，然後再開啟。"
+          }
+        }
+      }
+    },
     "Move this picture to the Trash?" : {
       "localizations" : {
         "ja" : {
@@ -21011,6 +21297,28 @@
         }
       }
     },
+    "On My iPad" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このiPad内"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的 iPad"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的 iPad"
+          }
+        }
+      }
+    },
     "On the Table" : {
       "localizations" : {
         "ja" : {
@@ -22463,6 +22771,28 @@
         }
       }
     },
+    "Photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相册"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片"
+          }
+        }
+      }
+    },
     "Photos would not give this photo's original. Try again when it has downloaded." : {
       "localizations" : {
         "ja" : {
@@ -23889,6 +24219,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "比例已鎖定"
+          }
+        }
+      }
+    },
+    "Read %@ of %@ selected photos. Download the remaining originals in Photos or import them from Files." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択した %2$@ 枚のうち %1$@ 枚を読み込みました。残りのオリジナルを「写真」でダウンロードするか、「ファイル」から読み込んでください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所选 %2$@ 张照片中已读取 %1$@ 张。其余照片可在“照片”中下载原片后重试，或从“文件”导入。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所選 %2$@ 張照片中已讀取 %1$@ 張。其餘照片可在「照片」中下載原檔後重試，或從「檔案」匯入。"
           }
         }
       }
@@ -25517,6 +25869,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已存入「%@」。"
+          }
+        }
+      }
+    },
+    "Saved to Photos: %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「写真」に %@ 枚保存しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已存入“照片” %@ 张。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已儲存至「照片」%@ 張。"
           }
         }
       }

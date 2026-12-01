@@ -631,8 +631,10 @@ private struct MacImportColumn: View {
                     .accessibilityIdentifier("import.captureOneNote")
             }
             if session.destination == .newCatalog { newCatalog }
+            #if targetEnvironment(macCatalyst)
             MacImportRadioRow(title: session.destinationSource?.kind == .session ? L("Add to Session") : L("Add to Catalog"), detail: L("Your files stay where they are."),
                               on: session.placement == .inPlace) { session.placement = .inPlace }
+            #endif
             MacImportRadioRow(title: L("Copy to Folder…"),
                               detail: session.copyFolder.map(placeWords) ?? L("Copies go to a folder you choose; the originals are only read."),
                               on: session.placement == .copyToFolder) {

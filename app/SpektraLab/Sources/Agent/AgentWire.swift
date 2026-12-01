@@ -195,6 +195,9 @@ enum AgentLauncher {
     }
 
     static func launchHidden() throws {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        throw AgentError.failed("The command-line launcher is available on the Mac.")
+        #else
         guard let app = appBundle else { throw AgentError.failed("This executable is not inside SpektraLab.app, so it cannot open the app.") }
         var args = ["/usr/bin/open", "-g", "-j"]
         // A test's isolated home goes with the app it opens (`open --env`, macOS 13 and later): otherwise the
@@ -212,5 +215,6 @@ enum AgentLauncher {
         while waitpid(pid, &status, 0) < 0, errno == EINTR {}
         // `open` itself returns at once; a non-zero status is Launch Services' refusal (no such app, damaged).
         if status != 0 { throw AgentError.failed("SpektraLab could not be opened (open exited with \(status >> 8)).") }
+        #endif
     }
 }

@@ -50,7 +50,11 @@ enum FolderReach {
 
     /// The device's own place, as Files says it.
     @MainActor static var thisDevice: String {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        L("On My iPad")
+        #else
         "This Mac"
+        #endif
     }
 
     // MARK: asking
@@ -148,6 +152,13 @@ enum FolderReach {
         // The Mac's own disk, named as Finder's sidebar names it: a folder in the home folder under
         // the home folder's name ("hanze › Pictures › Scans"), anything else under the disk's
         // ("Macintosh HD › Shared › Scans").
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .resolvingSymlinksInPath().standardizedFileURL.pathComponents
+        if parts.starts(with: documents) {
+            return Place(volume: device, kind: .onDevice, folders: ["SpektraLab"] + parts.dropFirst(documents.count))
+        }
+        #endif
         let home = URL(fileURLWithPath: NSHomeDirectory()).resolvingSymlinksInPath().standardizedFileURL.pathComponents
         if parts.count > home.count, parts.starts(with: home) {
             return Place(volume: home.last ?? device, kind: .onDevice, folders: Array(parts.dropFirst(home.count)))

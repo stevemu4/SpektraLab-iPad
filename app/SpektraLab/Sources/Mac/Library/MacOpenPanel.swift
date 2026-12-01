@@ -28,15 +28,11 @@ enum MacOpenPanel {
     }
 
     static func choose(multiple: Bool) async -> [URL]? {
-        #if !targetEnvironment(macCatalyst)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
         // The iPad: Photos (the system's picker, the originals copied out: PadPhotos.swift) or Files'
         // picker, pictures (RAW too) and folders.
-        switch await PadImportSource.ask() {
-        case .photos?: return await PadPhotosPicker.pick(multiple: multiple)
-        case .files?: return await PadDocumentPicker.pick(types: [.image, .rawImage, .folder], multiple: multiple)
-        case nil: return nil
-        }
-        #endif
+        return await PadImportSource.pick(multiple: multiple)
+        #else
         guard let cls = NSClassFromString("NSOpenPanel") as? NSObject.Type,
               let panel = cls.perform(NSSelectorFromString("openPanel"))?.takeUnretainedValue() as? NSObject else { return nil }
         panel.setValue(true, forKey: "canChooseFiles")
@@ -62,15 +58,25 @@ enum MacOpenPanel {
                 unsafeBitCast(panel.method(for: begin), to: Begin.self)(panel, begin, handler)
             }
         }
+        #endif
+    }
+
+    static func chooseLibrary() async -> URL? {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let session = UTType(filenameExtension: "spksession") ?? .data
+        return await PadDocumentPicker.pick(types: [.folder, .package, session], multiple: false)?.first
+        #else
+        return await choose(multiple: false)?.first
+        #endif
     }
 
     /// One Adobe lens profile (`.lcp`) for 镜头校正's Add .lcp File… and Settings' Add .lcp…: files only, filtered to
     /// the extension (Adobe registers no type for it, so it is matched by name).
     static func chooseLensProfile() async -> URL? {
-        #if !targetEnvironment(macCatalyst)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
         let padLCP = UTType(filenameExtension: "lcp") ?? .xml
         return await PadDocumentPicker.pick(types: [padLCP, .xml], multiple: false)?.first
-        #endif
+        #else
         guard let cls = NSClassFromString("NSOpenPanel") as? NSObject.Type,
               let panel = cls.perform(NSSelectorFromString("openPanel"))?.takeUnretainedValue() as? NSObject else { return nil }
         panel.setValue(true, forKey: "canChooseFiles")
@@ -80,14 +86,15 @@ enum MacOpenPanel {
         let lcp = UTType(filenameExtension: "lcp") ?? UTType(exportedAs: "com.adobe.lens-profile", conformingTo: .xml)
         panel.setValue([lcp], forKey: "allowedContentTypes")
         return await present(panel)?.first
+        #endif
     }
 
     /// PNG files for Settings › Watermarks' Add…: files only, several at once, filtered to PNG. The filter is the panel's
     /// courtesy; the library checks every file by its content (`WatermarkStore.validate`).
     static func choosePNGs() async -> [URL]? {
-        #if !targetEnvironment(macCatalyst)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
         return await PadDocumentPicker.pick(types: [.png], multiple: true)
-        #endif
+        #else
         guard let cls = NSClassFromString("NSOpenPanel") as? NSObject.Type,
               let panel = cls.perform(NSSelectorFromString("openPanel"))?.takeUnretainedValue() as? NSObject else { return nil }
         panel.setValue(true, forKey: "canChooseFiles")
@@ -96,6 +103,7 @@ enum MacOpenPanel {
         panel.setValue(L("Add"), forKey: "prompt")
         panel.setValue([UTType.png], forKey: "allowedContentTypes")
         return await present(panel)
+        #endif
     }
 
     private static func present(_ panel: NSObject) async -> [URL]? {
@@ -118,12 +126,12 @@ enum MacOpenPanel {
     }
 }
 
-#if !targetEnvironment(macCatalyst)
+#if os(iOS) && !targetEnvironment(macCatalyst)
 /// **The iPad's open panel**: UIKit's document picker over the key window, its answer as the Mac panel's —
 /// the URLs picked, or nil for Cancel. The URLs are security-scoped, and every caller already brackets its
 /// reads with `startAccessingSecurityScopedResource` (the Mac's sandboxed ways in need the same).
 @MainActor
-final class PadDocumentPicker: NSObject, UIDocumentPickerDelegate {
+final class PadDocumentPicker: NSObject, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
     /// The picker on screen keeps its delegate alive: UIKit holds it weakly.
     private static var showing: PadDocumentPicker?
     private var answer: CheckedContinuation<[URL]?, Never>?
@@ -135,6 +143,7 @@ final class PadDocumentPicker: NSObject, UIDocumentPickerDelegate {
         picker.shouldShowFileExtensions = true
         let me = PadDocumentPicker()
         picker.delegate = me
+        picker.presentationController?.delegate = me
         showing = me
         return await withCheckedContinuation { (c: CheckedContinuation<[URL]?, Never>) in
             me.answer = c
@@ -142,18 +151,23 @@ final class PadDocumentPicker: NSObject, UIDocumentPickerDelegate {
         }
     }
 
-    nonisolated func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        MainActor.assumeIsolated { finish(urls.isEmpty ? nil : urls) }
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        finish(urls.isEmpty ? nil : urls)
     }
 
-    nonisolated func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-        MainActor.assumeIsolated { finish(nil) }
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        finish(nil)
+    }
+
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        finish(nil)
     }
 
     private func finish(_ urls: [URL]?) {
-        answer?.resume(returning: urls)
+        guard let continuation = answer else { return }
         answer = nil
         Self.showing = nil
+        continuation.resume(returning: urls)
     }
 }
 #endif

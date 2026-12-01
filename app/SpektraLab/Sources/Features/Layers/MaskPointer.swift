@@ -77,7 +77,9 @@ final class MaskPointerView: UIView {
         live.isOpaque = false
         live.framebufferOnly = true
         live.maximumDrawableCount = 3
+        #if targetEnvironment(macCatalyst)
         live.displaySyncEnabled = false
+        #endif
         live.isHidden = true
         live.device = MTLCreateSystemDefaultDevice()
         live.actions = ["bounds": NSNull(), "position": NSNull(), "frame": NSNull(), "hidden": NSNull(), "contents": NSNull()]

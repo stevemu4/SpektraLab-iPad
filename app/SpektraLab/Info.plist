@@ -19,13 +19,9 @@
 	<key>SPKCommit</key>
 	<string>$(SPK_COMMIT)</string>
 	<!-- Where Check for Updates reads the latest Mac release (a small JSON manifest, `UpdateCheck`): a build
-	     setting gen_project.py writes (`--update-feed`), so moving the manifest to another host or CDN is a
+	     setting gen_project.py writes from its update feed option, so moving the manifest to another host or CDN is a
 	     build's choice, never a change to the code. -->
 	<key>SPKUpdateFeedURL</key>
 	<string>$(SPK_UPDATE_FEED_URL)</string>
-	<!-- The iPad build: the app's Documents folder shows in Files (On My iPad › SpektraLab), a place to
-	     put pictures. The Mac does not read it. -->
-	<key>UIFileSharingEnabled</key>
-	<true/>
 </dict>
 </plist>

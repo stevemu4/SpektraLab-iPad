@@ -50,7 +50,8 @@ enum MemoryProbe {
     /// it the pages of a Mac it is not running on.
     static func reading(free: UInt64, inactive: UInt64, purgeable: UInt64, wired: UInt64, compressed: UInt64,
                         footprint: UInt64) -> MemoryReading {
-        #if targetEnvironment(macCatalyst) || os(macOS)
+        #if targetEnvironment(macCatalyst) || os(macOS) || targetEnvironment(simulator)
+        // Simulator has no iPad jetsam budget. It shares the host's memory.
         let available = macAllowance(free: free, inactive: inactive, purgeable: purgeable, compressed: compressed)
         #else
         let available = appAvailable()
@@ -69,16 +70,18 @@ enum MemoryProbe {
         free + inactive + purgeable + UInt64(Double(compressed) * macCompressedShare)
     }
 
-    /// The allowance where the operating system gives none to read: the physical memory. Off the Mac only; on
-    /// the Mac `macAllowance` answers.
+    /// The per-process limit on a physical iPad.
     static func appAvailable() -> UInt64 {
-        #if os(iOS) && !targetEnvironment(macCatalyst)
+        #if targetEnvironment(simulator)
+        return read().appAvailable
+        #elseif os(iOS) && !targetEnvironment(macCatalyst)
         // The iPad: iPadOS ends an app at a limit well under the physical memory (8 GB on the iPad mini 7), and says
         // how far it is: what this process may still take before it is ended. That is the allowance, not the RAM.
-        let left = os_proc_available_memory()
-        if left > 0 { return UInt64(left) }
-        #endif
+        // Zero also means the app has reached its limit.
+        return UInt64(os_proc_available_memory())
+        #else
         return ProcessInfo.processInfo.physicalMemory
+        #endif
     }
 
     static func footprint() -> UInt64 {

@@ -113,7 +113,12 @@ struct StoredFrame: Codable {
     static func ref(_ picture: Picture) -> PictureRef {
         switch picture {
         case .sample(let name): .sample(name)
-        case .absolute(let url): .file(url)
+        case .absolute(let url):
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            .file(PadContainerPath.restored(url))
+            #else
+            .file(url)
+            #endif
         case .relative(let path): .file(ImportService.root.appendingPathComponent(path))
         }
     }

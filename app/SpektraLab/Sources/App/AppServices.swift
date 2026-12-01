@@ -416,6 +416,7 @@ final class AppServices {
         // The agents' socket (ARCHITECTURE.md §7.16): listened on from launch, whatever the switch says —
         // the switch is read at each call. Never for the snapshot harness, which leaves at once, nor the
         // drawings' own library, which is not the person's.
+        #if targetEnvironment(macCatalyst) || os(macOS)
         if real, !arguments.contains("--snapshot") {
             AgentServer.shared.start { [weak model] tool, args in
                 guard let model else { return ["ok": false, "refused": false, "error": "SpektraLab is closing."] }
@@ -425,6 +426,7 @@ final class AppServices {
                 AgentServer.shared.stop()
             }
         }
+        #endif
         // The step-naming table is made once, at launch, not inside the first step's 1 ms (PRD-F §5).
         _ = HistoryFields.table.count
         // **At quit** the library is written as it stands and the edit history's line run out, for at most half a

@@ -43,8 +43,10 @@ struct MacSettingsGeneral: View {
                 }
                 .macSettingsItem("Keyboard", "Space bar")
             }
+            #if targetEnvironment(macCatalyst)
             agents
             updates
+            #endif
             MacSettingsGroup(title: L("About")) {
                 MacSettingsValueRow(label: L("Version"), value: "SpektraLab " + diagnostics.build.text)
                     .macSettingsItem("About", "This app")

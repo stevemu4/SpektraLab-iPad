@@ -13,6 +13,7 @@
 #include "gpu.hpp"
 
 #include <Metal/Metal.hpp>
+#include <TargetConditionals.h>
 
 // For the memory-pressure source (§3.2) and nothing else. Dispatch is in
 // libSystem, so this adds a header and no link step; the `_f` variants below
@@ -687,12 +688,35 @@ public:
         desc->setWidth(width);
         desc->setHeight(height);
         desc->setUsage(MTL::TextureUsageShaderRead);
+#if TARGET_OS_SIMULATOR
+        // Simulator rejects linear textures backed by shared buffers. The render is already
+        // flushed here. Copy those same RGBA16 rows into an independent display texture.
+        desc->setStorageMode(MTL::StorageModePrivate);
+        MTL::Texture* tex = device_->newTexture(desc);
+        desc->release();
+        if (!tex) { error = "could not allocate the simulator result texture"; return nullptr; }
+        MTL::CommandBuffer* commands = queue_->commandBuffer();
+        MTL::BlitCommandEncoder* copy = commands ? commands->blitCommandEncoder() : nullptr;
+        if (!copy) { tex->release(); error = "could not begin the simulator result copy"; return nullptr; }
+        const size_t pitch = size_t(row_stride_px) * 8;
+        copy->copyFromBuffer(b->mtl, 0, pitch, pitch * height, MTL::Size(width, height, 1),
+                             tex, 0, 0, MTL::Origin(0, 0, 0));
+        copy->endEncoding();
+        commands->commit();
+        commands->waitUntilCompleted();
+        if (commands->status() != MTL::CommandBufferStatusCompleted) {
+            tex->release();
+            error = "could not copy the rendered pixels to the simulator result texture";
+            return nullptr;
+        }
+#else
         desc->setStorageMode(MTL::StorageModeShared);
         MTL::Texture* tex = b->mtl->newTexture(desc, 0, size_t(row_stride_px) * 8);
         desc->release();
         if (!tex) { error = "could not create a texture over the result buffer"; return nullptr; }
         // `newTexture` is already +1 and the texture retains `b->mtl`, so the
         // caller now holds the only reference it needs. Not tracked here.
+#endif
         return tex;
     }
 

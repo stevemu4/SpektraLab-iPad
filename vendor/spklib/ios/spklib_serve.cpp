@@ -12,7 +12,9 @@
 // the reader on the app's side sees as the helper exiting.
 
 #include <cstdio>
+#include <fcntl.h>
 #include <string>
+#include <unistd.h>
 
 #include "json.hpp"
 #include "spklib/spklib.h"
@@ -28,10 +30,22 @@ std::string take(char* s) {
     return out;
 }
 
-void say(FILE* out, const Json& j) {
+FILE* open_stream(int fd, const char* mode) {
+    if (fd < 0) return nullptr;
+#ifdef F_SETNOSIGPIPE
+    if (mode[0] == 'w' && fcntl(fd, F_SETNOSIGPIPE, 1) == -1) {
+        close(fd);
+        return nullptr;
+    }
+#endif
+    FILE* stream = fdopen(fd, mode);
+    if (!stream) close(fd);
+    return stream;
+}
+
+bool say(FILE* out, const Json& j) {
     const std::string line = j.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + "\n";
-    std::fwrite(line.data(), 1, line.size(), out);
-    std::fflush(out);
+    return std::fwrite(line.data(), 1, line.size(), out) == line.size() && std::fflush(out) == 0;
 }
 
 bool read_line(FILE* in, std::string& line) {
@@ -47,9 +61,9 @@ bool read_line(FILE* in, std::string& line) {
 }  // namespace
 
 extern "C" int spklib_serve_fds(int in_fd, int out_fd, int err_fd, const char* store) {
-    FILE* in = in_fd >= 0 ? fdopen(in_fd, "r") : nullptr;
-    FILE* out = out_fd >= 0 ? fdopen(out_fd, "w") : nullptr;
-    FILE* err = err_fd >= 0 ? fdopen(err_fd, "w") : nullptr;
+    FILE* in = open_stream(in_fd, "r");
+    FILE* out = open_stream(out_fd, "w");
+    FILE* err = open_stream(err_fd, "w");
     auto finish = [&](int rc) {
         if (in) std::fclose(in);
         if (out) std::fclose(out);
@@ -68,9 +82,9 @@ extern "C" int spklib_serve_fds(int in_fd, int out_fd, int err_fd, const char* s
         return finish(2);
     }
 
-    say(out, Json{{"event", "ready"}, {"version", spklib_version()}, {"protocol", 1}});
+    bool connected = say(out, Json{{"event", "ready"}, {"version", spklib_version()}, {"protocol", 1}});
     std::string line;
-    while (read_line(in, line)) {
+    while (connected && read_line(in, line)) {
         if (line.empty()) continue;
         Json reply;
         Json id = nullptr;
@@ -94,7 +108,7 @@ extern "C" int spklib_serve_fds(int in_fd, int out_fd, int err_fd, const char* s
         } catch (const std::exception& e) {
             reply = {{"id", id}, {"error", {{"code", "invalid_params"}, {"message", std::string("bad request: ") + e.what()}, {"data", nullptr}}}};
         }
-        say(out, reply);
+        connected = say(out, reply);
     }
     spklib_destroy(ctx);
     return finish(0);

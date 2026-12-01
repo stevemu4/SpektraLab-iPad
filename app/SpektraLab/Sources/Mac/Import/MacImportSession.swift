@@ -97,7 +97,7 @@ final class MacImportSession {
     var placement: Placement = .inPlace
     var copyFolder: URL?
     var newCatalogName = "SpektraLab Catalog"
-    var newCatalogFolder = URL(fileURLWithPath: NSHomeDirectory()).appending(path: "Pictures")
+    var newCatalogFolder = MacCatalogActions.pictures
     private(set) var existing: MacImportExisting?
     private(set) var loadingExisting = false
 
@@ -155,6 +155,9 @@ final class MacImportSession {
     /// temporary copies (`picksAreCopies`).
     func receivePicks(_ urls: [URL], adding: Bool = false, copies: Bool = false) async -> Bool {
         problem = nil
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        guard !closed else { PadPhotosImport.discard(urls); return false }
+        #endif
         let documents = urls.filter { MacLibraryDocuments.kind(of: $0) != nil }
         let photos = urls.filter { MacLibraryDocuments.kind(of: $0) == nil }
         for url in documents {
@@ -177,6 +180,9 @@ final class MacImportSession {
             MacImportDrop.discard(picked.filter { !kept.contains($0.standardizedFileURL) })
         }
         picksAreCopies = (adding && picksAreCopies) || copies
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if photos.contains(where: PadPhotosImport.isStaged) { picksAreCopies = true }
+        #endif
         if picksAreCopies, placement == .inPlace { placement = .intoLibrary }
         pick(all)
         return false
@@ -420,7 +426,7 @@ final class MacImportSession {
     /// Capture One's defaults: a catalog references the files where they are; a session copies them into
     /// its Capture folder (MAC-LIBRARY-DATA §6.1).
     var defaultPlacement: Placement {
-        #if !targetEnvironment(macCatalyst)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
         // The iPad: a picture referenced where it is (Files, iCloud Drive, a card) is readable only while the
         // picker's grant lasts, so a catalog there could not open it again. Every import is copied in.
         return .intoLibrary
@@ -474,8 +480,8 @@ final class MacImportSession {
         if picked.isEmpty { return L("Choose a folder or pictures to import.") }
         if destination == nil { return L("Choose where to import to.") }
         if placement == .copyToFolder, copyFolder == nil { return L("Choose the folder to copy to.") }
-        #if !targetEnvironment(macCatalyst)
-        if placement == .inPlace { return "在 iPad 上照片需要复制进图库，留在原处的照片之后无法再次打开。" }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if let problem = padDestinationProblem { return problem }
         #endif
         if placement == .inPlace, picksAreCopies {
             return destinationSource?.kind == .session
@@ -485,6 +491,23 @@ final class MacImportSession {
         if toImport.isEmpty { return files.isEmpty && !scanning ? L("No pictures were found.") : nil }
         return nil
     }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    private var padDestinationProblem: String? {
+        if placement == .inPlace { return L("Copy these pictures so the iPad can reopen them later.") }
+        if placement == .copyToFolder, let copyFolder, !MacCatalogActions.isInDocuments(copyFolder) {
+            return L("Choose a folder inside On My iPad › SpektraLab for these copies.")
+        }
+        if destination == .newCatalog {
+            let name = newCatalogName.trimmingCharacters(in: .whitespacesAndNewlines)
+            if name.contains("/") || name == "." || name == ".." { return L("Choose a catalog name without a path.") }
+            if !MacCatalogActions.isInDocuments(newCatalogFolder) {
+                return L("Create the catalog inside On My iPad › SpektraLab.")
+            }
+        }
+        return nil
+    }
+    #endif
 
     var canImport: Bool { notReady == nil && !toImport.isEmpty && progress == nil && !scanning && !readingHeaders }
 
@@ -497,6 +520,9 @@ final class MacImportSession {
         let asked: [MacImage] = images ?? toImport
         let chosen = asked.compactMap { self.file($0.id) }
         guard !chosen.isEmpty, let destination, progress == nil else { return nil }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if let reason = padDestinationProblem { problem = reason; return nil }
+        #endif
         let t0 = ContinuousClock.now
         // Fixed for the run: the new catalog's `destination` below would otherwise reset it to that
         // catalog's default (caught by the check, 2026-10-24: a copy into a new catalog became a reference).

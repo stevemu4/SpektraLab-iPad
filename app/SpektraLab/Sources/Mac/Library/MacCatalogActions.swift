@@ -14,7 +14,7 @@ import Foundation
 @MainActor
 enum MacCatalogActions {
     static var pictures: URL {
-        #if targetEnvironment(macCatalyst)
+        #if os(macOS) || targetEnvironment(macCatalyst)
         URL(fileURLWithPath: NSHomeDirectory()).appending(path: "Pictures")
         #else
         // The iPad: the app's Documents, which Files shows (On My iPad › SpektraLab; Info.plist UIFileSharingEnabled).
@@ -28,6 +28,13 @@ enum MacCatalogActions {
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    static func isInDocuments(_ url: URL) -> Bool {
+        let root = padDocuments.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+        return url.isFileURL && url.resolvingSymlinksInPath().standardizedFileURL.pathComponents.starts(with: root)
+    }
+    #endif
 
     static func newCatalog(_ store: any MacLibraryData) async -> String? {
         guard let url = await MacSavePanel.catalogPlace(name: MacImportSession.freeName("SpektraLab Catalog", in: pictures),

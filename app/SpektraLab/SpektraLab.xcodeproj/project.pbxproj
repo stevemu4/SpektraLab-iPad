@@ -386,6 +386,7 @@
 		48358155B913CE5C93A04BD8 /* MacExportPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4131D600B94F92B01867A854 /* MacExportPage.swift */; };
 		48CC9B01028AD224442E0462 /* WatermarkBase.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE949402822399DAABE8ABE5 /* WatermarkBase.swift */; };
 		494340B340DB2450A826EFEF /* InputFeedbackRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1199CF6ED911E7A14BDB4757 /* InputFeedbackRules.swift */; };
+		499FEBFBB0229E36DE63F316 /* PadContainerPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F5899750BE9AB6CA8FCAD21 /* PadContainerPath.swift */; };
 		49A2B934FBC037472B398F48 /* MacImportFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47EC52328A77F0D5E207E84D /* MacImportFlow.swift */; };
 		49B9A4311B3A5039B4E43AB0 /* Export */ = {
 			isa = PBXGroup;
@@ -398,6 +399,7 @@
 			path = Export;
 			sourceTree = "<group>";
 		};
+		49CF0A92C1F4EC09CC3E9B0A /* spklib_serve.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = spklib_serve.h; sourceTree = "<group>"; };
 		4A4484C566F484FA0E5A93CB /* LightTableModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightTableModel.swift; sourceTree = "<group>"; };
 		4B58A0F3321D142FADE9B7D6 /* Layer2Local.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFD1F8163E391B39349189D6 /* Layer2Local.swift */; };
 		4B7D3D529933DBF7910FE0B0 /* HDRZoneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRZoneView.swift; sourceTree = "<group>"; };
@@ -418,6 +420,7 @@
 		4EAAEC742FA7A3FC57061F62 /* MacCatalogActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A671D8956FD4BE6A2CD7FC6E /* MacCatalogActions.swift */; };
 		4ECB2203A26E4613F850E069 /* RecipePages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipePages.swift; sourceTree = "<group>"; };
 		4EE67377973F6E7400AAD398 /* DevelopPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA30006F73EB09526C547909 /* DevelopPane.swift */; };
+		4F5899750BE9AB6CA8FCAD21 /* PadContainerPath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadContainerPath.swift; sourceTree = "<group>"; };
 		4F5A1AFFAE02722854CCDB74 /* Layer2Snapshots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Layer2Snapshots.swift; sourceTree = "<group>"; };
 		4F665C099579B0018EDCF397 /* MemoryLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryLog.swift; sourceTree = "<group>"; };
 		4F9E4736C2882AD9FA3DBFA5 /* CurveMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurveMath.swift; sourceTree = "<group>"; };
@@ -483,15 +486,22 @@
 		53797DE442FCF2C62405D6BD /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				"ARCHS[sdk=iphonesimulator*]" = arm64;
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Development";
+				"CODE_SIGN_STYLE[sdk=iphoneos*]" = Automatic;
+				"INFOPLIST_FILE[sdk=iphoneos*]" = "build/Info-iPad.plist";
+				"INFOPLIST_FILE[sdk=iphonesimulator*]" = "build/Info-iPad.plist";
 				"IPHONEOS_DEPLOYMENT_TARGET[sdk=macosx*]" = 17.0;
-				"OTHER_LDFLAGS[sdk=macosx*]" = ("$(inherited)", "-lsqlite3", "$(PROJECT_DIR)/build/engine-macosx/libspektralab_engine.a", "-lc++", "-framework", Metal, "-framework", QuartzCore, "-framework", CoreText, "-framework", CoreGraphics, "-framework", Accelerate);
-				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=macosx*]" = "$(inherited) SPK_ENGINE";
+				"OTHER_LDFLAGS[sdk=iphoneos*]" = ("$(inherited)", "-lsqlite3", "$(PROJECT_DIR)/build/engine-iphoneos/libspektralab_engine.a", "$(PROJECT_DIR)/build/engine-iphoneos/libspklib.a", "-lc++", "-framework", Metal, "-framework", QuartzCore, "-framework", CoreText, "-framework", CoreGraphics, "-framework", Accelerate, "-framework", CoreFoundation);
+				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = ("$(inherited)", "-lsqlite3", "$(PROJECT_DIR)/build/engine-iphonesimulator/libspektralab_engine.a", "$(PROJECT_DIR)/build/engine-iphonesimulator/libspklib.a", "-lc++", "-framework", Metal, "-framework", QuartzCore, "-framework", CoreText, "-framework", CoreGraphics, "-framework", Accelerate, "-framework", CoreFoundation);
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphoneos*]" = "$(inherited) SPK_ENGINE";
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphonesimulator*]" = "$(inherited) SPK_ENGINE";
 				"TARGETED_DEVICE_FAMILY[sdk=macosx*]" = 2;
 				ASSETCATALOG_COMPILER_APPICON_NAME = SpektraLab;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 202611181505;
+				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = ("$(PROJECT_DIR)/../../engine/include");
@@ -505,7 +515,7 @@
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
 				MARKETING_VERSION = 2.4.2;
 				OTHER_LDFLAGS = ("$(inherited)", "-lsqlite3");
-				PRODUCT_BUNDLE_IDENTIFIER = com.spektralab.mac;
+				PRODUCT_BUNDLE_IDENTIFIER = com.spektralab.mac.local;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SPK_COMMIT = "";
 				SPK_UPDATE_FEED_URL = "https://spektralab.app/updates/mac.json";
@@ -889,6 +899,7 @@
 				AE52D3251F01C2B3FF04BABB /* MacCatalogCheck.swift */,
 				A69BBC1028968E7A9B0A64F3 /* MacLibraryMove.swift */,
 				0CAC6FFA99CC79A6C51E2F9A /* MacLibraryMovePage.swift */,
+				C7957C3FC2B47F684A813B5D /* PadPhotos.swift */,
 				C103C8F942D08906E2D21398 /* MacEditRefreshCheck.swift */,
 				3ACD468BEE98427E6184291C /* MacMemoryCheck.swift */,
 				9152B5330E8742D119A8D8EE /* MacRenderCache.swift */,
@@ -973,6 +984,7 @@
 				D79AFF72AD69C7F652E5101E /* MemoryRelease.swift */,
 				A41AE6F5AC0A72755AEDC66E /* OpenFrameSession.swift */,
 				D023D99AFB6529902F88188C /* Originals.swift */,
+				499FEBFBB0229E36DE63F316 /* PadContainerPath.swift */,
 				032B94A8EEC3690AE07902F4 /* PairKeeping.swift */,
 				61D8A9C89EF0F5D70FFE324A /* PresetStore.swift */,
 				C9758DDC9C326E61E169FBDF /* SQLiteEditHistoryStore.swift */,
@@ -1391,6 +1403,7 @@
 			path = Develop;
 			sourceTree = "<group>";
 		};
+		965484460AFCBDC44C5DD697 /* PadPhotos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadPhotos.swift; sourceTree = "<group>"; };
 		9677F10793A93632B72A5794 /* LinkedFolderActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF364E3731ADE572F541F09B /* LinkedFolderActions.swift */; };
 		96C78593D0DD91BA3F3376A4 /* ExportEstimate.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8210D00B93242389C0728A6 /* ExportEstimate.swift */; };
 		97CBADBD1860BF23EA347807 /* Buttons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDE665E7B3AE888C42ECC47 /* Buttons.swift */; };
@@ -1651,6 +1664,7 @@
 			isa = PBXGroup;
 			children = (
 				3BD96A98C0D9B927FA4EB856 /* SpektraLab-Bridging-Header.h */,
+				49CF0A92C1F4EC09CC3E9B0A /* spklib_serve.h */,
 			);
 			path = Support;
 			sourceTree = "<group>";
@@ -1734,15 +1748,22 @@
 		C015BAAA3C846BD82DBAB3CE /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				"ARCHS[sdk=iphonesimulator*]" = arm64;
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Development";
+				"CODE_SIGN_STYLE[sdk=iphoneos*]" = Automatic;
+				"INFOPLIST_FILE[sdk=iphoneos*]" = "build/Info-iPad.plist";
+				"INFOPLIST_FILE[sdk=iphonesimulator*]" = "build/Info-iPad.plist";
 				"IPHONEOS_DEPLOYMENT_TARGET[sdk=macosx*]" = 17.0;
-				"OTHER_LDFLAGS[sdk=macosx*]" = ("$(inherited)", "-lsqlite3", "$(PROJECT_DIR)/build/engine-macosx/libspektralab_engine.a", "-lc++", "-framework", Metal, "-framework", QuartzCore, "-framework", CoreText, "-framework", CoreGraphics, "-framework", Accelerate);
-				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=macosx*]" = "$(inherited) SPK_ENGINE";
+				"OTHER_LDFLAGS[sdk=iphoneos*]" = ("$(inherited)", "-lsqlite3", "$(PROJECT_DIR)/build/engine-iphoneos/libspektralab_engine.a", "$(PROJECT_DIR)/build/engine-iphoneos/libspklib.a", "-lc++", "-framework", Metal, "-framework", QuartzCore, "-framework", CoreText, "-framework", CoreGraphics, "-framework", Accelerate, "-framework", CoreFoundation);
+				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = ("$(inherited)", "-lsqlite3", "$(PROJECT_DIR)/build/engine-iphonesimulator/libspektralab_engine.a", "$(PROJECT_DIR)/build/engine-iphonesimulator/libspklib.a", "-lc++", "-framework", Metal, "-framework", QuartzCore, "-framework", CoreText, "-framework", CoreGraphics, "-framework", Accelerate, "-framework", CoreFoundation);
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphoneos*]" = "$(inherited) SPK_ENGINE";
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphonesimulator*]" = "$(inherited) SPK_ENGINE";
 				"TARGETED_DEVICE_FAMILY[sdk=macosx*]" = 2;
 				ASSETCATALOG_COMPILER_APPICON_NAME = SpektraLab;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 202611181505;
+				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = ("$(PROJECT_DIR)/../../engine/include");
@@ -1756,7 +1777,7 @@
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
 				MARKETING_VERSION = 2.4.2;
 				OTHER_LDFLAGS = ("$(inherited)", "-lsqlite3");
-				PRODUCT_BUNDLE_IDENTIFIER = com.spektralab.mac;
+				PRODUCT_BUNDLE_IDENTIFIER = com.spektralab.mac.local;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SPK_COMMIT = "";
 				SPK_UPDATE_FEED_URL = "https://spektralab.app/updates/mac.json";
@@ -1817,6 +1838,7 @@
 		C6D25646B8BFF02EC94EB865 /* HostCut.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDA5DAFC2CC8326D51F5AAD6 /* HostCut.swift */; };
 		C6F8C5EF24848BD2CB44C400 /* RecipePages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ECB2203A26E4613F850E069 /* RecipePages.swift */; };
 		C75666A906ECECB3B24031AB /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = Resources/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		C7957C3FC2B47F684A813B5D /* PadPhotos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 965484460AFCBDC44C5DD697 /* PadPhotos.swift */; };
 		C7C5679126080EA0B2DB93DE /* CanvasZoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E318131436F296CFD124F57 /* CanvasZoom.swift */; };
 		C80047D42DC496B98DBAF88F /* AgentClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentClient.swift; sourceTree = "<group>"; };
 		C84467E65F28C8F304ECEFBB /* FilmEdgeSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F3C16DBF37CD134278226AB /* FilmEdgeSteps.swift */; };
@@ -1869,6 +1891,7 @@
 				8BE0CA9D7D07E66456FB4D03 /* MacWheelRow.swift */,
 				67202E6DB48DD39BB5318021 /* MacWindow.swift */,
 				39E11A0807C3788C69112DF5 /* MacWindowCapture.swift */,
+				965484460AFCBDC44C5DD697 /* PadPhotos.swift */,
 			);
 			path = Mac;
 			sourceTree = "<group>";
@@ -2132,6 +2155,7 @@
 				18D2F04B336FB263F2A80EF1 /* MemoryRelease.swift */,
 				90B25C99B8EC912182463593 /* OpenFrameSession.swift */,
 				9D5FE2DA246D4135EA1C813D /* Originals.swift */,
+				4F5899750BE9AB6CA8FCAD21 /* PadContainerPath.swift */,
 				0461DDEBA01EAC413228AEB0 /* PairKeeping.swift */,
 				42A3FA76845ADAD4052BCC5A /* PresetStore.swift */,
 				A39A613AD3593A1368392DF4 /* SQLiteEditHistoryStore.swift */,

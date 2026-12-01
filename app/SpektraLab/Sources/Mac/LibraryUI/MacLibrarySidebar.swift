@@ -99,7 +99,7 @@ struct MacLibrarySidebar: View {
         picking = true
         Task {
             defer { picking = false }
-            guard let url = await MacOpenPanel.choose(multiple: false)?.first else { return }
+            guard let url = await MacOpenPanel.chooseLibrary() else { return }
             do { _ = try await store.open(url) } catch { refusal = error.localizedDescription }
         }
     }
