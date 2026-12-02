@@ -58,15 +58,25 @@ struct PadSettingsDevelop: View {
                 : L("A frame keeps the pair it arrived with; change it on the develop page.")).font(.footnote)
         }
         Section(L("Develop")) {
-            Picker(selection: $settings.previewLongEdge) {
-                ForEach(Set(DevicePolicy.previewEdges + [settings.previewLongEdge]).sorted(), id: \.self) { edge in
-                    Text(verbatim: Fmt.thousands(edge) + " px").tag(edge)
+            // Name and choice on one line, its explanation under both, as the switches below lay out: a long
+            // label inside the picker pushed the value under the caption, against the left edge.
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Text(L("Preview size"))
+                    Spacer(minLength: 12)
+                    Picker(L("Preview size"), selection: $settings.previewLongEdge) {
+                        ForEach(Set(DevicePolicy.previewEdges + [settings.previewLongEdge]).sorted(), id: \.self) { edge in
+                            Text(verbatim: Fmt.thousands(edge) + " px").tag(edge)
+                        }
+                    }
+                    .labelsHidden()
                 }
-            } label: {
-                captioned(L("Preview size"), L("The size every frame is developed at for the library and the develop page. "
+                Text(L("The size every frame is developed at for the library and the develop page. "
                 + "Full size is made when you zoom in past it, and when you export. Applies to frames that arrive from now on. "
                 + "Larger sizes take more memory and disk: 3,840 px holds 2.25 times the pixels of 2,560 px, and about 0.6 GB more memory while a picture develops."))
+                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
+            .padding(.vertical, 2)
             Toggle(isOn: Binding(get: { settings.cropRemapsFrame }, set: {
                 settings.cropRemapsFrame = $0
                 model.cropRemapsFrameChanged()
