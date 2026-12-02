@@ -352,7 +352,7 @@ def main() -> None:
         # One name in every language (the owner, 2026-10-22: "The initial name is unified as
         # SpektraLab for all languages as this is the only trademark we hold"); InfoPlist.xcstrings
         # says it again per language, and tools/app_name_check.py holds both.
-        "INFOPLIST_KEY_CFBundleDisplayName": "SpektraLab",
+        "INFOPLIST_KEY_CFBundleDisplayName": "Still",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         # The Mac window is resizable; no device-orientation metadata is needed.
         "INFOPLIST_KEY_UIUserInterfaceStyle": "Dark",

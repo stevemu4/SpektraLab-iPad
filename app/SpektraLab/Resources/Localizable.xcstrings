@@ -1568,19 +1568,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@枚のオリジナルは SpektraLab 内に保存されており、一緒に削除されます。ほかのオリジナルは変更されません。"
+            "value" : "%@枚のオリジナルは Still 内に保存されており、一緒に削除されます。ほかのオリジナルは変更されません。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "其中 %@ 张的原件存于 SpektraLab，将一并删除。其余原件不受影响。"
+            "value" : "其中 %@ 张的原件存于定格，将一并删除。其余原件不受影响。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "其中 %@ 張的原件存於 SpektraLab，將一併刪除。其餘原件不受影響。"
+            "value" : "其中 %@ 張的原件存於定格，將一併刪除。其餘原件不受影響。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of them were copied into Still; their originals go with them. The rest stay where they are."
           }
         }
       }
@@ -2008,19 +2014,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "うち %@ 枚は SpektraLab アルバムの外に保存されています。"
+            "value" : "うち %@ 枚は Still アルバムの外に保存されています。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "其中 %@ 张保存在照片图库中，未归入 SpektraLab 相簿。"
+            "value" : "其中 %@ 张保存在照片图库中，未归入 Still 相簿。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "其中 %@ 張保存在照片圖庫，未歸入 SpektraLab 相簿。"
+            "value" : "其中 %@ 張保存在照片圖庫，未歸入 Still 相簿。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ saved outside the Still album."
           }
         }
       }
@@ -5088,19 +5100,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「設定」で SpektraLab に写真の追加を許可してください。"
+            "value" : "「設定」で Still に写真の追加を許可してください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "可在“设置”中允许 SpektraLab 添加照片。"
+            "value" : "可在“设置”中允许定格添加照片。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "可在「設定」中允許 SpektraLab 加入照片。"
+            "value" : "可在「設定」中允許定格加入照片。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Still to add photos in Settings."
           }
         }
       }
@@ -7508,19 +7526,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "コピー先には「この iPad 内 › SpektraLab」のフォルダを選んでください。"
+            "value" : "コピー先には「この iPad 内 › Still」のフォルダを選んでください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在“我的 iPad › SpektraLab”内选取存放副本的文件夹。"
+            "value" : "请在“我的 iPad › 定格”内选取存放副本的文件夹。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請在「我的 iPad › SpektraLab」內選取存放拷貝的檔案夾。"
+            "value" : "請在「我的 iPad › 定格」內選取存放拷貝的檔案夾。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a folder inside On My iPad › Still for these copies."
           }
         }
       }
@@ -8666,6 +8690,12 @@
             "state" : "translated",
             "value" : "已拷貝"
           }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied into Still"
+          }
         }
       }
     },
@@ -8828,19 +8858,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpektraLabに取り込む"
+            "value" : "Stillに取り込む"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拷贝到 SpektraLab"
+            "value" : "拷贝到定格"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拷貝到 SpektraLab"
+            "value" : "拷貝到定格"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy into Still"
           }
         }
       }
@@ -9004,19 +9040,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpektraLabに取り込み中…"
+            "value" : "Stillに取り込み中…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在拷贝到 SpektraLab…"
+            "value" : "正在拷贝到定格…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在拷貝到 SpektraLab…"
+            "value" : "正在拷貝到定格…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copying into Still…"
           }
         }
       }
@@ -9356,19 +9398,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「この iPad 内 › SpektraLab」にカタログを作成してください。"
+            "value" : "「この iPad 内 › Still」にカタログを作成してください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在“我的 iPad › SpektraLab”内新建图库。"
+            "value" : "请在“我的 iPad › 定格”内新建图库。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請在「我的 iPad › SpektraLab」內建立圖庫。"
+            "value" : "請在「我的 iPad › 定格」內建立圖庫。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create the catalog inside On My iPad › Still."
           }
         }
       }
@@ -11160,19 +11208,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この写真への変更は最大 256 ステップまでここに記録され、SpektraLab を終了しても残ります。"
+            "value" : "この写真への変更は最大 256 ステップまでここに記録され、Still を終了しても残ります。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "对这张照片的每次更改都会记录在这里，最多 256 步，退出 SpektraLab 后仍然保留。"
+            "value" : "对这张照片的每次更改都会记录在这里，最多 256 步，退出定格后仍然保留。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "對這張照片的每次更改都會記錄在這裡，最多 256 步，結束 SpektraLab 後仍然保留。"
+            "value" : "對這張照片的每次更改都會記錄在這裡，最多 256 步，結束定格後仍然保留。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each change to this picture's edit is kept here, up to 256 steps, and stays after Still quits."
           }
         }
       }
@@ -14482,19 +14536,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "フルアクセスを許可すると、書き出した写真は SpektraLab アルバムに入ります。"
+            "value" : "フルアクセスを許可すると、書き出した写真は Still アルバムに入ります。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "允许完全访问时，成片会归入 SpektraLab 相簿。"
+            "value" : "允许完全访问时，成片会归入 Still 相簿。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "允許完整取用時，成品會歸入 SpektraLab 相簿。"
+            "value" : "允許完整取用時，成品會歸入 Still 相簿。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full access places exports in the Still album."
           }
         }
       }
@@ -16242,19 +16302,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpektraLab内"
+            "value" : "Still内"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 SpektraLab 中"
+            "value" : "在定格中"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 SpektraLab 中"
+            "value" : "在定格中"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Still"
           }
         }
       }
@@ -16682,19 +16748,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpektraLabに取り込んだものなので、元ファイルも一緒に削除されます。"
+            "value" : "Stillに取り込んだものなので、元ファイルも一緒に削除されます。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它是拷贝进 SpektraLab 的，原件会一并移除。"
+            "value" : "它是拷贝进定格的，原件会一并移除。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它是拷貝進 SpektraLab 的，原始檔會一併移除。"
+            "value" : "它是拷貝進定格的，原始檔會一併移除。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It was copied into Still, so its original goes with it."
           }
         }
       }
@@ -16770,19 +16842,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpektraLab内のコピーは削除されています。"
+            "value" : "Still内のコピーは削除されています。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpektraLab 中的副本已被移除。"
+            "value" : "定格中的副本已被移除。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpektraLab 中的副本已被移除。"
+            "value" : "定格中的副本已被移除。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its copy in Still is gone: it was removed from the app's storage."
           }
         }
       }
@@ -17012,19 +17090,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "処理中はSpektraLabを開いたままにしてください。"
+            "value" : "処理中はStillを開いたままにしてください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "冲洗期间请保持 SpektraLab 打开。"
+            "value" : "冲洗期间请保持定格打开。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "沖洗期間請保持 SpektraLab 開啟。"
+            "value" : "沖洗期間請保持定格開啟。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Still open while it works."
           }
         }
       }
@@ -17069,6 +17153,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拷貝後，可從「照片」中刪除原圖。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keeps the original in Still, so the photo can be deleted from Photos."
           }
         }
       }
@@ -19696,19 +19786,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「ファイル」でカタログを「この iPad 内 › SpektraLab」に移動してから、もう一度開いてください。"
+            "value" : "「ファイル」でカタログを「この iPad 内 › Still」に移動してから、もう一度開いてください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请先用“文件”把图库移到“我的 iPad › SpektraLab”，然后再打开。"
+            "value" : "请先用“文件”把图库移到“我的 iPad › 定格”，然后再打开。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請先用「檔案」將圖庫移到「我的 iPad › SpektraLab」，然後再開啟。"
+            "value" : "請先用「檔案」將圖庫移到「我的 iPad › 定格」，然後再開啟。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move the catalog to On My iPad › Still, then open it again."
           }
         }
       }
@@ -22116,19 +22212,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ライトテーブルに置けるのは、SpektraLab で現像したイメージだけです。"
+            "value" : "ライトテーブルに置けるのは、Still で現像したイメージだけです。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只有在 SpektraLab 中冲洗过的图像才能放到观片台上。"
+            "value" : "只有在定格中冲洗过的图像才能放到观片台上。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只有在 SpektraLab 中沖洗過的影像才能放到觀片台上。"
+            "value" : "只有在定格中沖洗過的影像才能放到觀片台上。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only pictures developed in Still go on the Light Table."
           }
         }
       }
@@ -22138,19 +22240,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ライトテーブルに置けるのは、SpektraLab で現像し、フィルムのサイズ（フィルムの縁、またはハーフ判の2コマ組）があるイメージだけです。"
+            "value" : "ライトテーブルに置けるのは、Still で現像し、フィルムのサイズ（フィルムの縁、またはハーフ判の2コマ組）があるイメージだけです。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只有在 SpektraLab 中冲洗过、且有胶片尺寸（片边或半格组）的图像才能放到观片台上。"
+            "value" : "只有在定格中冲洗过、且有胶片尺寸（片边或半格组）的图像才能放到观片台上。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只有在 SpektraLab 中沖洗過、且有膠片尺寸（片邊或半格組）的影像才能放到觀片台上。"
+            "value" : "只有在定格中沖洗過、且有膠片尺寸（片邊或半格組）的影像才能放到觀片台上。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only pictures developed in Still with a film size (a film edge, or a pair) go on the Light Table."
           }
         }
       }
@@ -25570,19 +25678,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpektraLab から削除"
+            "value" : "Still から削除"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从 SpektraLab 中移除"
+            "value" : "从定格中移除"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "從 SpektraLab 中移除"
+            "value" : "從定格中移除"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from Still"
           }
         }
       }
@@ -28320,19 +28434,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpektraLab"
+            "value" : "Still"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpektraLab"
+            "value" : "定格"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpektraLab"
+            "value" : "定格"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still"
           }
         }
       }
@@ -28576,6 +28696,12 @@
             "state" : "translated",
             "value" : "在 App 內另存一份"
           }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still keeps its own copy"
+          }
         }
       }
     },
@@ -28597,6 +28723,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無取用權限，請「重新連接」。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still may no longer read it. Reconnect to allow it again."
           }
         }
       }
@@ -31840,19 +31972,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "元ファイルはSpektraLab内にあるため、一緒に削除されます。"
+            "value" : "元ファイルはStill内にあるため、一緒に削除されます。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这些照片的原件存于 SpektraLab，将一并删除。"
+            "value" : "这些照片的原件存于定格，将一并删除。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這些照片的原始檔存於 SpektraLab，將一併刪除。"
+            "value" : "這些照片的原始檔存於定格，將一併刪除。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They were copied into Still, so their originals go with them."
           }
         }
       }
@@ -32808,19 +32946,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この写真の履歴は新しいバージョンの SpektraLab で書かれたため、そのまま残します。取り消しで戻れるのは、写真を開いてから行った編集だけです。"
+            "value" : "この写真の履歴は新しいバージョンの Still で書かれたため、そのまま残します。取り消しで戻れるのは、写真を開いてから行った編集だけです。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这张照片的历史由较新版本的 SpektraLab 写入，会原样保留；撤销只能回到打开照片之后所做的编辑。"
+            "value" : "这张照片的历史由较新版本的定格写入，会原样保留；撤销只能回到打开照片之后所做的编辑。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這張照片的歷史由較新版本的 SpektraLab 寫入，會原樣保留；復原只能回到開啟照片之後所做的編輯。"
+            "value" : "這張照片的歷史由較新版本的定格寫入，會原樣保留；復原只能回到開啟照片之後所做的編輯。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This picture's history was written by a newer Still. It is kept as it is; Undo goes back over the edits made since it was opened."
           }
         }
       }

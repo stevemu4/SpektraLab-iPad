@@ -6,25 +6,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpektraLab"
+            "value" : "Still"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpektraLab"
+            "value" : "Still"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpektraLab"
+            "value" : "定格"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpektraLab"
+            "value" : "定格"
           }
         }
       }
@@ -62,25 +62,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Place exported images in the SpektraLab album in Photos."
+            "value" : "Place exported images in the Still album in Photos."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "書き出した画像を「写真」の SpektraLab アルバムに保存します。"
+            "value" : "書き出した画像を「写真」の Still アルバムに保存します。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将导出的成片归入“照片”中的 SpektraLab 相簿。"
+            "value" : "将导出的成片归入“照片”中的 Still 相簿。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "將輸出的成品歸入「照片」中的 SpektraLab 相簿。"
+            "value" : "將輸出的成品歸入「照片」中的 Still 相簿。"
           }
         }
       }

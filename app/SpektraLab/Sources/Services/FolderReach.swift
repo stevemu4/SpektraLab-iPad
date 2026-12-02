@@ -156,7 +156,10 @@ enum FolderReach {
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .resolvingSymlinksInPath().standardizedFileURL.pathComponents
         if parts.starts(with: documents) {
-            return Place(volume: device, kind: .onDevice, folders: ["SpektraLab"] + parts.dropFirst(documents.count))
+            // Files names the app's folder by its display name, in the device's language (Still, 定格).
+            let app = Bundle.main.localizedInfoDictionary?["CFBundleDisplayName"] as? String
+                ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Still"
+            return Place(volume: device, kind: .onDevice, folders: [app] + parts.dropFirst(documents.count))
         }
         #endif
         let home = URL(fileURLWithPath: NSHomeDirectory()).resolvingSymlinksInPath().standardizedFileURL.pathComponents

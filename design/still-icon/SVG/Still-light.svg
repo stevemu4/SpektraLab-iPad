@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F8F2E9"/><stop offset="1" stop-color="#ECE2D3"/></linearGradient>
+ <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FBDCC0"/><stop offset="0.62" stop-color="#F6A783"/><stop offset="1" stop-color="#E27479"/></linearGradient>
+ <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B3F78"/><stop offset="1" stop-color="#2C2550"/></linearGradient>
+ <radialGradient id="sun" cx="0.5" cy="0.75" r="0.75"><stop offset="0" stop-color="#FFFCEF"/><stop offset="0.55" stop-color="#FFE7B3"/><stop offset="1" stop-color="#FFC985"/></radialGradient>
+ <radialGradient id="haze" cx="0.5" cy="1" r="0.9"><stop offset="0" stop-color="#FFE3B0" stop-opacity="0.55"/><stop offset="1" stop-color="#FFE3B0" stop-opacity="0"/></radialGradient>
+ <linearGradient id="glit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE2A8" stop-opacity="0.95"/><stop offset="1" stop-color="#FFE2A8" stop-opacity="0.1"/></linearGradient>
+ <linearGradient id="inner" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5A2E2A" stop-opacity="0.16"/><stop offset="0.25" stop-color="#5A2E2A" stop-opacity="0"/></linearGradient>
+ <clipPath id="win"><path d="M242 440 A270 270 0 0 1 782 440 L782 780 Q782 854 708 854 L316 854 Q242 854 242 780 Z"/></clipPath>
+ <clipPath id="skyonly"><rect x="0" y="0" width="1024" height="640"/></clipPath>
+ <filter id="blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter>
+ <filter id="blur8" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8"/></filter>
+ <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/><feColorMatrix type="matrix" values="0 0 0 0 0.45  0 0 0 0 0.36  0 0 0 0 0.28  0 0 0 0.07 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+</defs><rect width="1024" height="1024" fill="url(#bg)"/><rect width="1024" height="1024" filter="url(#grain)"/><path d="M242 440 A270 270 0 0 1 782 440 L782 780 Q782 854 708 854 L316 854 Q242 854 242 780 Z" transform="translate(0 22)" fill="#9C6A48" opacity="0.28" filter="url(#blur)"/><g clip-path="url(#win)">
+ <rect x="242" y="170" width="540" height="470" fill="url(#sky)"/>
+ <ellipse cx="512" cy="640" rx="300" ry="170" fill="url(#haze)"/>
+ <rect x="242" y="640" width="540" height="214" fill="url(#sea)"/>
+ <rect x="242" y="640" width="540" height="3" fill="#FFD9A6" opacity="0.55"/>
+ <path d="M242 440 A270 270 0 0 1 782 440 L782 780 Q782 854 708 854 L316 854 Q242 854 242 780 Z" fill="url(#inner)"/>
+</g>
+<path d="M242 440 A270 270 0 0 1 782 440 L782 780 Q782 854 708 854 L316 854 Q242 854 242 780 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.75" stroke-width="4"/><g clip-path="url(#win)">
+ <g clip-path="url(#skyonly)"><circle cx="512" cy="640" r="150" fill="#FFE6B0" opacity="0.45" filter="url(#blur8)"/></g>
+ <path d="M380 640 A132 132 0 0 1 644 640 Z" fill="url(#sun)"/>
+ <g fill="url(#glit)">
+  <rect x="436" y="656" width="152" height="9" rx="4.5"/>
+  <rect x="458" y="680" width="108" height="8" rx="4"/>
+  <rect x="476" y="702" width="72" height="7" rx="3.5" opacity="0.85"/>
+  <rect x="490" y="722" width="44" height="6" rx="3" opacity="0.7"/>
+  <rect x="500" y="740" width="24" height="5" rx="2.5" opacity="0.55"/>
+  <rect x="506" y="756" width="12" height="4" rx="2" opacity="0.4"/>
+ </g>
+</g></svg>

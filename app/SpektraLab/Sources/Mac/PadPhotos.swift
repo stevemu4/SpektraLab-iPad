@@ -229,7 +229,8 @@ enum PadPhotosImport {
 }
 
 enum PadPhotoLibrary {
-    static let album = "SpektraLab"
+    /// The app is Still ｜ 定格 since 2026-12; exports made before stay in the old "SpektraLab" album.
+    static let album = "Still"
     static let exportKey = "pad.export.toPhotos"
     static var exportsToPhotos: Bool { UserDefaults.standard.object(forKey: exportKey) as? Bool ?? true }
 
