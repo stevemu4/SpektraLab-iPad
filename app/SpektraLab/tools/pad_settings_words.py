@@ -12,9 +12,7 @@ CATALOG = json.loads((APP / "Resources/Localizable.xcstrings").read_text())["str
 FORBIDDEN = re.compile(r"mac|访达|訪達|Finder|Capture\s*One|SpektraLab", re.I)
 # Exactly the upstream notices in the credits, including the derivative's provenance.
 CREDITS = {
-    "Based on SpektraLab 2.4.2",
-    "The SpektraLab engine is a C++/Metal implementation derived from spektrafilm by Andrea Volpato (GPL-3.0-or-later).",
-    "The black-and-white films and their paper are SpektraLab's own profiles, built from their makers' published data sheets, under CC BY-SA 4.0 as well.",
+    "Based on SpektraLab 2.4.2. Engine derived from spektrafilm by Andrea Volpato (GPL-3.0); film and paper profiles under CC BY-SA 4.0.",
 }
 
 
@@ -82,7 +80,7 @@ def check():
                 problems.append(f"{page}: {lang} missing {key!r}")
             elif FORBIDDEN.search(value) and not (page == "PadSettingsCredits.swift" and key in CREDITS):
                 problems.append(f"{page}: {lang}: {value!r}")
-    required = CREDITS | {"The colour film and paper profiles are from spektrafilm by Andrea Volpato, under CC BY-SA 4.0."}
+    required = CREDITS
     for key in sorted(required - credits_seen):
         problems.append(f"Missing credit: {key}")
     if problems:

@@ -67,46 +67,24 @@
         }
       }
     },
-    "Based on SpektraLab 2.4.2" : {
+    "Based on SpektraLab 2.4.2. Engine derived from spektrafilm by Andrea Volpato (GPL-3.0); film and paper profiles under CC BY-SA 4.0." : {
       "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SpektraLab 2.4.2 を基に開発"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "基于 SpektraLab 2.4.2"
+            "value" : "基于 SpektraLab 2.4.2。引擎源自 Andrea Volpato 的 spektrafilm（GPL-3.0）；胶片与相纸档案以 CC BY-SA 4.0 许可。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "基於 SpektraLab 2.4.2"
+            "value" : "基於 SpektraLab 2.4.2。引擎源自 Andrea Volpato 的 spektrafilm（GPL-3.0）；底片與相紙檔案以 CC BY-SA 4.0 授權。"
           }
-        }
-      }
-    },
-    "Thank you to everyone who supports this open-source project." : {
-      "localizations" : {
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このオープンソースプロジェクトを支えてくださる皆さまに感謝します。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "感谢每一位支持这个开源项目的人。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "感謝每一位支持這個開源專案的人。"
+            "value" : "SpektraLab 2.4.2 をもとにしています。エンジンは Andrea Volpato の spektrafilm（GPL-3.0）から派生し、フィルムと印画紙のプロファイルは CC BY-SA 4.0 です。"
           }
         }
       }
@@ -2322,13 +2300,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "其中 %@ 张的原件存于定格，将一并删除。其余原件不受影响。"
+            "value" : "其中 %@ 张的原件存于 Still，将一并删除。其余原件不受影响。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "其中 %@ 張的原件存於定格，將一併刪除。其餘原件不受影響。"
+            "value" : "其中 %@ 張的原件存於 Still，將一併刪除。其餘原件不受影響。"
           }
         },
         "en" : {
@@ -5860,13 +5838,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "可在“设置”中允许定格添加照片。"
+            "value" : "可在“设置”中允许 Still 添加照片。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "可在「設定」中允許定格加入照片。"
+            "value" : "可在「設定」中允許 Still 加入照片。"
           }
         },
         "en" : {
@@ -8286,13 +8264,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在“我的 iPad › 定格”内选取存放副本的文件夹。"
+            "value" : "请在“我的 iPad › Still”内选取存放副本的文件夹。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請在「我的 iPad › 定格」內選取存放拷貝的檔案夾。"
+            "value" : "請在「我的 iPad › Still」內選取存放拷貝的檔案夾。"
           }
         },
         "en" : {
@@ -9618,13 +9596,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拷贝到定格"
+            "value" : "拷贝到 Still"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拷貝到定格"
+            "value" : "拷貝到 Still"
           }
         },
         "en" : {
@@ -9800,13 +9778,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在拷贝到定格…"
+            "value" : "正在拷贝到 Still…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在拷貝到定格…"
+            "value" : "正在拷貝到 Still…"
           }
         },
         "en" : {
@@ -10158,13 +10136,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在“我的 iPad › 定格”内新建图库。"
+            "value" : "请在“我的 iPad › Still”内新建图库。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請在「我的 iPad › 定格」內建立圖庫。"
+            "value" : "請在「我的 iPad › Still」內建立圖庫。"
           }
         },
         "en" : {
@@ -11968,13 +11946,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "对这张照片的每次更改都会记录在这里，最多 256 步，退出定格后仍然保留。"
+            "value" : "对这张照片的每次更改都会记录在这里，最多 256 步，退出 Still 后仍然保留。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "對這張照片的每次更改都會記錄在這裡，最多 256 步，結束定格後仍然保留。"
+            "value" : "對這張照片的每次更改都會記錄在這裡，最多 256 步，結束 Still 後仍然保留。"
           }
         },
         "en" : {
@@ -17062,13 +17040,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在定格中"
+            "value" : "在 Still 中"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在定格中"
+            "value" : "在 Still 中"
           }
         },
         "en" : {
@@ -17508,13 +17486,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它是拷贝进定格的，原件会一并移除。"
+            "value" : "它是拷贝进 Still 的，原件会一并移除。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它是拷貝進定格的，原始檔會一併移除。"
+            "value" : "它是拷貝進 Still 的，原始檔會一併移除。"
           }
         },
         "en" : {
@@ -17602,13 +17580,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "定格中的副本已被移除。"
+            "value" : "Still 中的副本已被移除。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "定格中的副本已被移除。"
+            "value" : "Still 中的副本已被移除。"
           }
         },
         "en" : {
@@ -17850,13 +17828,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "冲洗期间请保持定格打开。"
+            "value" : "冲洗期间请保持 Still 打开。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "沖洗期間請保持定格開啟。"
+            "value" : "沖洗期間請保持 Still 開啟。"
           }
         },
         "en" : {
@@ -20546,13 +20524,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请先用“文件”把图库移到“我的 iPad › 定格”，然后再打开。"
+            "value" : "请先用“文件”把图库移到“我的 iPad › Still”，然后再打开。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請先用「檔案」將圖庫移到「我的 iPad › 定格」，然後再開啟。"
+            "value" : "請先用「檔案」將圖庫移到「我的 iPad › Still」，然後再開啟。"
           }
         },
         "en" : {
@@ -22972,13 +22950,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只有在定格中冲洗过的图像才能放到观片台上。"
+            "value" : "只有在 Still 中冲洗过的图像才能放到观片台上。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只有在定格中沖洗過的影像才能放到觀片台上。"
+            "value" : "只有在 Still 中沖洗過的影像才能放到觀片台上。"
           }
         },
         "en" : {
@@ -23000,13 +22978,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只有在定格中冲洗过、且有胶片尺寸（片边或半格组）的图像才能放到观片台上。"
+            "value" : "只有在 Still 中冲洗过、且有胶片尺寸（片边或半格组）的图像才能放到观片台上。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只有在定格中沖洗過、且有膠片尺寸（片邊或半格組）的影像才能放到觀片台上。"
+            "value" : "只有在 Still 中沖洗過、且有膠片尺寸（片邊或半格組）的影像才能放到觀片台上。"
           }
         },
         "en" : {
@@ -26438,13 +26416,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从定格中移除"
+            "value" : "从 Still 中移除"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "從定格中移除"
+            "value" : "從 Still 中移除"
           }
         },
         "en" : {
@@ -29194,13 +29172,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "定格"
+            "value" : "Still"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "定格"
+            "value" : "Still"
           }
         },
         "en" : {
@@ -32732,13 +32710,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这些照片的原件存于定格，将一并删除。"
+            "value" : "这些照片的原件存于 Still，将一并删除。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這些照片的原始檔存於定格，將一併刪除。"
+            "value" : "這些照片的原始檔存於 Still，將一併刪除。"
           }
         },
         "en" : {
@@ -33706,13 +33684,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这张照片的历史由较新版本的定格写入，会原样保留；撤销只能回到打开照片之后所做的编辑。"
+            "value" : "这张照片的历史由较新版本的 Still 写入，会原样保留；撤销只能回到打开照片之后所做的编辑。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這張照片的歷史由較新版本的定格寫入，會原樣保留；復原只能回到開啟照片之後所做的編輯。"
+            "value" : "這張照片的歷史由較新版本的 Still 寫入，會原樣保留；復原只能回到開啟照片之後所做的編輯。"
           }
         },
         "en" : {
