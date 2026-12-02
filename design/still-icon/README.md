@@ -10,5 +10,4 @@
 在 `AppIcon` 里把 Appearances 设成 Any, Dark, Tinted，把 `AppIcon` 文件夹里的三张 1024 PNG 分别放进去（都没有透明通道）。
 
 ## 显示名（Bundle ID 不要改）
-- 英文 InfoPlist.strings：`"CFBundleDisplayName" = "Still";`
-- 简体中文 InfoPlist.strings：`"CFBundleDisplayName" = "定格";`
+所有语言的主屏幕名称均为 `Still`，由 `Resources/InfoPlist.xcstrings` 中的 `CFBundleDisplayName` 指定。

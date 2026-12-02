@@ -150,7 +150,7 @@ def main() -> None:
     ap.add_argument("--no-engine", action="store_true",
                     help="do not link the engine even where tools/build_engine_mac.sh has built it")
     ap.add_argument("--version", default="2.4.2", help="the app's version (CFBundleShortVersionString)")
-    ap.add_argument("--build", default="7", help="the build's number (CFBundleVersion): higher for every release")
+    ap.add_argument("--build", default="8", help="the build's number (CFBundleVersion): higher for every release")
     ap.add_argument("--update-feed", default="https://spektralab.app/updates/mac.json",
                     help="where Check for Updates reads the latest Mac release's manifest (Info.plist SPKUpdateFeedURL)")
     ap.add_argument("--mac-idiom", choices=("pad", "mac"), default="pad",
@@ -349,9 +349,7 @@ def main() -> None:
         "GENERATE_INFOPLIST_FILE": "YES",
         # A build with a log server has the log's two keys besides (`logs_info_plist`).
         "INFOPLIST_FILE": logs_info_plist(bool(logs_url)),
-        # One name in every language (the owner, 2026-10-22: "The initial name is unified as
-        # SpektraLab for all languages as this is the only trademark we hold"); InfoPlist.xcstrings
-        # says it again per language, and tools/app_name_check.py holds both.
+        # InfoPlist.xcstrings supplies the same home-screen name in each supported language.
         "INFOPLIST_KEY_CFBundleDisplayName": "Still",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         # The Mac window is resizable; no device-orientation metadata is needed.
