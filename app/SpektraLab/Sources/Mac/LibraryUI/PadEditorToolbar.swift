@@ -84,7 +84,7 @@ struct PadEditorToolbar: View {
                     .contentShape(Rectangle())
             }
             .accessibilityIdentifier("ipad.editor.saveToPhotos")
-            Rectangle().fill(Theme.onSelection.opacity(0.22)).frame(width: 1, height: 22)
+            Rectangle().fill(Theme.onAccent.opacity(0.22)).frame(width: 1, height: 22)
             Button { finishInput(); bar?.export() } label: {
                 Image(systemName: "chevron.down").font(.footnote.weight(.bold))
                     .frame(width: 44, height: 48).contentShape(Rectangle())
@@ -92,8 +92,8 @@ struct PadEditorToolbar: View {
             .accessibilityLabel(L("Export options"))
             .accessibilityIdentifier("ipad.editor.export")
         }
-        .foregroundStyle(Theme.onSelection)
-        .background(Theme.selection, in: Capsule())
+        .foregroundStyle(Theme.onAccent)
+        .background(Theme.accentFill, in: Capsule())
         .disabled(bar == nil)
         .opacity(bar == nil ? Theme.disabledOpacity : 1)
     }

@@ -166,8 +166,8 @@ extension DevelopWorkspace {
             Text(title).font(.subheadline.weight(selected ? .bold : .medium)).lineLimit(1)
         }
         .frame(minWidth: 48, maxWidth: .infinity, minHeight: 52)
-        .foregroundStyle(Theme.text)
-        .background(selected ? Color.primary.opacity(0.16) : Color.clear, in: RoundedRectangle(cornerRadius: 14))
+        .foregroundStyle(selected ? Theme.onSelection : Theme.secondaryText)
+        .background(selected ? Theme.selection : Color.clear, in: RoundedRectangle(cornerRadius: 14))
         .contentShape(Rectangle())
     }
 
@@ -525,7 +525,9 @@ private struct PadPrintBalanceButton: View {
             }
             .padding(.horizontal, 6)
             .frame(minWidth: 48, minHeight: 50)
-            .background(Theme.text.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+            .foregroundStyle(Theme.text)
+            .tint(Theme.text)
+            .background(Theme.accentFill.opacity(0.22), in: RoundedRectangle(cornerRadius: 12))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

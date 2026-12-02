@@ -63,7 +63,7 @@ struct PadSaveToPhotos: View {
             }
             HStack(spacing: 12) {
                 if phase == .saved {
-                    Button { close() } label: { action(L("Done")) }
+                    Button { close() } label: { action(L("Done"), primary: true) }
                         .accessibilityIdentifier("ipad.photos.done").keyboardShortcut(.defaultAction)
                 } else if phase != .adding {
                     Button { close() } label: { action(L("Cancel")) }
@@ -80,13 +80,15 @@ struct PadSaveToPhotos: View {
             Spacer(minLength: 0)
         }
         .padding(20).font(.headline).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(AuroraBackground().ignoresSafeArea())
         .interactiveDismissDisabled()
         .task(id: attempt) { await save() }
     }
 
-    private func action(_ title: String) -> some View {
+    private func action(_ title: String, primary: Bool = false) -> some View {
         Text(title).padding(.horizontal, 12).frame(minWidth: 48, minHeight: 44)
-            .background(Theme.card, in: Capsule()).contentShape(Capsule())
+            .foregroundStyle(primary ? Theme.onAccent : Theme.text)
+            .background(primary ? Theme.accentFill : Theme.card, in: Capsule()).contentShape(Capsule())
     }
 
     private var canRetry: Bool {
@@ -370,7 +372,6 @@ private struct MacExportScreen: View {
                     .lineLimit(1).truncationMode(.middle)
             }
             .padding(.horizontal, 16).frame(minHeight: 64)
-            .background(Theme.background)
             GeometryReader { geo in
                 if geo.size.width >= 850 && geo.size.width > geo.size.height {
                     HStack(spacing: 0) {
@@ -388,6 +389,7 @@ private struct MacExportScreen: View {
             }
         }
         .foregroundStyle(Theme.text)
+        .background(AuroraBackground().ignoresSafeArea())
         .buttonStyle(.plain)
     }
 
@@ -487,7 +489,7 @@ private struct MacExportScreen: View {
                 }
                 footer(recipe.wrappedValue)
             }
-            .background(Theme.background)
+            .background(Theme.panel.opacity(0.8))
         }
     }
 

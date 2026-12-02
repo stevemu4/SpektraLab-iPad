@@ -88,13 +88,13 @@ struct CroppedPicture: View {
                 // place by a projection instead (`GeometryPicture`), the same one
                 // the crop page draws with.
                 GeometryPicture(geometry: geometry, imageSize: sourceSize, contentMode: contentMode) { _ in
-                    if let shown { Image(uiImage: shown).resizable() } else { Theme.plot }
+                    if let shown { Image(uiImage: shown).resizable() } else { Theme.pictureBackground }
                 }
             } else {
                 flat(shown)
             }
         }
-        .background(Theme.plot)
+        .background(Theme.pictureBackground)
         .clipped()
         .task(id: "\(picture)-\(maxPixel ?? 0)") {
             guard !isSnapshot, let maxPixel else { return }

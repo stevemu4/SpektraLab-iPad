@@ -211,9 +211,9 @@ struct MaskToolRow: View {
     private func slot(_ tool: MaskTool) -> some View {
         let lit = tools.lit == tool
         return Button { tools.click(tool) } label: {
-            MaskGlyph(symbol: tool.symbol, size: 13, color: lit ? Theme.onSelection : Theme.secondaryText)
+            MaskGlyph(symbol: tool.symbol, size: 13, color: lit ? Theme.onAccent : Theme.secondaryText)
                 .frame(width: 28, height: 24)
-                .background { if lit { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.accent) } }
+                .background { if lit { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.accentFill) } }
                 .frame(width: 30, height: 28).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())

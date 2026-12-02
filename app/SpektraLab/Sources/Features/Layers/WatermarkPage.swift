@@ -139,9 +139,9 @@ struct WatermarkPage: View {
             HStack(spacing: 6) {
                 Button { session.changeWatermark(placement.id) { $0.fill = nil } } label: {
                     Text(L("Native", as: "a watermark's own colours")).font(Theme.Font.ui(12.5, placement.fill == nil ? .semibold : .medium))
-                        .foregroundStyle(placement.fill == nil ? Theme.onSelection : Theme.text)
+                        .foregroundStyle(placement.fill == nil ? Theme.onAccent : Theme.text)
                         .padding(.horizontal, 10).frame(height: 26)
-                        .background(placement.fill == nil ? Theme.accent : Theme.card, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .background(placement.fill == nil ? Theme.accentFill : Theme.card, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel(L("Native", as: "a watermark's own colours"))
@@ -223,9 +223,9 @@ struct WatermarkPage: View {
         let on = placement.stage == s
         return Button { session.switchWatermarkStage(placement.id, to: s) } label: {
             Text(s.label).font(Theme.Font.ui(12.5, on ? .semibold : .medium))
-                .foregroundStyle(on ? Theme.onSelection : Theme.text)
+                .foregroundStyle(on ? Theme.onAccent : Theme.text)
                 .frame(maxWidth: .infinity).frame(height: 30)
-                .background(on ? Theme.accent : Theme.card, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .background(on ? Theme.accentFill : Theme.card, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .buttonStyle(PressStyle())
         .disabled(!enabled)

@@ -567,9 +567,9 @@ struct MacLibrarySidebar: View {
                         } else { InfoLine(label: row.0, value: row.1) }
                     }
                     Button { open(image) } label: {
-                        Text(L("Open in Develop")).font(MacMetric.font(12, .semibold)).foregroundStyle(Theme.onSelection)
+                        Text(L("Open in Develop")).font(MacMetric.font(12, .semibold)).foregroundStyle(Theme.onAccent)
                             .padding(.horizontal, MacMetric.pt(12)).frame(height: MacMetric.pt(24))
-                            .background(Theme.accent, in: Capsule())
+                            .background(Theme.accentFill, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, MacMetric.pt(14)).padding(.top, MacMetric.pt(12))

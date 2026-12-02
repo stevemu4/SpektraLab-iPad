@@ -165,11 +165,11 @@ struct MacHistoryPage: View {
                 Button {
                     if let seq = page.selected { page.go(to: seq) }
                 } label: {
-                    Text(L("Go to This Step")).font(Theme.Font.button).foregroundStyle(Theme.onSelection)
+                    Text(L("Go to This Step")).font(Theme.Font.button).foregroundStyle(Theme.onAccent)
                         .lineLimit(1)
                         .padding(.horizontal, 20)
                         .frame(height: 36)
-                        .background(Capsule().fill(Theme.accent))
+                        .background(Capsule().fill(Theme.accentFill))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(PressStyle(scale: 0.98))

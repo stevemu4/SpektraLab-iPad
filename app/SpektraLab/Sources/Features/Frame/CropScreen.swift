@@ -90,7 +90,11 @@ struct CropScreen: View {
             if let frame = library.frame(frameID) { page(frame, inline: inline) { router.inlineCrop = nil } }
         } else {
             ZStack {
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                Theme.tone(dark: 0x171717, light: 0xF3F3F3).ignoresSafeArea()
+                #else
                 Theme.background.ignoresSafeArea()
+                #endif
                 if let frame = library.frame(frameID) { page(frame, inline: nil) { router.dismissCover() } }
             }
         }
@@ -489,9 +493,9 @@ private struct CropPage: View {
     private var applyPill: some View {
         Button { apply() } label: {
             Text(L("Apply", as: "the guides")).font(Theme.Font.ui(15, .semibold))
-                .foregroundStyle(Theme.onSelection)
+                .foregroundStyle(Theme.onAccent)
                 .padding(.horizontal, 22).frame(height: 38)
-                .background(Capsule().fill(Theme.accent))
+                .background(Capsule().fill(Theme.accentFill))
                 .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
                 .frame(minHeight: 44).contentShape(Capsule())
         }
@@ -912,7 +916,7 @@ private struct CropPage: View {
                 Button(action: done) {
                     Text(L("Done")).font(.body.weight(.semibold))
                         .padding(.horizontal, 16).frame(minWidth: 76, minHeight: 48)
-                        .foregroundStyle(Theme.onSelection).background(Theme.accent, in: Capsule())
+                        .foregroundStyle(Theme.onAccent).background(Theme.accentFill, in: Capsule())
                         .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("crop.done")
@@ -1674,7 +1678,11 @@ private struct CropStageView<Picture: View>: View, Animatable {
         close.centre = CGPoint(x: p.x + (close.centre.x - p.x) * k, y: p.y + (close.centre.y - p.y) * k)
         let r = 15 + 37 * CGFloat(state.loupe)
         return ZStack(alignment: .topLeading) {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            Theme.canvas
+            #else
             Theme.background
+            #endif
             picture(max(view.width, view.height))
                 .frame(width: view.width, height: view.height)
                 .projectionEffect(close.projection(viewSize: view, imageSize: imageSize, keystone: keystone))

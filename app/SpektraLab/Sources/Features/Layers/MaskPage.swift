@@ -118,8 +118,8 @@ struct MaskPage: View {
                 let tools = MaskTools.shared
                 let lit = tools.overlayShown(session) || tools.held
                 Button { tools.alone = false; tools.held.toggle() } label: {
-                    Image(systemName: "eye").font(.system(size: 10, weight: .semibold)).foregroundStyle(lit ? Theme.onSelection : Theme.text)
-                        .frame(width: 22, height: 22).background(lit ? Theme.accent : Theme.card, in: Circle()).contentShape(Circle())
+                    Image(systemName: "eye").font(.system(size: 10, weight: .semibold)).foregroundStyle(lit ? Theme.onAccent : Theme.text)
+                        .frame(width: 22, height: 22).background(lit ? Theme.accentFill : Theme.card, in: Circle()).contentShape(Circle())
                 }
                 .buttonStyle(PressStyle())
                 .help(L("Show Mask"))

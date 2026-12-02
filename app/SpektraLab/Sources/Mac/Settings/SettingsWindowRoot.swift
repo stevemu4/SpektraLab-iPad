@@ -105,7 +105,11 @@ struct SettingsWindowRoot: View {
                 content
             }
         }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        .background(AuroraBackground().ignoresSafeArea())
+        #else
         .background(Theme.background.ignoresSafeArea())
+        #endif
         .appColorScheme()
         .macPageActions(confirm: { router.dismissCover() }, cancel: { router.dismissCover() })
         .onAppear {
@@ -214,7 +218,11 @@ struct SettingsWindowRoot: View {
         }
         .scrollIndicators(.automatic)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        .background(Theme.panel.opacity(0.62))
+        #else
         .background(Theme.background)
+        #endif
     }
 
     /// Supporters' title, under the way back to General.

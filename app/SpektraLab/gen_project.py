@@ -360,6 +360,7 @@ def main() -> None:
         "INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace": "YES",
         "ASSETCATALOG_COMPILER_APPICON_NAME": APP,
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+        '"ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME[sdk=macosx*]"': "MacAccent",
         "CURRENT_PROJECT_VERSION": args.build,
         "MARKETING_VERSION": args.version,
         # The app has no cryptography of its own. A build with a log server sends its log over the
@@ -413,6 +414,7 @@ def main() -> None:
             "UISupportedInterfaceOrientations~ipad": [
                 "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight",
                 "UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown"],
+            "UILaunchScreen": {"UIColorName": "AuroraLaunchBase", "UIImageName": "AuroraLaunch"},
             "UIRequiresFullScreen": True,
             "UIFileSharingEnabled": True,
             "LSSupportsOpeningDocumentsInPlace": True,

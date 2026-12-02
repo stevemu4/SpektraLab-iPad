@@ -1110,10 +1110,10 @@ struct MacImportButtonStyle: ButtonStyle {
         let small = kind == .small
         configuration.label
             .font(MacMetric.font(small ? 11 : 13, kind == .primary ? .semibold : .medium))
-            .foregroundStyle(kind == .primary ? Theme.onSelection : Theme.text)
+            .foregroundStyle(kind == .primary ? Theme.onAccent : Theme.text)
             .padding(.horizontal, MacMetric.pt(small ? 8 : 14))
             .frame(height: MacMetric.pt(small ? 20 : 28))
-            .background(kind == .primary ? Theme.accent : Theme.card,
+            .background(kind == .primary ? Theme.accentFill : Theme.card,
                         in: RoundedRectangle(cornerRadius: MacMetric.pt(6), style: .continuous))
             .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : Theme.disabledOpacity)
             .fixedSize()
@@ -1133,7 +1133,7 @@ private extension MacImportPage {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("Import Images")).font(.title2.bold())
                     Text(session.destinationSource?.name ?? session.newCatalogName).font(.subheadline)
-                        .lineLimit(1).truncationMode(.middle).foregroundStyle(Theme.secondaryText)
+                        .lineLimit(1).truncationMode(.middle).foregroundStyle(Theme.onAuroraSecondary)
                 }.accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
                 Button { showsOptions = true } label: {
@@ -1144,9 +1144,9 @@ private extension MacImportPage {
             if session.rows.isEmpty {
                 Spacer()
                 if session.scanning || session.readingHeaders || session.picked.isEmpty {
-                    ProgressView().tint(Theme.secondaryText).frame(maxWidth: .infinity)
+                    ProgressView().tint(Theme.onAuroraSecondary).frame(maxWidth: .infinity)
                 } else {
-                    Text(L("No pictures were found.")).frame(maxWidth: .infinity).foregroundStyle(Theme.secondaryText)
+                    Text(L("No pictures were found.")).frame(maxWidth: .infinity).foregroundStyle(Theme.onAuroraSecondary)
                 }
                 Spacer()
             } else {
@@ -1166,7 +1166,7 @@ private extension MacImportPage {
                                     VStack(alignment: .leading, spacing: 6) {
                                         PadPhotoTile(image: image, side: side, selected: selected)
                                         Text(image.fileName).font(.subheadline).lineLimit(1).truncationMode(.middle)
-                                        if duplicate { Text(L("Already Imported")).font(.caption).foregroundStyle(Theme.secondaryText) }
+                                        if duplicate { Text(L("Already Imported")).font(.caption).foregroundStyle(Theme.onAuroraSecondary) }
                                     }
                                 }
                                 .buttonStyle(.plain).disabled(duplicate || session.progress != nil)
@@ -1181,16 +1181,16 @@ private extension MacImportPage {
             VStack(alignment: .leading, spacing: 4) {
                 if let p = session.progress {
                     ProgressView(value: Double(p.done), total: Double(max(p.total, 1))) { Text(Self.words(p)) }
-                        .tint(Theme.secondaryText).padding(.horizontal, 12)
+                        .tint(Theme.onAuroraSecondary).padding(.horizontal, 12)
                 } else if let why = session.problem ?? session.notReady {
                     if !session.scanning, !session.readingHeaders, !session.picked.isEmpty {
-                        Text(L(shown: why)).font(.subheadline).foregroundStyle(Theme.secondaryText)
+                        Text(L(shown: why)).font(.subheadline).foregroundStyle(Theme.onAuroraSecondary)
                     }
                 } else if session.scanning || session.readingHeaders || session.loadingExisting {
-                    ProgressView().controlSize(.small).tint(Theme.secondaryText).padding(.horizontal, 12)
+                    ProgressView().controlSize(.small).tint(Theme.onAuroraSecondary).padding(.horizontal, 12)
                 } else if chosen.isEmpty, !session.rows.isEmpty {
                     Text(eligible.isEmpty ? L("Already Imported") : L("No photos selected"))
-                        .font(.subheadline).foregroundStyle(Theme.secondaryText)
+                        .font(.subheadline).foregroundStyle(Theme.onAuroraSecondary)
                 }
                 HStack(spacing: 10) {
                     if session.progress != nil {
@@ -1207,8 +1207,8 @@ private extension MacImportPage {
                     }
                     Spacer(minLength: 0)
                     Button { confirmPad(chosen) } label: {
-                        Text(L("Import \(chosen.count.formatted()) Selected")).font(.headline).foregroundStyle(Theme.onSelection)
-                            .padding(.horizontal, 18).frame(minHeight: 46).background(Theme.accent, in: Capsule()).contentShape(Rectangle())
+                        Text(L("Import \(chosen.count.formatted()) Selected")).font(.headline).foregroundStyle(Theme.onAccent)
+                            .padding(.horizontal, 18).frame(minHeight: 46).background(Theme.accentFill, in: Capsule()).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).disabled(!session.canImport || session.loadingExisting || chosen.isEmpty)
                     .opacity(session.canImport && !session.loadingExisting && !chosen.isEmpty ? 1 : 0.45)
@@ -1220,6 +1220,7 @@ private extension MacImportPage {
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 16).padding(.vertical, 8)
         }.foregroundStyle(Theme.text)
+        .background(AuroraBackground().ignoresSafeArea())
         .sheet(isPresented: $showsOptions, onDismiss: {
             if let picker = pendingPicker { pendingPicker = nil; ask(picker) }
         }) { padOptions }
@@ -1300,6 +1301,8 @@ private extension MacImportPage {
                 }
             }
             .environment(\.defaultMinListRowHeight, 48)
+            .scrollContentBackground(.hidden)
+            .background(AuroraBackground().ignoresSafeArea())
             .navigationTitle(L("Import Options")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button { showsOptions = false } label: { Text(L("Done")).frame(minWidth: 48, minHeight: 44).contentShape(Rectangle()) } } }
         }.presentationDragIndicator(.visible)

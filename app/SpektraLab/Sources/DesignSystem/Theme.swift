@@ -13,29 +13,33 @@ enum Theme {
 
     #if os(iOS) && !targetEnvironment(macCatalyst)
     static let background = ground(dark: AppBackground.darkDefault, light: AppBackground.lightDefault)
-    static let card = ground(dark: 0x303030, light: 0xE6E6E6)
-    static let plot = ground(dark: 0x202020, light: 0xFAFAFA)
-    static let sheet = Color(uiColor: .systemGroupedBackground)
-    static let rule = Color(uiColor: .separator)
-    static let field = Color(uiColor: .secondarySystemFill)
-    static let panel = ground(dark: 0x242424, light: 0xFFFFFF)
-    static let text = Color(uiColor: .label)
-    static let secondaryText = Color(uiColor: .secondaryLabel)
-    static let dim = secondaryText
-    static let faint = secondaryText
-    // Keep blue legible as a text link as well as a fill under its inverse label.
+    static let panel = ground(dark: 0x1F1C29, light: 0xFFFFFF)
+    static let card = ground(dark: 0x2A2638, light: 0xF0E9FB)
+    static let plot = ground(dark: 0x1B1924, light: 0xFBF8FE)
+    static let sheet = panel
+    static let field = tone(dark: 0x332E44, light: 0xE9E1F7)
+    static let rule = tone(dark: 0x3A3450, light: 0xDCD3EC)
+    static let text = tone(dark: 0xF4F0FA, light: 0x2E2546)
+    static let secondaryText = tone(dark: 0xB9B2CC, light: 0x5E5675)
+    // Captions also appear at body-text sizes on cards and recessed fields.
+    static let dim = tone(dark: 0xA19AB0, light: 0x655D79)
+    static let faint = dim
+    static let onAuroraSecondary = tone(dark: 0xB9B2CC, light: 0x49415C)
     static let accent = Color(uiColor: UIColor { traits in
         let dark = traits.userInterfaceStyle == .dark
-        if traits.accessibilityContrast == .high { return UIColor(hex: dark ? 0x9CCBFF : 0x00448D) }
-        return UIColor(hex: dark ? 0x79B8FF : 0x005BBD)
+        if traits.accessibilityContrast == .high { return UIColor(hex: dark ? 0xB5D0FF : 0x1E3F8F) }
+        return UIColor(hex: dark ? 0x8EB7FF : 0x2D55B5)
     })
-    static let selection = Color(uiColor: .label)
-    static let onSelection = tone(dark: 0x101010, light: 0xFFFFFF)
-    static let selectionFrame = Color(uiColor: .label)
+    static let accentFill = Color(hex: 0x8EB7FF)
+    static let onAccent = tone(dark: 0x0F1730, light: 0x1B2547)
+    static let selection = tone(dark: 0xE7D6FF, light: 0x2E2546)
+    static let onSelection = tone(dark: 0x1B1726, light: 0xFFFFFF)
+    static let selectionFrame = selection
     static let danger = Color(uiColor: .systemRed)
     /// The photographic surround stays achromatic, including when a custom page colour is selected.
     static let canvas = Color(hex: 0x1E1E1E)
-    static let glassFallback = tone(dark: 0x2C2C2E, light: 0xFFFFFF)
+    static let pictureBackground = canvas
+    static let glassFallback = tone(dark: 0x24212F, light: 0xFFFFFF)
     #else
     /// `BG` — the page. The host's ground is black, not the desktop's grey
     /// canvas surround: an OLED page under a photograph. A Mac's and a window's
@@ -51,6 +55,7 @@ enum Theme {
     static let plot = ground(dark: 0x22262C, light: 0xF4F5F7)
     /// `SHEET` — a sheet's surface over the black app. The plot colour, on purpose.
     static let sheet = plot
+    static let pictureBackground = plot
     /// `RULE` — `Theme.rule`: hairlines.
     static let rule = ground(dark: 0x3A3F47, light: 0xC3C7CD)
     /// `FIELD` — a segmented control's track inside a grouped row.
@@ -72,6 +77,8 @@ enum Theme {
     static let selection = Color.white
     /// `ONSEL` — text on a selection capsule, and on an accent button.
     static let onSelection = Color(hex: 0x0F0E0E)
+    static let accentFill = accent
+    static let onAccent = onSelection
     /// `SELFRAME` — selection as a frame: a chosen card, a chosen tile.
     static let selectionFrame = tone(dark: 0xFAF8F4, light: 0x1C1E22)
     /// `DANGER` — remove, missing, not connected.
@@ -243,9 +250,46 @@ extension View {
 }
 
 #if os(iOS) && !targetEnvironment(macCatalyst)
+struct AuroraBackground: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    @AppStorage(AppBackground.lightKey) private var lightGround = ""
+    @AppStorage(AppBackground.darkKey) private var darkGround = ""
+
+    var body: some View {
+        GeometryReader { geo in
+            let radius = max(geo.size.width, geo.size.height)
+            ZStack {
+                Theme.background
+                if !reduceTransparency && (scheme == .light ? lightGround : darkGround).isEmpty {
+                    if scheme == .light {
+                        LinearGradient(stops: [
+                            .init(color: Color(hex: 0xFFE3E8), location: 0),
+                            .init(color: Color(hex: 0xE7D6FF), location: 0.4),
+                            .init(color: Color(hex: 0xC6CFFF), location: 0.7),
+                            .init(color: Color(hex: 0x8EB7FF), location: 1)
+                        ], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        RadialGradient(colors: [.white.opacity(0.35), .clear], center: .center,
+                                       startRadius: 0, endRadius: radius * 0.57)
+                    } else {
+                        RadialGradient(colors: [Color(hex: 0xE7D6FF).opacity(0.15), .clear],
+                                       center: .topLeading, startRadius: 0, endRadius: radius * 0.78)
+                        RadialGradient(colors: [Theme.accentFill.opacity(0.16), .clear],
+                                       center: .bottomTrailing, startRadius: 0, endRadius: radius * 0.7)
+                    }
+                }
+            }
+        }
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+}
+
 private struct PadGlass<Surface: Shape>: ViewModifier {
     let shape: Surface
     let interactive: Bool
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -255,6 +299,7 @@ private struct PadGlass<Surface: Shape>: ViewModifier {
                 content.background(Theme.glassFallback, in: shape)
             } else if #available(iOS 26.0, *) {
                 content.glassEffect(.regular.interactive(interactive), in: shape)
+                    .background(scheme == .light ? Theme.panel.opacity(0.55) : Color.clear, in: shape)
             } else {
                 content.background(.regularMaterial, in: shape)
             }

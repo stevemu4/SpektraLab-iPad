@@ -170,7 +170,6 @@ struct MainWindowLayout: View {
     @State private var dropWatch = MacImportDropWatch()
     #if os(iOS) && !targetEnvironment(macCatalyst)
     @State private var editorFocused = false
-    @Environment(\.colorScheme) private var systemAppearance
     #endif
 
     private var browser: MacLibraryBrowser { MacLibraryBrowser.shared }
@@ -198,7 +197,6 @@ struct MainWindowLayout: View {
                         }
                     }
                 }
-                .environment(\.colorScheme, develop == nil ? systemAppearance : .dark)
             #else
             let f = (InterfaceScale(rawValue: scaleChoice) ?? .standard).factor(.macPoints)
             // The bar, the keys and the watches of the develop page's half read apart (`OwnReads`): the page republishes

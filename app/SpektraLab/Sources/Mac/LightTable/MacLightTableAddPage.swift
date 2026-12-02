@@ -402,10 +402,10 @@ private struct MacAddButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(MacMetric.font(13, kind == .primary ? .semibold : .medium))
-            .foregroundStyle(kind == .primary ? Theme.onSelection : Theme.text)
+            .foregroundStyle(kind == .primary ? Theme.onAccent : Theme.text)
             .padding(.horizontal, MacMetric.pt(14))
             .frame(height: MacMetric.pt(28))
-            .background(kind == .primary ? Theme.accent : Theme.card,
+            .background(kind == .primary ? Theme.accentFill : Theme.card,
                         in: RoundedRectangle(cornerRadius: MacMetric.pt(6), style: .continuous))
             .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : Theme.disabledOpacity)
             .fixedSize()

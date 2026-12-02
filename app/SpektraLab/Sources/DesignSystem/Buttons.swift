@@ -87,11 +87,11 @@ struct CapsuleButton: View {
         Button(action: action) {
             Text(title)
                 .font(Theme.Font.button)
-                .foregroundStyle(primary ? Theme.onSelection : Theme.text)
+                .foregroundStyle(primary ? Theme.onAccent : Theme.text)
                 .lineLimit(1)
                 .frame(maxWidth: width == nil ? .infinity : nil)
                 .frame(width: width, height: height)
-                .background(Capsule().fill(primary ? Theme.accent : Theme.card))
+                .background(Capsule().fill(primary ? Theme.accentFill : Theme.card))
                 .contentShape(Capsule())
         }
         .buttonStyle(PressStyle(scale: 0.98))

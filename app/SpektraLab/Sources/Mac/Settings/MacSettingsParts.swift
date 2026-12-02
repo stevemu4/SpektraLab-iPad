@@ -228,10 +228,10 @@ struct MacSettingsButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(MacMetric.font(12, kind == .primary ? .semibold : .medium))
-            .foregroundStyle(kind == .primary ? Theme.onSelection : kind == .destructive ? Theme.danger : Theme.text)
+            .foregroundStyle(kind == .primary ? Theme.onAccent : kind == .destructive ? Theme.danger : Theme.text)
             .padding(.horizontal, MacMetric.pt(10))
             .frame(minHeight: MacMetric.pt(22))
-            .background(kind == .primary ? Theme.accent : Theme.card,
+            .background(kind == .primary ? Theme.accentFill : Theme.card,
                         in: RoundedRectangle(cornerRadius: MacMetric.pt(5), style: .continuous))
             .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : Theme.disabledOpacity)
             .fixedSize()

@@ -252,7 +252,7 @@ struct FramePicture: View {
 
     var body: some View {
         ZStack {
-            Theme.plot
+            Theme.pictureBackground
             if let shown = image ?? ThumbnailStore.shared.cachedAny(picture) ?? (isSnapshot ? maxPixel.flatMap { ThumbnailStore.shared.load(picture, maxPixel: $0) } : nil) {
                 #if DEBUG && SPK_ENGINE
                 let _ = pageCanvas ? TransitionMarks.drew(picture) : ()

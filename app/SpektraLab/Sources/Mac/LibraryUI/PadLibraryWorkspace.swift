@@ -37,13 +37,12 @@ struct PadLibraryWorkspace<Grid: View>: View {
             }
             .padding(.horizontal, 20).padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.background)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if selecting { selectionBar }
         }
         .foregroundStyle(Theme.text)
-        .background(Theme.background.ignoresSafeArea())
+        .background(AuroraBackground().ignoresSafeArea())
         .onChange(of: searchFocus) { _, on in browser.typing = on }
         .onChange(of: store.selectedCollectionID) { _, _ in selecting = false }
         .onChange(of: store.selectedSourceID) { _, _ in selecting = false }
@@ -74,11 +73,11 @@ struct PadLibraryWorkspace<Grid: View>: View {
                 HStack(spacing: 7) {
                     Text(store.tree.find(store.selectedCollectionID).map(MacWords.title) ?? L("Library"))
                         .font(.title.bold()).lineLimit(1).truncationMode(.middle)
-                    Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(Theme.secondaryText)
+                    Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(Theme.onAuroraSecondary)
                 }
                 if let source = store.selectedSource {
                     Text(source.name + " · " + L("\(store.total.formatted()) images"))
-                        .font(.subheadline).foregroundStyle(Theme.secondaryText).lineLimit(1).truncationMode(.middle)
+                        .font(.subheadline).foregroundStyle(Theme.onAuroraSecondary).lineLimit(1).truncationMode(.middle)
                 }
             }
             .frame(minWidth: 48, minHeight: 48, alignment: .leading).contentShape(Rectangle())
@@ -118,7 +117,10 @@ struct PadLibraryWorkspace<Grid: View>: View {
                     selecting.toggle(); browser.selectNone()
                 } label: {
                     Text(selecting ? L("Done") : L("Select")).font(.headline).padding(.horizontal, 12)
-                        .frame(minWidth: 52, minHeight: 44).contentShape(Rectangle())
+                        .frame(minWidth: 52, minHeight: 44)
+                        .foregroundStyle(selecting ? Theme.onAccent : Theme.text)
+                        .background(selecting ? Theme.accentFill : Color.clear, in: Capsule())
+                        .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("pad.library.select")
             }
@@ -178,18 +180,18 @@ struct PadLibraryWorkspace<Grid: View>: View {
     @ViewBuilder private var emptyState: some View {
         VStack(spacing: 16) {
             if let working = store.activity.working {
-                ProgressView(); Text(L(shown: working)).foregroundStyle(Theme.secondaryText)
+                ProgressView().tint(Theme.text); Text(L(shown: working)).foregroundStyle(Theme.onAuroraSecondary)
             } else if let problem = store.activity.problem {
                 Image(systemName: "exclamationmark.triangle").font(.largeTitle).foregroundStyle(Theme.accent)
                 Text(L("This library cannot be shown")).font(.title2.bold())
-                Text(L(shown: problem)).foregroundStyle(Theme.secondaryText)
+                Text(L(shown: problem)).foregroundStyle(Theme.onAuroraSecondary)
                 Button { panel = .sources } label: { Text(L("Sources")).frame(minWidth: 48, minHeight: 46).contentShape(Rectangle()) }
             } else if store.query.isFiltered || !browser.search.isEmpty {
                 Image(systemName: "magnifyingglass").font(.largeTitle).foregroundStyle(Theme.dim)
                 Text(L("No image matches the filters.")).font(.title3.bold())
-                Button { browser.search = ""; change { $0 = $0.cleared } } label: { Text(L("Clear Filters")).frame(minWidth: 48, minHeight: 46).contentShape(Rectangle()) }
+                Button { browser.search = ""; change { $0 = $0.cleared } } label: { Text(L("Clear Filters")).foregroundStyle(Theme.text).frame(minWidth: 48, minHeight: 46).contentShape(Rectangle()) }
             } else {
-                Image(systemName: "photo.stack").font(.system(size: 48, weight: .light)).foregroundStyle(Theme.secondaryText).accessibilityHidden(true)
+                Image(systemName: "photo.stack").font(.system(size: 48, weight: .light)).foregroundStyle(Theme.onAuroraSecondary).accessibilityHidden(true)
                 Text(store.sources.isEmpty ? L("Import your first photos") : L("No images in this collection.")).font(.title2.bold())
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) { emptyImportButtons }
@@ -224,7 +226,7 @@ struct PadLibraryWorkspace<Grid: View>: View {
             } } label: { Text(L("Select All")).frame(minWidth: 48, minHeight: 46).contentShape(Rectangle()) }
             Button { browser.exportAsked = true } label: {
                 Label(L("Export"), systemImage: "square.and.arrow.up").font(.headline).padding(.horizontal, 12).frame(minWidth: 48, minHeight: 46)
-                    .foregroundStyle(Theme.onSelection).background(Theme.accent, in: Capsule()).contentShape(Rectangle())
+                    .foregroundStyle(Theme.onAccent).background(Theme.accentFill, in: Capsule()).contentShape(Rectangle())
             }.disabled(count == 0).accessibilityIdentifier("pad.library.export")
         }
         .padding(.leading, 18).padding(.trailing, 5).padding(.vertical, 5)
@@ -315,7 +317,7 @@ struct PadLibraryContactSheet<MenuItems: View>: View {
                                         Text(image.fileName).font(.subheadline.weight(.medium)).lineLimit(1).truncationMode(.middle)
                                         Spacer(minLength: 0)
                                         if image.rating > 0 {
-                                            Image(systemName: "star.fill").font(.caption2).foregroundStyle(Theme.secondaryText)
+                                            Image(systemName: "star.fill").font(.caption2).foregroundStyle(Theme.onAuroraSecondary)
                                             Text(String(image.rating)).font(.caption.monospacedDigit())
                                         }
                                         if let tag = image.colorLabel { Circle().fill(MacWords.color(tag.rawValue) ?? Theme.dim).frame(width: 8, height: 8) }

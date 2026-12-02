@@ -6,7 +6,7 @@ extension Theme {
     /// The one line where the picture side meets the column, and over the filmstrip: on the blue-grey a
     /// darker line (`Theme.tone`), following a chosen ground (`Theme.ground`).
     #if os(iOS) && !targetEnvironment(macCatalyst)
-    static let wall = Color(uiColor: .separator)
+    static let wall = rule
     #else
     static let wall = ground(dark: 0x0E1013, light: 0xBDC1C7)
     #endif
