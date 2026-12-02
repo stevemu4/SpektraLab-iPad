@@ -78,7 +78,8 @@ if "--screenshots" in sys.argv:
 
     directory = Path(__file__).resolve().parents[3] / "screenshots/ipad-aurora"
     probes = {
-        "library": [(60, 360), (360, 360)],
+        # Left and right of the first photo, then the left mat of the third tile.
+        "library": [(60, 360), (360, 360), (816, 360)],
         "develop": [(227, 357), (1246, 417), (1269, 1042), (906, 125), (612, 1451)],
     }
     for mode in ("light", "dark"):
