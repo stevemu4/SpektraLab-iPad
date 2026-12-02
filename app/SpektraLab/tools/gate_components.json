@@ -430,7 +430,6 @@
    "tools/gen_icons.py",
    "tools/logs_",
    "tools/localization_add.py",
-   "tools/app_name_check.py",
    "tools/installs_in_tree.py",
    "tools/keys_in_range.py",
    "tools/mac_shortcuts_check.py",
