@@ -361,7 +361,7 @@ struct PadPhotoTile: View {
     var body: some View {
         let box = CGSize(width: side, height: side * 0.80)
         MacBrowserThumbnail(image: image, picture: box)
-            .frame(width: box.width, height: box.height).background(Theme.canvas)
+            .frame(width: box.width, height: box.height).background(Theme.pictureBackground)
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .overlay { if selected == true { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.selectionFrame, lineWidth: 3) } }
             .overlay(alignment: .topTrailing) {
