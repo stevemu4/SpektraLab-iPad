@@ -546,14 +546,18 @@ private struct PadPrintBalanceFeedback: View {
             case .idle: EmptyView()
             case .working:
                 row(title: L("Metering film exposure…"), detail: nil, icon: nil, working: true)
-            case let .solved(ev, filters):
+            case .superseded:
+                row(title: L("Settings changed. Meter again."), detail: nil,
+                    icon: "arrow.clockwise", retry: true)
+            case let .solved(ev, filters, switchedFromCustom):
                 let title = L("Metered film exposure") + " " + Fmt.signed(ev, decimals: 2) + " EV"
-                let detail = filters.map {
+                let filterDetail = filters.map {
                     let title = StockCatalog.shared.isSilverPrint(session.edit.params)
                         ? L("Paper contrast filters") : L("Neutral print filters")
                     return title + "    " + pack(c: $0.c, m: $0.m, y: $0.y)
                 }
-                row(title: title, detail: detail, icon: "checkmark.circle.fill")
+                row(title: title, detail: filterDetail, icon: "checkmark.circle.fill",
+                    note: switchedFromCustom ? L("Switched from custom to automatic metering.") : nil)
             case let .failed(message):
                 row(title: L("Couldn’t meter this frame"), detail: message, icon: "exclamationmark.circle")
             }
@@ -564,8 +568,10 @@ private struct PadPrintBalanceFeedback: View {
         String(format: "C %.1f  M %.1f  Y %.1f", locale: Locale.current, c, m, y)
     }
 
-    private func row(title: String, detail: String?, icon: String?, working: Bool = false) -> some View {
-        HStack(spacing: 8) {
+    private func row(title: String, detail: String?, icon: String?, note: String? = nil,
+                     working: Bool = false, retry: Bool = false) -> some View {
+        let spoken = [title, detail, note].compactMap { $0 }.joined(separator: "\n")
+        return HStack(spacing: 8) {
             if let icon {
                 Image(systemName: icon).foregroundStyle(Theme.text).accessibilityHidden(true)
             }
@@ -574,11 +580,28 @@ private struct PadPrintBalanceFeedback: View {
                 if let detail {
                     Text(detail).font(.footnote.monospacedDigit()).foregroundStyle(Theme.secondaryText)
                 }
+                if let note {
+                    Text(note).font(.footnote).foregroundStyle(Theme.secondaryText)
+                }
             }
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel([title, detail].compactMap { $0 }.joined(separator: ". "))
+            .accessibilityLabel(spoken)
             .accessibilityIdentifier("ipad.editor.solve.status")
+            if retry {
+                Button { session.solveLight() } label: {
+                    Text(L("Meter Again"))
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 8)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .background(Theme.text.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!session.canSolveLight)
+                .accessibilityIdentifier("ipad.editor.solve.retry")
+            }
             Button { session.cancelLightSolve() } label: {
                 Image(systemName: "xmark").font(.callout.weight(.medium))
                     .frame(width: 44, height: 44).contentShape(Rectangle())
@@ -589,9 +612,9 @@ private struct PadPrintBalanceFeedback: View {
         }
         .padding(.leading, 14).padding(.trailing, 5)
         .frame(minHeight: 46)
-        .onChange(of: title + (detail ?? ""), initial: true) { _, _ in
+        .onChange(of: spoken, initial: true) { _, _ in
             if !working, UIAccessibility.isVoiceOverRunning {
-                UIAccessibility.post(notification: .announcement, argument: [title, detail].compactMap { $0 }.joined(separator: ". "))
+                UIAccessibility.post(notification: .announcement, argument: spoken)
             }
         }
     }

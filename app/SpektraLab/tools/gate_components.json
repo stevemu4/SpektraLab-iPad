@@ -262,6 +262,7 @@
     "Sources/Engine/ScenePlacement.swift",
     "Sources/Engine/NeutralPick.swift",
     "Sources/Services/OpenFrameSession.swift",
+    "Sources/Services/LightSolveFlow.swift",
     "Sources/Services/StockPreview*",
     "Sources/Services/PresetStore.swift",
     "Sources/Services/LookTransactions.swift",

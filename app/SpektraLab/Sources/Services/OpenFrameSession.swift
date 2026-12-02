@@ -68,18 +68,13 @@ import Observation
 import UIKit
 import os
 
-enum LightSolveState: Equatable {
-    case idle, working
-    case solved(ev: Double, filters: SolvedFilterPack?)
-    case failed(String)
-}
-
 @MainActor
 @Observable
 final class OpenFrameSession {
-    private(set) var lightSolveState: LightSolveState = .idle
-    @ObservationIgnored private var lightTask: Task<Void, Never>?
-    @ObservationIgnored private var lightJob: UUID?
+    private let lightFlow = LightSolveFlow()
+    var lightSolveState: LightSolveState { lightFlow.state }
+    @ObservationIgnored private var lightTask: (id: UUID, work: Task<Void, Never>)?
+    @ObservationIgnored private var lightAfterGesture: (() -> Void)?
 
     var lightSolveUnavailableReason: String? {
         guard let frame, !frame.isComposite else { return L("Select a single photograph to meter.") }
@@ -91,41 +86,38 @@ final class OpenFrameSession {
     var canSolveLight: Bool { lightSolveUnavailableReason == nil && lightSolveState != .working }
 
     func cancelLightSolve() {
-        lightTask?.cancel()
-        lightTask = nil
-        if let lightJob { scheduler.cancel(lightJob) }
-        lightJob = nil
-        if lightSolveState != .idle { lightSolveState = .idle }
+        stopLightWork(lightFlow.cancel())
+    }
+
+    private func stopLightWork(_ id: UUID?) {
+        guard let id else { return }
+        lightAfterGesture = nil
+        if lightTask?.id == id {
+            lightTask?.work.cancel()
+            lightTask = nil
+        }
+        scheduler.cancel(id)
     }
 
     func solveLight() {
-        guard canSolveLight, opened, let frame, let darkroom else { return }
+        guard canSolveLight, opened, let frame, let darkroom, let id = lightFlow.begin() else { return }
         let wanted = edit
-        let id = UUID()
-        lightJob = id
-        lightSolveState = .working
-        lightTask = Task { [weak self] in
-            guard let self, self.lightJob == id else { return }
+        let task = Task { [weak self] in
+            guard let self, self.lightFlow.request == id else { return }
             defer {
-                if self.lightJob == id {
-                    self.lightJob = nil
-                    self.lightTask = nil
-                    if self.lightSolveState == .working { self.lightSolveState = .idle }
-                }
+                if self.lightTask?.id == id { self.lightTask = nil }
             }
-            if darkroom.needsBringing(frame, edit: wanted) {
-                let result = await darkroom.bring(frame, asked: true)
-                guard !Task.isCancelled, self.lightJob == id else { return }
-                guard result == .here else { self.lightSolveState = .failed(result.words); return }
-            }
-            guard !Task.isCancelled, self.opened, self.sameLightRecipe(as: wanted), let source = self.frame,
-                  !source.isComposite, source.assetIdentifier == frame.assetIdentifier else { return }
+            let brought: Originals.Brought = darkroom.needsBringing(frame, edit: wanted) ? await darkroom.bring(frame, asked: true) : .here
+            guard !Task.isCancelled, self.opened,
+                  self.lightFlow.validate(id, matches: self.matchesLightRequest(frame, edit: wanted, originalGone: brought == .gone)),
+                  let source = self.frame else { return }
+            guard brought == .here else { self.lightFlow.failed(id, reason: L(shown: brought.words)); return }
             let size = source.previewDevelopLongEdge(wanted)
             let stocks = StockCatalog.shared
             let params = wanted.params
-            let prints = !stocks.isScanned(params) && !params.digitalIntermediateActive(filmIsPositive: stocks.isSlide(params.filmStock))
+            let prints = LightSolveFlow.prints(params, stocks: stocks)
             if prints, stocks.isSilverPrint(params), stocks.stock(params.printStock)?.neutralPack?.count != 3 {
-                self.lightSolveState = .failed(L("The paper has no neutral filter calibration.")); return
+                self.lightFlow.failed(id, reason: L("The paper has no neutral filter calibration.")); return
             }
             var job = RenderJob(id: id, frameID: source.id, kind: .lightSolve, tier: .live,
                                 canvas: source.originalSize.scaled(toLongEdge: size),
@@ -134,35 +126,38 @@ final class OpenFrameSession {
             job.solveWithPaper = prints
             defer { darkroom.forget(id) }
             guard darkroom.prepare(job, frame: source, edit: wanted, purpose: .keep, longEdge: size) else {
-                self.lightSolveState = .failed(L("Original missing")); return
+                self.lightFlow.failed(id, reason: L("Original missing")); return
             }
             self.scheduler.submit(job)
             let outcome = await self.scheduler.outcome(of: job.id)
-            guard !Task.isCancelled, self.opened, self.lightJob == job.id else { return }
-            guard self.sameLightRecipe(as: wanted), let current = self.frame, current.developSource == source.developSource,
-                  current.assetIdentifier == source.assetIdentifier, current.stampOrigin == source.stampOrigin else { return }
+            guard !Task.isCancelled, self.opened,
+                  self.lightFlow.validate(id, matches: self.matchesLightRequest(source, edit: wanted)) else { return }
             switch outcome {
             case .finished(let result):
-                guard let reading = result.lightSolve else { self.lightSolveState = .failed(L("Not measured")); return }
-                self.lightSolveState = .idle
-                self.change { next in
-                    // The meter's EV is applied once by the normal develop and export. The manual offset is independent.
-                    next.params.autoExposure = true
-                    if reading.filters != nil { next.params.yFilterShift = 0; next.params.mFilterShift = 0 }
+                guard let reading = result.lightSolve else { self.lightFlow.failed(id, reason: L("Not measured")); return }
+                let accept = { [weak self] in
+                    guard let self, self.opened else { return }
+                    self.lightFlow.finished(id, reading: reading, edit: self.edit, matches: self.matchesLightRequest(source, edit: wanted)) { next in
+                        self.change { $0 = next }
+                    }
                 }
-                self.lightSolveState = .solved(ev: reading.ev, filters: reading.filters)
-            case .cancelled: self.lightSolveState = .idle
-            case .failed(let reason): self.lightSolveState = .failed(L(shown: reason))
+                // A gesture can hold uncommitted values until lift. Let its own undo step land before ours.
+                if self.historyBefore == nil { accept() } else { self.lightAfterGesture = accept }
+            case .cancelled: self.lightFlow.cancelled(id)
+            case .failed(let reason): self.lightFlow.failed(id, reason: L(shown: reason))
             }
         }
+        lightTask = (id, task)
     }
 
-    /// The decode or another preview may report its meter or camera values while this measurement is in flight.
-    private func sameLightRecipe(as wanted: FrameEdit) -> Bool {
-        let current = historySnapshot()
-        var proposed = current
-        proposed.edit = wanted
-        return current.isSameEdit(as: proposed)
+    private func matchesLightRequest(_ source: LibraryFrame, edit wanted: FrameEdit, originalGone: Bool = false) -> Bool {
+        guard let frame, !frame.isComposite, frame.id == source.id,
+              frame.assetIdentifier == source.assetIdentifier, frame.stampOrigin == source.stampOrigin else { return false }
+        // Fetching a Photos original may itself mark it missing. Keep its failure reason if it is still the same asset.
+        let sameFile = frame.developSource == source.developSource ||
+            (originalGone && frame.readsFromPhotos && source.readsFromPhotos && frame.developSource == nil)
+        guard sameFile else { return false }
+        return LightSolveFlow.sameRecipe(wanted, as: edit)
     }
 
     let frameID: LibraryFrame.ID
@@ -908,6 +903,9 @@ final class OpenFrameSession {
         guard !historyHeld, let before = historyBefore else { return }
         historyBefore = nil
         recordHistory(from: before)
+        let accept = lightAfterGesture
+        lightAfterGesture = nil
+        accept?()
     }
     /// **One step of Undo over many gestures** (摆放, `ArrangeStage`; LAYERS-SPEC gap G7): the transaction is
     /// opened now and no gesture's lift closes it (`ended` → `endHistoryTransaction`) until `releaseHistory`.
@@ -1135,7 +1133,7 @@ final class OpenFrameSession {
         }
         if frame?.isDouble == true { next = next.asDoubleLook }
         guard next != edit || pieceMoved else { return }
-        if lightSolveState != .idle, pieceMoved || !sameLightRecipe(as: next) { cancelLightSolve() }
+        stopLightWork(lightFlow.editChanged(from: edit, to: next, pieceMoved: pieceMoved))
         // The picture under the placement moves on: a measurement that is out
         // is of another (`measure`).
         if pieceMoved || !ChangeDescriber.layers(from: edit.withoutPlacement, to: next.withoutPlacement).isEmpty { turns &+= 1 }
@@ -1283,6 +1281,7 @@ final class OpenFrameSession {
     /// for again, as a develop that opens its frame.
     func sourceChanged() {
         guard opened, let frame, darkroom?.makesPictures == true else { return }
+        stopLightWork(lightFlow.editChanged())
         turns &+= 1
         measured = nil
         submit(frame, target: edit, layers: [.shoot], opening: true)
@@ -1385,6 +1384,7 @@ final class OpenFrameSession {
         var next = moving ?? edit.adjustments
         mutate(&next)
         guard next != (moving ?? edit.adjustments) else { return }
+        if lightSolveState == .working { stopLightWork(lightFlow.editChanged()) }
         moving = next
         layer2.show(adjustments: next)
         // Edit switched off under a finger takes its layers with it (`FinishedLayers.of`).
@@ -1730,6 +1730,7 @@ final class OpenFrameSession {
         let was = layer
         mutate(&layer)
         guard layer != was else { return }
+        if lightSolveState == .working { stopLightWork(lightFlow.editChanged()) }
         next[id] = layer
         movingLayers = next
         // Only what changes the 场景 stage's wire waits for a develop; a 成片 layer, its opacity included, is the pass's.
