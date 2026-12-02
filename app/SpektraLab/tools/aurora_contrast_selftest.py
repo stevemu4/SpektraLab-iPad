@@ -1,6 +1,7 @@
 """WCAG contrast of the shipped iPad theme, including text on the gradient."""
 from pathlib import Path
 import re
+import sys
 
 design = Path(__file__).resolve().parents[1] / "Sources/DesignSystem"
 
@@ -65,9 +66,29 @@ for stop in stops:
     shown = over(int(stop, 16), strength, base)
     for role in ("text", "onAuroraSecondary"):
         check(role, pairs[role][1], f"{stop} at {strength}", shown)
-# A thumbnail's and a proof's surround stays achromatic in both appearances.
-for value in pairs["pictureBackground"]:
-    r, g, b = ((value >> k) & 255 for k in (16, 8, 0))
-    assert r == g == b, f"pictureBackground {value:06X} is not grey"
+# The library follows appearance. The develop canvas is dark in both modes.
+assert pairs["pictureBackground"] == (0x1E1E1E, 0xE9E9E9)
+assert re.search(r"static let canvas = Color\(hex: 0x1E1E1E\)", theme)
 assert "static let faint = dim" in theme and "static let knob = selectionFrame" in theme
 print(f"Aurora contrast: {len(checks)} pairs passed")
+
+# With Pillow installed, pass --screenshots to sample the committed iPad mini captures.
+if "--screenshots" in sys.argv:
+    from PIL import Image
+
+    directory = Path(__file__).resolve().parents[3] / "screenshots/ipad-aurora"
+    probes = {
+        "library": [(60, 360), (360, 360)],
+        "develop": [(227, 357), (1246, 417), (1269, 1042), (906, 125), (612, 1451)],
+    }
+    for mode in ("light", "dark"):
+        for page, points in probes.items():
+            name = f"{mode}-{page}"
+            level = 233 if name == "light-library" else 30
+            with Image.open(directory / f"{name}.png") as raw:
+                assert raw.size == (2266, 1488), (name, raw.size)
+                frame = raw.convert("RGB")
+                for x, y in points:
+                    colors = frame.crop((x - 3, y - 3, x + 4, y + 4)).getcolors()
+                    assert colors == [(49, (level,) * 3)], (name, x, y, colors)
+            print(f"{name}: {49 * len(points)} surround pixels #{level:02X}{level:02X}{level:02X}")
