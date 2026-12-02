@@ -80,7 +80,7 @@ struct PadSaveToPhotos: View {
             Spacer(minLength: 0)
         }
         .padding(20).font(.headline).frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AuroraBackground().ignoresSafeArea())
+        .background(Theme.background.ignoresSafeArea())
         .interactiveDismissDisabled()
         .task(id: attempt) { await save() }
     }
@@ -307,6 +307,10 @@ private struct MacExportScreen: View {
             #endif
         }
         .background(Theme.background.ignoresSafeArea())
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        // The proof is judged here as on the develop page: always dark, no Aurora behind it.
+        .environment(\.colorScheme, .dark)
+        #endif
         .appColorScheme()
         .background { keys }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
@@ -389,7 +393,7 @@ private struct MacExportScreen: View {
             }
         }
         .foregroundStyle(Theme.text)
-        .background(AuroraBackground().ignoresSafeArea())
+        .background(Theme.background.ignoresSafeArea())
         .buttonStyle(.plain)
     }
 

@@ -44,14 +44,30 @@ for i in (0, 1):
     for surface in ("background", "panel", "card", "plot", "field", "glassFallback"):
         for role in ("text", "secondaryText", "dim", "accent", "accentHigh"):
             check(role, pairs[role][i], surface, pairs[surface][i])
-        check("selection frame", pairs["selection"][i], surface, pairs[surface][i], 3)
+        # A frame or a knob carries no label: WCAG 1.4.11's 3:1 against every surface it lies on.
+        check("selection frame", pairs["selectionFrame"][i], surface, pairs[surface][i], 3)
     for fg, bg in (("onAccent", "accentFill"), ("onSelection", "selection")):
         check(fg, pairs[fg][i], bg, pairs[bg][i])
 
 gradient = (design / "Theme.swift").read_text().split("struct AuroraBackground:", 1)[1]
-for stop in re.findall(r'Color\(hex: 0x(\w+)\), location:', gradient):
+base = int(re.search(r"lightBase: UInt32 = 0x(\w+)", gradient)[1], 16)
+strength = float(re.search(r"lightStrength = ([0-9.]+)", gradient)[1])
+assert 0 < strength <= 0.6, f"light gradient at {strength}: a wallpaper, not morning light"
+
+
+def over(stop, alpha, ground):
+    return sum(round(((stop >> k) & 255) * alpha + ((ground >> k) & 255) * (1 - alpha)) << k for k in (16, 8, 0))
+
+
+stops = re.findall(r'Color\(hex: 0x(\w+)\), location:', gradient)
+assert len(stops) == 4
+for stop in stops:
+    shown = over(int(stop, 16), strength, base)
     for role in ("text", "onAuroraSecondary"):
-        check(role, pairs[role][1], stop, int(stop, 16))
-assert len(re.findall(r'Color\(hex: 0x(\w+)\), location:', gradient)) == 4
-assert "static let faint = dim" in theme and "static let selectionFrame = selection" in theme
+        check(role, pairs[role][1], f"{stop} at {strength}", shown)
+# A thumbnail's and a proof's surround stays achromatic in both appearances.
+for value in pairs["pictureBackground"]:
+    r, g, b = ((value >> k) & 255 for k in (16, 8, 0))
+    assert r == g == b, f"pictureBackground {value:06X} is not grey"
+assert "static let faint = dim" in theme and "static let knob = selectionFrame" in theme
 print(f"Aurora contrast: {len(checks)} pairs passed")

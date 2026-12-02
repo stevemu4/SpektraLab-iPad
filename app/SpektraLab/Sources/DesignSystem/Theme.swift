@@ -32,13 +32,19 @@ enum Theme {
     })
     static let accentFill = Color(hex: 0x8EB7FF)
     static let onAccent = tone(dark: 0x0F1730, light: 0x1B2547)
-    static let selection = tone(dark: 0xE7D6FF, light: 0x2E2546)
-    static let onSelection = tone(dark: 0x1B1726, light: 0xFFFFFF)
-    static let selectionFrame = selection
+    /// Selection is Lilac in both appearances (a chosen tab, chip or row), with Plum on it; actions are Sky
+    /// (`accentFill`). A frame or a marker with nothing written on it takes the stronger `selectionFrame`.
+    static let selection = tone(dark: 0xE7D6FF, light: 0xE7D6FF)
+    static let onSelection = tone(dark: 0x1B1726, light: 0x2E2546)
+    static let selectionFrame = tone(dark: 0xE7D6FF, light: 0x8A73C9)
+    /// A slider's knob and a ruler's mark: drawn on the page with no label, so they need a frame's contrast.
+    static let knob = selectionFrame
     static let danger = Color(uiColor: .systemRed)
     /// The photographic surround stays achromatic, including when a custom page colour is selected.
     static let canvas = Color(hex: 0x1E1E1E)
-    static let pictureBackground = canvas
+    /// Around a thumbnail or proof: achromatic in both appearances. Dark pages (develop, export) resolve
+    /// `canvas`'s #1E1E1E; the light library a light grey, so a contact sheet is not a row of black blocks.
+    static let pictureBackground = tone(dark: 0x1E1E1E, light: 0xE9E9E9)
     static let glassFallback = tone(dark: 0x24212F, light: 0xFFFFFF)
     #else
     /// `BG` — the page. The host's ground is black, not the desktop's grey
@@ -81,6 +87,7 @@ enum Theme {
     static let onAccent = onSelection
     /// `SELFRAME` — selection as a frame: a chosen card, a chosen tile.
     static let selectionFrame = tone(dark: 0xFAF8F4, light: 0x1C1E22)
+    static let knob = selection
     /// `DANGER` — remove, missing, not connected.
     static let danger = tone(dark: 0xE8796B, light: 0xC4473A)
     #endif
@@ -251,6 +258,9 @@ extension View {
 
 #if os(iOS) && !targetEnvironment(macCatalyst)
 struct AuroraBackground: View {
+    /// What the light gradient lies on, and how strongly (read by `tools/aurora_contrast_selftest.py`).
+    static let lightBase: UInt32 = 0xFBF8FE
+    static let lightStrength = 0.5
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -264,12 +274,15 @@ struct AuroraBackground: View {
                 Theme.background
                 if !reduceTransparency && (scheme == .light ? lightGround : darkGround).isEmpty {
                     if scheme == .light {
+                        // Morning light, not a wallpaper: the four stops at half strength over #FBF8FE.
+                        Color(hex: Self.lightBase)
                         LinearGradient(stops: [
                             .init(color: Color(hex: 0xFFE3E8), location: 0),
                             .init(color: Color(hex: 0xE7D6FF), location: 0.4),
                             .init(color: Color(hex: 0xC6CFFF), location: 0.7),
                             .init(color: Color(hex: 0x8EB7FF), location: 1)
                         ], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        .opacity(Self.lightStrength)
                         RadialGradient(colors: [.white.opacity(0.35), .clear], center: .center,
                                        startRadius: 0, endRadius: radius * 0.57)
                     } else {

@@ -188,7 +188,7 @@ struct SliderTrack: View {
                         .allowsHitTesting(false)
                 }
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(Theme.selection)
+                    .fill(Theme.knob)
                     .frame(width: 9, height: 19)
                     .shadow(color: .black.opacity(0.28), radius: 1.5, y: 0.5)
                     .scaleEffect(drag != nil && !calm ? 1.12 : 1)

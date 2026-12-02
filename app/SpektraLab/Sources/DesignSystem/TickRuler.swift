@@ -117,7 +117,7 @@ struct TickRuler: View {
     @ViewBuilder private var mark: some View {
         switch face {
         case .thumb:
-            RoundedRectangle(cornerRadius: 4).fill(Theme.selection).frame(width: 8, height: 26)
+            RoundedRectangle(cornerRadius: 4).fill(Theme.knob).frame(width: 8, height: 26)
         case .dial:
             // An accent line with a small pointer over it: the dial's mark.
             ZStack(alignment: .top) {

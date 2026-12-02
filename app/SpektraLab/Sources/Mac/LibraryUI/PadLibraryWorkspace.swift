@@ -132,8 +132,8 @@ struct PadLibraryWorkspace<Grid: View>: View {
                 }
             } label: {
                 Label(L("Import"), systemImage: "plus").font(.headline)
-                    .foregroundStyle(Theme.onSelection).padding(.horizontal, 16).frame(minWidth: 48, minHeight: 44)
-                    .background(Theme.selection, in: Capsule()).contentShape(Rectangle())
+                    .foregroundStyle(Theme.onAccent).padding(.horizontal, 16).frame(minWidth: 48, minHeight: 44)
+                    .background(Theme.accentFill, in: Capsule()).contentShape(Rectangle())
             }
             .menuOrder(.fixed)
             .disabled(browser.importFinding || browser.importAsked).accessibilityIdentifier("mac.library.import")
@@ -205,7 +205,7 @@ struct PadLibraryWorkspace<Grid: View>: View {
     @ViewBuilder private var emptyImportButtons: some View {
         Button { chooseImport(.photos) } label: {
             Label(L("Photos"), systemImage: "photo.on.rectangle").font(.headline).padding(.horizontal, 16).frame(minHeight: 48)
-                .foregroundStyle(Theme.onSelection).background(Theme.selection, in: Capsule()).contentShape(Rectangle())
+                .foregroundStyle(Theme.onAccent).background(Theme.accentFill, in: Capsule()).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier("pad.library.photos")
         Button { chooseImport(.files) } label: {
             Label(L("Files or memory card"), systemImage: "folder").font(.headline).padding(.horizontal, 16).frame(minHeight: 48)

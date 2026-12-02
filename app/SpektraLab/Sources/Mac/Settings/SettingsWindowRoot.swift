@@ -100,7 +100,11 @@ struct SettingsWindowRoot: View {
             HStack(spacing: 0) {
                 sidebar
                     .frame(width: MacMetric.pt(MacSettingsMetric.sidebar))
+                    #if os(iOS) && !targetEnvironment(macCatalyst)
+                    .background(Theme.panel.opacity(0.62))
+                    #else
                     .background(Theme.panel)
+                    #endif
                 Rectangle().fill(Theme.wall).frame(width: 1)
                 content
             }
