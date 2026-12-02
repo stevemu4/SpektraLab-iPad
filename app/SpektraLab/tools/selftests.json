@@ -26,6 +26,23 @@
    ]
   },
   {
+   "id": "pad_io_words",
+   "run": "python3 -B \"$here/tools/pad_io_words.py\"",
+   "reads_only": true,
+   "component": "shell",
+   "reads": [
+    "Sources/Pad/Import/",
+    "Sources/Pad/Export/",
+    "Sources/Mac/Import/MacImportFlow.swift",
+    "Sources/Mac/Export/MacExportPage.swift",
+    "Sources/Features/Export/SizePage.swift",
+    "Resources/Localizable.xcstrings",
+    "tools/pad_io_words.py",
+    "tools/pad_settings_words.py",
+    "tools/localization_check.py"
+   ]
+  },
+  {
    "id": "app_name",
    "run": "python3 -B \"$here/tools/app_name_check.py\" \"${SPK_IPAD_APP:-$here/build/DerivedData-iphoneos/Build/Products/Release-iphoneos/SpektraLab.app}\"",
    "reads_only": true,

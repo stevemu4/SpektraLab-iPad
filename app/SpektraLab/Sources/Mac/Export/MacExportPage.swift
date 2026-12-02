@@ -281,7 +281,6 @@ private struct MacExportScreen: View {
     #if os(iOS) && !targetEnvironment(macCatalyst)
     /// The iPad: every file put in the folder goes into Photos too (`PadPhotoLibrary`).
     @AppStorage(PadPhotoLibrary.exportKey) private var padToPhotos = true
-    @State private var showsExportOptions = false
     #endif
     @State private var sharing: [URL] = []
     /// The picture shown's file, estimated (`measureEstimate`); nil while it is worked out.
@@ -363,38 +362,21 @@ private struct MacExportScreen: View {
 
     #if os(iOS) && !targetEnvironment(macCatalyst)
     private func padLayout(_ recipe: Binding<ExportRecipe>) -> some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                Button(action: done) {
-                    Image(systemName: "xmark").font(.body.weight(.semibold))
-                        .frame(width: 48, height: 48).padGlass(in: Circle(), interactive: true).contentShape(Rectangle())
-                }
-                .accessibilityLabel(L("Close")).accessibilityIdentifier("ipad.export.close")
-                Text(L("Export")).font(.title2.bold())
-                Spacer()
-                Text(subtitle).font(.subheadline).foregroundStyle(Theme.secondaryText)
-                    .lineLimit(1).truncationMode(.middle)
-            }
-            .padding(.horizontal, 16).frame(minHeight: 64)
-            GeometryReader { geo in
-                if geo.size.width >= 850 && geo.size.width > geo.size.height {
-                    HStack(spacing: 0) {
-                        padProof
-                        Divider()
-                        padExportForm(recipe).frame(width: min(390, geo.size.width * 0.39))
-                    }
-                } else {
-                    VStack(spacing: 0) {
-                        padProof.frame(height: geo.size.height * 0.32)
-                        Divider()
-                        padExportForm(recipe)
-                    }
-                }
-            }
+        PadExportPage(recipe: recipe, alsoSave: $padToPhotos, frames: frames, subtitle: subtitle, folder: folder,
+                      estimate: estimate, shownName: frames.count > 1 ? shown?.stem : nil,
+                      sizeDetail: sizeLine(recipe.wrappedValue), sampleName: sampleName(recipe.wrappedValue),
+                      busy: busy, close: done, chooseFolder: { startsAfterPicking = false; picking = true }) {
+            padProof
+        } actions: {
+            let finished = run.isFinished && run.problems.isEmpty && !run.wasStopped
+                && run.saved == frames.count && run.recipe == recipe.wrappedValue
+            PadExportActions(run: run, busy: busy, canStart: !frames.isEmpty, finished: finished,
+                             title: buttonTitle(recipe.wrappedValue), summary: summary, refusal: refusal,
+                             start: { start(recipe.wrappedValue) }, stop: {
+                                 if run.isRunning { run.stop() } else { exporter.stop() }
+                             }, done: done)
         }
-        .foregroundStyle(Theme.text)
-        .background(Theme.background.ignoresSafeArea())
-        .buttonStyle(.plain)
+        .task(id: estimateKey(recipe.wrappedValue)) { await measureEstimate(recipe.wrappedValue) }
     }
 
     private var padProof: some View {
@@ -405,16 +387,16 @@ private struct MacExportScreen: View {
             if pictures.count > 1 {
                 HStack(spacing: 10) {
                     Button { focus = max(0, i - 1) } label: {
-                        Image(systemName: "chevron.left").frame(width: 48, height: 48)
+                        Image(systemName: "chevron.left")
                     }
-                    .accessibilityLabel(L("Previous")).disabled(i <= 0)
+                    .accessibilityLabel(L("Previous photo")).disabled(i <= 0)
                     Text(L("\(i + 1) of \(pictures.count)")).font(.subheadline.monospacedDigit())
                     Button { focus = min(pictures.count - 1, i + 1) } label: {
-                        Image(systemName: "chevron.right").frame(width: 48, height: 48)
+                        Image(systemName: "chevron.right")
                     }
-                    .accessibilityLabel(L("Next")).disabled(i + 1 >= pictures.count)
-                }.foregroundStyle(Theme.text).padGlass(in: Capsule()).padding(.vertical, 5)
-                    .frame(maxWidth: .infinity).background(Theme.background)
+                    .accessibilityLabel(L("Next photo")).disabled(i + 1 >= pictures.count)
+                }.padSettingsSecondary().controlSize(.large).padding(.vertical, 5)
+                    .frame(maxWidth: .infinity).background(Theme.canvas)
             }
         }
         .background(Theme.canvas)
@@ -424,111 +406,6 @@ private struct MacExportScreen: View {
         .environment(\.gamutProof, CanvasGamut((recipe ?? opening).colour))
     }
 
-    @ViewBuilder private func padExportForm(_ recipe: Binding<ExportRecipe>) -> some View {
-        if choosingSize {
-            ExportSizePage(frames: frames, size: recipe.size, backTitle: L("Export")) { choosingSize = false }
-        } else {
-            VStack(spacing: 0) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(L("Save to")).font(.headline)
-                        HStack(spacing: 8) {
-                            ForEach(ExportRecipe.Destination.allCases, id: \.self) { dest in
-                                let active = recipe.wrappedValue.destination == dest
-                                Button { recipe.wrappedValue.destination = dest } label: {
-                                    Label(dest.shownTitle, systemImage: dest == .files ? "folder" : "square.and.arrow.up")
-                                        .font(.body.weight(.medium))
-                                        .frame(maxWidth: .infinity, minHeight: 48)
-                                        .foregroundStyle(active ? Theme.onSelection : Theme.text)
-                                        .background(active ? Theme.selection : Theme.card,
-                                                    in: RoundedRectangle(cornerRadius: 12))
-                                }
-                                .accessibilityAddTraits(active ? .isSelected : [])
-                            }
-                        }
-                        if recipe.wrappedValue.destination == .files {
-                            Toggle(isOn: $padToPhotos) {
-                                HStack(spacing: 12) {
-                                    Image(systemName: "photo.on.rectangle").font(.title3).accessibilityHidden(true)
-                                    Text(L("Also save to Photos")).font(.body.weight(.semibold))
-                                    Spacer()
-                                    Image(systemName: padToPhotos ? "checkmark.circle.fill" : "circle")
-                                        .font(.title2).foregroundStyle(padToPhotos ? Theme.text : Theme.dim)
-                                        .accessibilityHidden(true)
-                                }
-                                .padding(.horizontal, 12).frame(minHeight: 48)
-                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
-                                .contentShape(Rectangle())
-                            }
-                            .toggleStyle(.button).buttonStyle(.plain)
-                            .accessibilityHint(L("Full access places exports in the SpektraLab album."))
-                            .accessibilityIdentifier("ipad.export.photos")
-                            folderRow.background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
-                        }
-                        Divider()
-                        Menu {
-                            Picker(L("Format"), selection: recipe.format) {
-                                ForEach(ExportRecipe.Format.allCases, id: \.self) { Text($0.title).tag($0) }
-                            }
-                        } label: { optionRow(L("Format"), recipe.wrappedValue.format.title, icon: "chevron.up.chevron.down") }
-                        Button { choosingSize = true } label: {
-                            optionRow(L("Size"), ExportWords.short(recipe.wrappedValue.size), icon: "chevron.right")
-                        }
-                        Button { showsExportOptions.toggle() } label: {
-                            optionRow(L("Export options"), "", icon: showsExportOptions ? "chevron.up" : "chevron.down")
-                        }
-                        .accessibilityIdentifier("ipad.export.options")
-                        if showsExportOptions { padAdvanced(recipe) }
-                    }
-                    .padding(20).disabled(busy)
-                }
-                if run.photosSaved > 0 {
-                    Text(L("Saved to Photos: \(run.photosSaved).") + (run.photosOutsideAlbum > 0
-                        ? " " + L("\(run.photosOutsideAlbum) saved outside the SpektraLab album.") : ""))
-                        .font(.footnote).padding(.horizontal)
-                }
-                if let issue = run.photosProblem {
-                    Text(L("\(run.photosMissed) saved only in the export folder.") + " " + issue)
-                        .font(.footnote).padding(.horizontal)
-                }
-                footer(recipe.wrappedValue)
-            }
-            .background(Theme.panel.opacity(0.8))
-        }
-    }
-
-    private func optionRow(_ label: String, _ value: String, icon: String) -> some View {
-        HStack(spacing: 12) {
-            Text(label).font(.body.weight(.medium))
-            Spacer()
-            Text(value).foregroundStyle(Theme.secondaryText)
-            Image(systemName: icon).font(.footnote.weight(.semibold)).foregroundStyle(Theme.dim)
-        }
-        .frame(minHeight: 46).contentShape(Rectangle())
-    }
-
-    private func padAdvanced(_ recipe: Binding<ExportRecipe>) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if recipe.wrappedValue.format.takesQuality {
-                HStack { Text(L("Quality")); Spacer(); Text(verbatim: "\(recipe.wrappedValue.quality)") }
-                Slider(value: Binding(get: { Double(recipe.wrappedValue.quality) },
-                                      set: { recipe.wrappedValue.quality = Int($0) }), in: 1...100, step: 1)
-                    .frame(minHeight: 44).tint(Theme.accent).accessibilityLabel(L("Quality"))
-            }
-            Menu {
-                Picker(L("Colour"), selection: recipe.colour) {
-                    ForEach(ExportRecipe.Colour.allCases, id: \.self) { Text($0.fullName).tag($0) }
-                }
-            } label: { optionRow(L("Colour"), recipe.wrappedValue.colour.rawValue, icon: "chevron.up.chevron.down") }
-            if recipe.wrappedValue.mayBand { Text(L("In 8 bits ProPhoto can band in smooth tones")).font(.footnote) }
-            Text(L("Recipe")).font(.headline)
-            RecipeChips(recipe: recipe, admit: { ExportRecipe.opening($0) }, wraps: true)
-            Text(L("Naming")).font(.headline)
-            ExportNamingBox(recipe: recipe, sample: sampleName(recipe.wrappedValue))
-            ExportEstimateRow(bytes: estimate, of: frames.count > 1 ? shown?.stem : nil)
-        }
-        .task(id: estimateKey(recipe.wrappedValue)) { await measureEstimate(recipe.wrappedValue) }
-    }
     #endif
 
     // MARK: the column

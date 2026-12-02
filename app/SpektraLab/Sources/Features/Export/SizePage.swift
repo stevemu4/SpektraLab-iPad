@@ -35,6 +35,9 @@ struct ExportSizePage: View {
     let backTitle: String
     /// In a sheet: the sheet's grabber over the header, and `back` instead of a navigation pop.
     var inSheet = false
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    var nativeNavigation = false
+    #endif
     var back: (() -> Void)? = nil
 
     @Environment(ExportService.self) private var exporter
@@ -79,6 +82,9 @@ struct ExportSizePage: View {
             guard inSheet, v.startLocation.x < 32, v.translation.width > 80, abs(v.translation.height) < 60 else { return }
             goBack()
         })
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        .padSizeContent(useNative: nativeNavigation) { padSizeForm }
+        #endif
         .onAppear(perform: load)
         .macPageActions(confirm: { if typing != nil { typing = nil } else { goBack() } }, cancel: goBack)
         .onChange(of: typing) { was, now in
@@ -296,7 +302,11 @@ struct ExportSizePage: View {
         let out = exporter.outputSize(frame, recipe)
         var words = out.text + Fmt.dot + Fmt.megapixels(out.megapixels)
         switch exporter.limit(frame, recipe) {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        case .device?: words += L(", this iPad's limit")
+        #else
         case .device?: words += L(", this Mac's limit")
+        #endif
         case nil:
             if value == .full { words += original }
             else if let edge, let asked = Int(edge == .long ? longText : shortText),
@@ -319,6 +329,64 @@ struct ExportSizePage: View {
         return words
     }
 }
+
+#if os(iOS) && !targetEnvironment(macCatalyst)
+private extension View {
+    @ViewBuilder func padSizeContent<Native: View>(useNative: Bool, @ViewBuilder native: () -> Native) -> some View {
+        if useNative { native() } else { self }
+    }
+}
+
+private extension ExportSizePage {
+    var padSizeForm: some View {
+        Form {
+            Section {
+                padSizeChoice(.full, L("Full size"))
+                padSizeChoice(.megapixels(ExportRecipe.twelveMegapixels), L("12 MP"))
+                padEdge(.long)
+                padEdge(.short)
+            } footer: { Text(note) }
+        }
+        .formStyle(.grouped).scrollContentBackground(.hidden).background(Theme.panel)
+        .navigationTitle(L("Size")).navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            if typing != nil {
+                ToolbarItem(placement: .confirmationAction) { Button(L("Done")) { typing = nil } }
+            }
+        }
+    }
+
+    private func padSizeChoice(_ value: ExportRecipe.Size, _ title: String, edge: Edge? = nil) -> some View {
+        Button {
+            pick(value)
+            typing = edge
+        } label: {
+            HStack {
+                VStack(alignment: .leading) {
+                    Text(title).foregroundStyle(.primary)
+                    Text(line(value, typed: edge)).font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if sameKind(size, value) { Image(systemName: "checkmark").foregroundStyle(Theme.accentFill) }
+            }
+        }.accessibilityAddTraits(sameKind(size, value) ? .isSelected : [])
+    }
+
+    @ViewBuilder private func padEdge(_ edge: Edge) -> some View {
+        let title = edge == .long ? L("Long edge") : L("Short edge")
+        padSizeChoice(edgeSize(edge), title, edge: edge)
+        if sameKind(size, edgeSize(edge)) {
+            LabeledContent(L("Pixels")) {
+                TextField("", text: edge == .long ? $longText : $shortText, prompt: Text(hint[edge] ?? ""))
+                    .accessibilityLabel(L("\(title), in pixels"))
+                    .multilineTextAlignment(.trailing).keyboardType(.numberPad).focused($typing, equals: edge)
+                    .onChange(of: edge == .long ? longText : shortText) { _, value in typed(edge, value) }
+            }
+        }
+    }
+}
+#endif
 
 /// The Size row: what the size is, what it makes, and the page it opens.
 struct ExportSizeRow: View {
