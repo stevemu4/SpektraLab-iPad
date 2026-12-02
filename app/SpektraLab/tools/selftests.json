@@ -27,6 +27,47 @@
    "run": "bash \"$here/tools/quick_fixes_check.sh\""
   },
   {
+   "id": "light_solve_selftest",
+   "build": [
+    "-O",
+    "-parse-as-library",
+    "-o",
+    "$out/light_solve_selftest",
+    "$src/Model/Format.swift",
+    "$src/Model/Localization.swift",
+    "$src/Model/FeatureFlags.swift",
+    "$src/Model/FilmParams.swift",
+    "$src/Model/FrameEdit.swift",
+    "$src/Model/Watermark.swift",
+    "$src/Model/LocalLayers.swift",
+    "$src/Model/Adjustments.swift",
+    "$src/Model/CurveMath.swift",
+    "$src/Model/Geometry.swift",
+    "$src/Model/FilmEdge.swift",
+    "$src/Model/LensEdge.swift",
+    "$src/Model/Stock.swift",
+    "$src/Model/HalfFramePair.swift",
+    "$src/Model/DoubleExposure.swift",
+    "$src/Engine/HostCut.swift",
+    "$src/Engine/PiecePlacer.swift",
+    "$here/tools/selftest_theme_shim.swift",
+    "$src/Model/DevelopRevision.swift",
+    "$src/Model/EditHistory.swift",
+    "$src/Scheduler/SchedulerTypes.swift",
+    "$src/Scheduler/MemoryProbe.swift",
+    "$src/Scheduler/DevicePolicy.swift",
+    "$src/Scheduler/DevelopEngine.swift",
+    "$src/Services/LightSolveFlow.swift",
+    "$here/tools/light_solve_selftest.swift"
+   ],
+   "run": "\"$out/light_solve_selftest\" \"$here/Resources/StockCatalog.json\"",
+   "reads": [
+    "Resources/StockCatalog.json",
+    "Sources/Services/OpenFrameSession.swift"
+   ],
+   "component": "history"
+  },
+  {
    "id": "exposure_selftest",
    "run": "bash \"$here/tools/exposure_selftest.sh\"",
    "weight": 10
