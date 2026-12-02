@@ -150,7 +150,7 @@ def main() -> None:
     ap.add_argument("--no-engine", action="store_true",
                     help="do not link the engine even where tools/build_engine_mac.sh has built it")
     ap.add_argument("--version", default="2.4.2", help="the app's version (CFBundleShortVersionString)")
-    ap.add_argument("--build", default="1", help="the build's number (CFBundleVersion): higher for every release")
+    ap.add_argument("--build", default="7", help="the build's number (CFBundleVersion): higher for every release")
     ap.add_argument("--update-feed", default="https://spektralab.app/updates/mac.json",
                     help="where Check for Updates reads the latest Mac release's manifest (Info.plist SPKUpdateFeedURL)")
     ap.add_argument("--mac-idiom", choices=("pad", "mac"), default="pad",
