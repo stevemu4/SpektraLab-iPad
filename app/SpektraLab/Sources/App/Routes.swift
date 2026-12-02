@@ -41,10 +41,14 @@ struct SheetContent: View {
 struct CoverContent: View {
     let route: CoverRoute
     var body: some View {
-        // each cover at the interface scale (InterfaceScale.swift).
+        // The native iPad settings use Dynamic Type. Photo editing covers keep their interface scale.
         switch route {
         case .settings:
-            SettingsWindowRoot().interfaceScaled(.macPoints)       // the Mac's change : its own page, Sources/Mac/Settings
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            PadSettingsRoot()
+            #else
+            SettingsWindowRoot().interfaceScaled(.macPoints)
+            #endif
         case .crop(let id): CropScreen(frameID: id).desktopInterfaceScale(.padPoints)
         case .printCrop(let id): CropScreen(frameID: id, target: .finished).desktopInterfaceScale(.padPoints)
         case .filmEdge(let id, let step): FilmEdgeFlow(frameID: id, entry: step).interfaceScaled(.padPoints)

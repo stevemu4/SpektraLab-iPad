@@ -344,6 +344,8 @@
     "Sources/App/",
     "Sources/Mac/",
     "Sources/Features/Settings/",
+    "Sources/Pad/Settings/",
+    "tools/pad_settings_words.py",
     "Sources/Services/",
     "Sources/Model/",
     "Resources/",

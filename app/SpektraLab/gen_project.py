@@ -420,13 +420,11 @@ def main() -> None:
             "NSPhotoLibraryUsageDescription": "Place exported images in the SpektraLab album in Photos.",
         })
         (HERE / "build" / "Info-iPad.plist").write_bytes(plistlib.dumps(ipad_info, sort_keys=False))
-    conditions = []
-    # The log's sending (`Diagnostics.swift`, `LogShipping.swift`): a debug build's, for its checks, and
-    # a release build's only where it has a log server (logs.local). Set per configuration below.
-    release_conditions = conditions + (["SPK_LOG_UPLOAD"] if logs_url else [])
-    debug_conditions = conditions + ["SPK_LOG_UPLOAD"]
-    if release_conditions:
-        target["SWIFT_ACTIVE_COMPILATION_CONDITIONS"] = '"$(inherited) ' + " ".join(release_conditions) + '"'
+    # Only Catalyst includes the optional uploader. On iPad both configurations keep logs locally.
+    mac_flags_key = '"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=macosx*]"'
+    mac_upload_flags = '"$(inherited) ' + ('SPK_ENGINE ' if engine else '') + 'SPK_LOG_UPLOAD"'
+    if logs_url:
+        target[mac_flags_key] = mac_upload_flags
     if args.team:
         target["DEVELOPMENT_TEAM"] = args.team
         target["CODE_SIGN_STYLE"] = "Automatic"
@@ -445,7 +443,7 @@ def main() -> None:
 
     pd, pr = cfg("proj_debug", "Debug", proj_debug), cfg("proj_release", "Release", proj_release)
     target_debug = dict(target)
-    target_debug["SWIFT_ACTIVE_COMPILATION_CONDITIONS"] = '"$(inherited) ' + " ".join(debug_conditions) + '"'
+    target_debug[mac_flags_key] = mac_upload_flags
     td, tr = cfg("tgt_debug", "Debug", target_debug), cfg("tgt_release", "Release", target)
 
     def cfg_list(key: str, what: str, a: str, b: str) -> str:

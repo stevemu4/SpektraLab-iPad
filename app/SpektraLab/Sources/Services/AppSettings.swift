@@ -173,7 +173,11 @@ final class AppSettings {
         galleryView = d.string(forKey: "settings.galleryView").flatMap(GalleryView.init(rawValue:)) ?? galleryView
         agentAccess = d.bool(forKey: "agent.access")
         spaceOriginal = d.string(forKey: "settings.spaceOriginal").flatMap(SpaceOriginal.init(rawValue:)) ?? spaceOriginal
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        rawDecoder = .system  // iPad has no separately executable RAW helper.
+        #else
         rawDecoder = d.string(forKey: "settings.rawDecoder").flatMap(RawDecoderChoice.init(rawValue:)) ?? rawDecoder
+        #endif
         // As `hdrByDefault`: an initialiser's assignment runs no `didSet`.
         RawDecoderChoice.current = rawDecoder
     }

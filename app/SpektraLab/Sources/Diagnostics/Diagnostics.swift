@@ -100,6 +100,19 @@ struct BuildFacts: Equatable, Sendable {
 @MainActor
 @Observable
 final class Diagnostics {
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    /// An older installation may have opted in. Retire that consent before its first session starts,
+    /// keeping the previous number for any logs already delivered by an older build.
+    static func disableLegacySharing(in defaults: UserDefaults) {
+        guard defaults.string(forKey: "diagnostics.consent") == "shared" else { return }
+        if let number = defaults.string(forKey: "diagnostics.install") {
+            defaults.set(number, forKey: "diagnostics.installBefore")
+            defaults.removeObject(forKey: "diagnostics.install")
+        }
+        defaults.set("declined", forKey: "diagnostics.consent")
+    }
+    #endif
+
     #if SPK_LOG_UPLOAD
     enum Consent: String, Sendable { case unasked = "unasked", shared = "shared", declined = "declined" }
 

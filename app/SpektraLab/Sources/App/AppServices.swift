@@ -122,6 +122,9 @@ final class AppServices {
         stockPreviews = StockPreviews(scheduler: scheduler, darkroom: darkroom, library: library,
                                       folder: realLibrary && persists ? StorageTidy.cardsFolder(in: ImportService.previews) : nil)
         // A log is kept where a library is: never the drawings' own, never the snapshot harness's.
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if persists { Diagnostics.disableLegacySharing(in: defaults) }
+        #endif
         // Sent only from a build with the sending compiled (`SPK_LOG_UPLOAD`): any other keeps it.
         #if SPK_LOG_UPLOAD
         diagnostics = Diagnostics(folder: realLibrary && persists && !isSnapshot ? ImportService.logs : nil,

@@ -2,6 +2,30 @@
  "about": "The self-tests `tools/selftest.sh` runs (`tools/gate.py selftest`), in its order: a step builds (`build`: swiftc's arguments, through tools/gate/swiftc) and runs (`run`: a bash line, in app/SpektraLab, with $here $src $out). `group`: run alone with its group (one binary built at one path). `weight`: seconds it runs, longest first. `reads`: what it reads besides its command line; `reads_only`: it compiles nothing, so `reads` and the line are all. Made from selftest.sh on 2026-11-14; a new self-test is a new step here. `component`: the step's own component, where its compile list alone would guess another (`gate.py self-test`).",
  "steps": [
   {
+   "id": "pad_settings_words",
+   "run": "python3 -B \"$here/tools/pad_settings_words.py\"",
+   "reads_only": true,
+   "component": "shell",
+   "reads": [
+    "Sources/Pad/Settings/",
+    "Sources/App/Routes.swift",
+    "Resources/Localizable.xcstrings",
+    "Sources/Mac/Settings/SettingsWindowRoot.swift",
+    "Sources/Services/AppSettings.swift",
+    "Sources/Model/ExportRecipe.swift",
+    "Sources/Services/ExportRecipeStore.swift",
+    "Sources/Features/Export/ExportSheet.swift",
+    "Sources/DesignSystem/AppearanceTokens.swift",
+    "Sources/Features/Import/LinkedFolderActions.swift",
+    "Sources/Features/Settings/DiagnosticsPage.swift",
+    "Sources/Mac/Settings/MacSettingsStorage.swift",
+    "Sources/Mac/Settings/MacSettingsWatermarks.swift",
+    "Sources/Services/WatermarkStore.swift",
+    "tools/localization_check.py",
+    "tools/pad_settings_words.py"
+   ]
+  },
+  {
    "id": "app_name",
    "run": "python3 -B \"$here/tools/app_name_check.py\" \"${SPK_IPAD_APP:-$here/build/DerivedData-iphoneos/Build/Products/Release-iphoneos/SpektraLab.app}\"",
    "reads_only": true,
