@@ -4080,6 +4080,12 @@
             "state" : "translated",
             "value" : "海報的樣式、格式與尺寸固定。"
           }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A picture to share: the table on a white desk, with the Still ｜ 定格 mark. Its style, format and size are fixed."
+          }
         }
       }
     },

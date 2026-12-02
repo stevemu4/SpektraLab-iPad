@@ -19,6 +19,10 @@
 //  - **Display P3, 8 bits**, the table's own space; the website's canvas is sRGB.
 //
 //  Nothing is sent: the picture is handed to the caller, which offers the system's share sheet.
+//
+//  **Still ｜ 定格** (this iPad fork, 2026-12): the mark is Still's icon and its full name, in every
+//  language; the code and the address are not drawn (`showsCode`), as Still has no site of its own.
+//  The code's drawing is kept, switched off, so upstream's poster stays easy to follow.
 
 import CoreGraphics
 import CoreImage
@@ -28,6 +32,10 @@ import UIKit
 
 enum LightTableShare {
     static let site = "spektralab.app"
+    /// The app's name under its mark: both of Still's names, whatever the language.
+    static let name = "Still ｜ 定格"
+    /// Whether the poster carries upstream's QR code and address. Still has no site: off.
+    static let showsCode = false
     static let address = "https://spektralab.app/"
     /// Pixels along the picture's long side (`LONG`).
     static let long = LightTableExportPlan.posterLong
@@ -81,11 +89,11 @@ enum LightTableShare {
             icon.draw(in: CGRect(x: plan.logo.x * k, y: plan.logo.y * k, width: s, height: s))
             ctx.restoreGState()
         }
-        text("SpektraLab", at: CGPoint(x: plan.name.x * k, y: plan.name.y * k), size: plan.nameSize * k, weight: .semibold, color: ink, fit: fit)
+        text(name, at: CGPoint(x: plan.name.x * k, y: plan.name.y * k), size: plan.nameSize * k, weight: .semibold, color: ink, fit: fit)
         text(tagline, at: CGPoint(x: plan.line.x * k, y: plan.line.y * k), size: plan.smallSize * k, weight: .regular, color: ink2, fit: fit)
 
         // the code on a white card, whole modules on whole pixels, and where it goes
-        if let code = modules() {
+        if showsCode, let code = modules() {
             let n = code.count
             let cell = (plan.codeSide * k / Double(n + 4)).rounded(.down), side = cell * Double(n + 4)
             let a = CGPoint(x: plan.codeAnchor.x * k, y: plan.codeAnchor.y * k)
