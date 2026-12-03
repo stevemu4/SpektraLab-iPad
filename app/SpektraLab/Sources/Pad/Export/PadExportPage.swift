@@ -85,7 +85,8 @@ struct PadExportPage<Proof: View, Actions: View>: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(sizeDetail)
-                    Text(L("Estimated file size: \(estimate.map { Fmt.fileSize($0) } ?? "—")"))
+                    // Said once it is measured: before that a dash read as "no size".
+                    if let estimate { Text(L("Estimated file size: \(Fmt.fileSize(estimate))")) }
                     if let shownName { Text(L("For \(shownName), the picture shown")) }
                     if recipe.mayBand { Text(L("In 8 bits ProPhoto can band in smooth tones")) }
                 }.font(.footnote)

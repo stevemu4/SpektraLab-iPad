@@ -154,7 +154,10 @@ struct PadImportPage: View {
                 .disabled(!session.canImport || session.loadingExisting || targets.isEmpty)
                 .accessibilityIdentifier("mac.import.go")
             }
-        }.padding(.horizontal, 20).padding(.vertical, 10)
+        }
+        // One action, not a bar across the whole landscape screen: the width of a sheet's button, centred.
+        .frame(maxWidth: 440).frame(maxWidth: .infinity)
+        .padding(.horizontal, 20).padding(.vertical, 10)
     }
 
     private func importTitle(selected: Int, available: Int) -> String {
