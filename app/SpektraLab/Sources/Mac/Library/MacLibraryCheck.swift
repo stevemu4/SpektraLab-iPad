@@ -81,6 +81,91 @@ enum MacLibraryCheck {
         }
     }
 
+    #if targetEnvironment(simulator)
+    static func startPadTrashCheckIfAsked(_ model: AppServices) {
+        guard CommandLine.arguments.contains("--pad-trash-check") else { return }
+        Task {
+            let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            let report = docs.appending(path: "pad-trash-report.txt")
+            do {
+                try await checkPadTrash(model)
+                try "PASS".write(to: report, atomically: true, encoding: .utf8)
+            } catch {
+                try? "FAIL: \(error)".write(to: report, atomically: true, encoding: .utf8)
+            }
+        }
+    }
+
+    /// Exercises the same move, confirmation snapshot and final delete as the iPad controls.
+    private static func checkPadTrash(_ model: AppServices) async throws {
+        func expect(_ ok: Bool, _ why: String) throws {
+            if !ok { throw NSError(domain: "PadTrashCheck", code: 1, userInfo: [NSLocalizedDescriptionKey: why]) }
+        }
+        let store = model.macLibrary
+        await store.start()
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let catalog = try await store.newCatalog(named: "Trash check", in: root)
+        let samples = ["bund", "feed", "street"].compactMap { Bundle.main.url(forResource: $0, withExtension: "jpg", subdirectory: "SampleFrames") }
+        _ = try await store.importFiles(samples, into: catalog.id, mode: .copy)
+        await store.select(collection: store.tree.defaultSelection)
+        let photos = store.images
+        guard photos.count == 3, let first = photos.first, let trash = store.tree.fixed.first(where: { $0.kind == .trash }) else {
+            throw MacLibraryError.notSupported("Expected 3 test photos and a trash collection")
+        }
+        let original = try Data(contentsOf: first.url)
+        let frames = try await store.frames(for: [first.id]).frames
+        guard let frame = frames[first.id] else { throw MacLibraryError.notSupported("Missing test frame") }
+        for exposure in [0.35, 0.75] {
+            var edit = FrameEdit.default
+            edit.adjustments.exposure = exposure
+            _ = model.pasteOntoLibrary(SettingsClip(groups: [.light], settings: edit, sourceName: "check", sourceAspect: 1.5), onto: [frame])
+        }
+        await model.history.drained()
+        func history() async throws -> HistoryListing? {
+            try await model.history.ask("pad trash check") { try await $0.listing(frame) }
+        }
+        let before = try await history()
+        try expect(before?.steps.count == 2, "Expected two edit steps")
+        var edited = MacImageQuery()
+        edited.developedOnly = true
+        edited.text = "no match"
+        await store.apply(edited)
+        await store.apply(store.clearedPadFilters)
+        try expect(store.query.developedOnly && store.images.map(\.id) == [first.id], "Clearing filters left Edited Photos")
+        await store.apply(MacImageQuery())
+        let moved = await MacLibraryActions.shared.moveToPadTrash(store.images, store: store)
+        try expect(moved, "Move was refused")
+        await store.select(collection: trash.id)
+        try await store.setTrashed(false, for: [first.id])
+        await store.select(collection: store.tree.defaultSelection)
+        try expect(store.images.first?.develop?.frameID == frame && model.library.frame(frame)?.edit.adjustments.exposure == 0.75, "The restored look changed")
+        let after = try await history()
+        try expect(try Data(contentsOf: first.url) == original && before == after, "The original or history changed")
+        _ = await MacLibraryActions.shared.moveToPadTrash(store.images, store: store)
+        await store.select(collection: trash.id)
+        var search = MacImageQuery()
+        search.text = first.fileName
+        await store.apply(search)
+        try expect(store.images.count == 1, "Expected one visible match")
+        store.pageSize = 1
+        let ids = try await store.padTrashIDs(source: catalog.id, collection: trash.id)
+        try expect(Set(ids) == Set(photos.map(\.id)) && store.images.count == 1, "Filtered or incomplete confirmation snapshot")
+        // A restored photo must survive a stale confirmation.
+        let restored = photos[1]
+        try await store.setTrashed(false, for: [restored.id])
+        try await store.moveToSystemTrash(ids)
+        await model.history.drained()
+        try expect(try await history() == nil && model.library.frame(frame) == nil, "Permanently deleted frame kept its history")
+        try expect(FileManager.default.fileExists(atPath: restored.url.path) && !FileManager.default.fileExists(atPath: first.url.path), "Wrong original deleted")
+        let remaining = try await store.padTrashIDs(source: catalog.id, collection: trash.id)
+        try expect(remaining.isEmpty, "Filtered-out trash was left behind")
+        await store.apply(MacImageQuery())
+        await store.select(collection: store.tree.defaultSelection)
+        try expect(store.images.map(\.id) == [restored.id], "Restored photo disappeared")
+    }
+    #endif
+
     /// A top folder row that is a volume ("/", "disk"): the shape every catalog's Folders take.
     private static func isVolume(_ f: MacCollection) -> Bool {
         guard let p = f.folder?.path else { return false }

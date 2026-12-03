@@ -35,6 +35,9 @@ struct RootView: View {
         .onAppear { MacWindow.applyMinimumSize() }                       // the Mac: no narrow window (Sources/Mac/MacWindow.swift)
         .onAppear { MacWindow.hideTitle() }                              // …and no "SpektraLab" over it
         .onChange(of: interfaceScale) { _, _ in MacWindow.applyMinimumSize() }   // …for the page's scale (InterfaceScale.swift)
+        #if DEBUG && targetEnvironment(simulator)
+        .onAppear { MacLibraryCheck.startPadTrashCheckIfAsked(model) }
+        #endif
         #if DEBUG && targetEnvironment(macCatalyst)
         .onAppear { MacDriver.startIfAsked(model: model) }               // the Mac: `--mac-drive` (Sources/Mac)
         .onAppear { MacLibraryCheck.startIfAsked(model: model) }         // the Mac: `--library-check <dir>` (Sources/Mac/Library)
