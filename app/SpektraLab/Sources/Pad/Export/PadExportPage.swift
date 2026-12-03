@@ -48,6 +48,23 @@ struct PadExportPage<Proof: View, Actions: View>: View {
     }
 
     private var panel: some View {
+        Group {
+            if #available(iOS 26, *) {
+                optionsForm
+                    .scrollEdgeEffectStyle(.soft, for: .bottom)
+                    .safeAreaBar(edge: .bottom, spacing: 0) { actionBar }
+            } else {
+                optionsForm.safeAreaInset(edge: .bottom, spacing: 0) { actionBar.background(Theme.panel) }
+            }
+        }
+        .background(Theme.panel)
+    }
+
+    private var actionBar: some View {
+        actions().padding(.horizontal, 14).padding(.vertical, 8)
+    }
+
+    private var optionsForm: some View {
         Form {
             Section {
                 Picker(L("Save to"), selection: $recipe.destination) {
@@ -101,10 +118,6 @@ struct PadExportPage<Proof: View, Actions: View>: View {
         .formStyle(.grouped).scrollContentBackground(.hidden)
         .contentMargins(.horizontal, 14, for: .scrollContent)
         .disabled(busy)
-        .background(Theme.panel)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            actions().padding(.horizontal, 14).padding(.vertical, 8).background(Theme.panel)
-        }
     }
 }
 
