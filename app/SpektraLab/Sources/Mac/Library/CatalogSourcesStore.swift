@@ -1048,6 +1048,11 @@ final class CatalogSourcesStore: MacLibraryData {
     /// helper in `Libraries/Linked/<uuid>.spkcatalog`, never in the `.cocatalog` (2026-11-16: until then the whole
     /// call returned here for a Capture One catalog, so Remove from SpektraLab on 2.4.0's imports did nothing).
     func setTrashed(_ trashed: Bool, for ids: [MacImage.ID]) async throws {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        guard !padChangingTrash else { throw MacLibraryError.notSupported(L("Trash is busy. Try again.")) }
+        padChangingTrash = true
+        defer { padChangingTrash = false }
+        #endif
         guard let first = ids.first else { return }
         let s = try source(first.source)
         guard s.isHelperBacked, s.kind != .captureOneSession else { return }
@@ -1075,6 +1080,34 @@ final class CatalogSourcesStore: MacLibraryData {
     /// 移到废纸篓, offered in 回收站 only: each file to the system's Trash (where Finder can put it back),
     /// then its row forgotten (`images.remove`, which the helper allows once the file is gone).
     func moveToSystemTrash(_ ids: [MacImage.ID]) async throws {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        guard let sourceID = ids.first?.source, sourceID == selectedSourceID,
+              ids.allSatisfy({ $0.source == sourceID }), let trash = tree.fixed.first(where: { $0.kind == .trash }),
+              padCanDiscard else { throw MacLibraryError.readOnly }
+        guard !padChangingTrash else { throw MacLibraryError.notSupported(L("Trash is busy. Try again.")) }
+        padChangingTrash = true
+        defer { padChangingTrash = false }
+        let source = try source(sourceID)
+        let h = try await handle(source)
+        do {
+            for id in Set(ids.map(\.image)) {
+                // Recheck the flag even if the collection, filters or photo changed after confirmation.
+                var q = LibraryQuery()
+                q.collection = trash.id
+                q.images = [id]
+                q.full = true
+                let page = try await client.images(h, q, offset: 0, limit: 1)
+                guard let image = page.images.first, image.uuid == id, image.trashed else { continue }
+                try await discardPadPhoto(image, source: source, handle: h)
+            }
+        } catch {
+            await reload()
+            await refreshTree()
+            throw error
+        }
+        await reload()
+        await refreshTree()
+        #else
         guard let first = ids.first else { return }
         let s = try source(first.source)
         guard s.kind == .catalog || s.kind == .session || s.kind == .folder else { throw MacLibraryError.readOnly }
@@ -1093,7 +1126,58 @@ final class CatalogSourcesStore: MacLibraryData {
         await reload()
         await refreshTree()
         if let failure { throw failure }
+        #endif
     }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    @ObservationIgnored private var padChangingTrash = false
+
+    func padTrashIDs(source id: MacSource.ID, collection: MacCollection.ID) async throws -> [MacImage.ID] {
+        guard id == selectedSourceID, tree.find(collection)?.kind == .trash, padCanDiscard else { throw MacLibraryError.readOnly }
+        let h = try await handle(try source(id))
+        var query = LibraryQuery()
+        query.collection = collection
+        query.checkFiles = false
+        var ids: [MacImage.ID] = []
+        var offset = 0
+        repeat {
+            let page = try await client.images(h, query, offset: offset, limit: pageSize)
+            ids += page.images.filter(\.trashed).map { MacImage.ID(source: id, image: $0.uuid) }
+            offset += page.images.count
+            if offset >= page.total { return ids }
+            guard !page.images.isEmpty else { throw MacLibraryError.notSupported(L("Trash changed. Try again.")) }
+        } while true
+    }
+
+    private func discardPadPhoto(_ image: LibraryImage, source: MacSource, handle: String) async throws {
+        // An offline catalog cannot establish ownership of a referenced file. Originals copied
+        // inside this catalog have a known owner, so unrelated offline sources need not block it.
+        let ownsOriginal = source.kind == .catalog && source.path.map { path in
+            let originals = URL(fileURLWithPath: path).appending(path: "Originals").resolvingSymlinksInPath()
+            return image.url.resolvingSymlinksInPath().path.hasPrefix(originals.path + "/")
+        } == true
+        if await fileListedElsewhere(image.url, except: source.id, countUnavailable: !ownsOriginal) {
+            throw MacLibraryError.notSupported(L("Another library may use this original. Its file and edits have been kept."))
+        }
+        refreshFrameIndex()
+        var frames = Set(image.variants.enumerated().compactMap { index, variant in
+            frameID(path: image.url.path, variant: variant.uuid, primary: index == 0)
+        })
+        if let primary = frameID(path: image.url.path, variant: nil, primary: true) { frames.insert(primary) }
+        // Only discard the catalog row and its edits after the original is gone.
+        do {
+            let values = try image.url.resourceValues(forKeys: [.isRegularFileKey])
+            guard values.isRegularFile == true else { throw MacLibraryError.unreadable(image.fileName) }
+            // The iPad app container has no system Trash. This path requires explicit confirmation.
+            try FileManager.default.removeItem(at: image.url)
+        } catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
+            // The original was already missing, including a retry after a failed catalog write.
+        }
+        let result = try await client.removeImages(handle, images: [image.uuid])
+        guard result.removed == 1, result.refused.isEmpty else { throw MacLibraryError.notSupported(L("Trash changed. Try again.")) }
+        if !frames.isEmpty { model?.remove(frames) }
+    }
+    #endif
 
     /// `meta.set` on the cells' own variants (PRD-G: a rating or a label is a variant's, as in Capture One; the other
     /// variants of the image keep theirs). On a Capture One catalog it writes SpektraLab's override in
@@ -1439,12 +1523,13 @@ final class CatalogSourcesStore: MacLibraryData {
     /// included: a trashed picture can be put back with its edit), so that its primary variant joins the file's frame.
     /// A source that cannot be asked (its catalog offline, the helper refusing) counts as listing it: a frame left
     /// over costs a row in `library.json`, an edit taken from another library cannot be given back.
-    private func fileListedElsewhere(_ url: URL, except: MacSource.ID) async -> Bool {
+    private func fileListedElsewhere(_ url: URL, except: MacSource.ID, countUnavailable: Bool = true) async -> Bool {
         for other in sources where other.id != except && other.isHelperBacked {
             do {
                 let h = try await handle(other)
                 if try await client.lookup(h, paths: [url]).results.contains(where: \.found) { return true }
             } catch {
+                if !countUnavailable { continue }
                 Log.warn(.library, "mac library: a source could not say whether it lists a file; its frame is kept",
                          ["source": other.kind.rawValue, "error": error.localizedDescription])
                 return true

@@ -12,7 +12,7 @@ struct PadLibraryWorkspace<Grid: View>: View {
     @ViewBuilder let grid: (Bool) -> Grid
 
     @Environment(AppServices.self) private var model
-    @Environment(FrameCatalog.self) private var library
+    @State private var countingTrash = false
     @State private var selecting = false
     @State private var searching = false
     @FocusState private var searchFocus: Bool
@@ -42,10 +42,7 @@ struct PadLibraryWorkspace<Grid: View>: View {
         return selectedCollection.map(MacWords.title) ?? L("Library")
     }
     private var hasExtraFilters: Bool {
-        let q = store.query
-        return !browser.search.isEmpty || !q.text.isEmpty || !q.ratings.isEmpty || q.minimumRating != nil
-            || !q.colorLabels.isEmpty || !q.kinds.isEmpty || q.capturedFrom != nil || q.capturedTo != nil
-            || !q.cameras.isEmpty || !q.lenses.isEmpty || !q.keywords.isEmpty
+        !browser.search.isEmpty || store.query != store.clearedPadFilters
     }
 
     var body: some View {
@@ -161,17 +158,21 @@ struct PadLibraryWorkspace<Grid: View>: View {
             if isTrashView {
                 Button(role: .destructive) {
                     Task {
-                        let collection = store.selectedCollectionID, source = store.selectedSourceID
-                        await store.loadAll()
-                        guard collection == store.selectedCollectionID, source == store.selectedSourceID else { return }
-                        MacLibraryActions.shared.askDiscard(store.images, store: store)
+                        guard !countingTrash, let source = store.selectedSourceID, let trash = trashCollection else { return }
+                        countingTrash = true
+                        defer { countingTrash = false }
+                        do {
+                            let ids = try await store.padTrashIDs(source: source, collection: trash.id)
+                            guard source == store.selectedSourceID, trash.id == store.selectedCollectionID else { return }
+                            MacLibraryActions.shared.askDiscardIDs(ids, store: store)
+                        } catch { failure = error.localizedDescription }
                     }
                 } label: {
                     Label(L("Empty Trash"), systemImage: "trash").font(.headline)
                         .foregroundStyle(.white).padding(.horizontal, 16).frame(minWidth: 48, minHeight: 44)
-                        .background(Color.red.opacity(store.images.isEmpty ? 0.35 : 0.9), in: Capsule()).contentShape(Rectangle())
+                        .background(Color.red.opacity(0.9), in: Capsule()).contentShape(Rectangle())
                 }
-                .disabled(store.images.isEmpty)
+                .disabled(countingTrash || trashCollection?.imageCount == 0 || !store.padCanDiscard)
                 .accessibilityIdentifier("pad.library.emptyTrash")
             } else {
                 Menu {
@@ -241,9 +242,8 @@ struct PadLibraryWorkspace<Grid: View>: View {
                 Image(systemName: "magnifyingglass").font(.largeTitle).foregroundStyle(Theme.dim)
                 Text(L("No image matches the filters.")).font(.title3.bold())
                 Button {
-                    let keepDeveloped = isEditedView
                     browser.search = ""
-                    change { $0 = $0.cleared; $0.developedOnly = keepDeveloped }
+                    change { $0 = store.clearedPadFilters }
                 } label: { Text(L("Clear Filters")).foregroundStyle(Theme.text).frame(minWidth: 48, minHeight: 46).contentShape(Rectangle()) }
             } else if isEditedView {
                 Image(systemName: "slider.horizontal.3").font(.system(size: 44, weight: .light)).foregroundStyle(Theme.onAuroraSecondary).accessibilityHidden(true)
@@ -306,22 +306,22 @@ struct PadLibraryWorkspace<Grid: View>: View {
                 } label: {
                     Label(L("Delete"), systemImage: "trash").font(.headline).padding(.horizontal, 12).frame(minWidth: 48, minHeight: 46)
                         .foregroundStyle(.white).background(Color.red.opacity(count == 0 ? 0.35 : 0.9), in: Capsule()).contentShape(Rectangle())
-                }.disabled(count == 0).accessibilityIdentifier("pad.library.delete")
+                }.disabled(count == 0 || !store.padCanDiscard).accessibilityIdentifier("pad.library.delete")
             } else {
-                let made = Set(picked.compactMap(\.develop?.frameID).filter { library.frame($0) != nil })
-                let refused = MacLibraryActions.removeRefusal(picked, frames: made, store: store)
+                let canTrash = MacLibraryActions.canMoveToPadTrash(picked, store: store)
                 Button(role: .destructive) {
-                    MacLibraryActions.shared.removeFromSpektraLab(picked, frames: made, store: store)
-                    if made.isEmpty {
-                        selecting = false
-                        browser.selectNone()
+                    Task {
+                        if await MacLibraryActions.shared.moveToPadTrash(picked, store: store) {
+                            selecting = false
+                            browser.selectNone()
+                        }
                     }
                 } label: {
                     Image(systemName: "trash").font(.headline).frame(width: 46, height: 46).contentShape(Rectangle())
-                        .foregroundStyle(count == 0 || refused != nil ? Theme.dim : .red)
+                        .foregroundStyle(canTrash ? .red : Theme.dim)
                 }
-                .disabled(count == 0 || refused != nil)
-                .accessibilityLabel(L("Remove from SpektraLab"))
+                .disabled(!canTrash)
+                .accessibilityLabel(L("Move to Still Trash"))
                 .accessibilityIdentifier("pad.library.trash")
                 Button { browser.exportAsked = true } label: {
                     Label(L("Export"), systemImage: "square.and.arrow.up").font(.headline).padding(.horizontal, 12).frame(minWidth: 48, minHeight: 46)

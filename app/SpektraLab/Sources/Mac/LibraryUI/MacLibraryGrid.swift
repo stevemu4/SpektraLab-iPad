@@ -439,9 +439,22 @@ struct MacLibraryGrid: View {
             if image.isTrashed || store.tree.find(store.selectedCollectionID)?.kind == .trash {
                 Button { actions.putBack(chosen, store: store) } label: { Label(L("Put Back"), systemImage: "arrow.uturn.backward") }
                 Button(role: .destructive) { actions.askDiscard(chosen, store: store) } label: {
+                    #if os(iOS) && !targetEnvironment(macCatalyst)
+                    Label(L("Delete"), systemImage: "trash")
+                    #else
                     Label(L("Move to Trash"), systemImage: "trash")
+                    #endif
                 }
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                .disabled(!store.padCanDiscard)
+                #endif
             } else {
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                Button(role: .destructive) { Task { await actions.moveToPadTrash(chosen, store: store) } } label: {
+                    Label(L("Move to Still Trash"), systemImage: "trash")
+                }
+                .disabled(!MacLibraryActions.canMoveToPadTrash(chosen, store: store))
+                #else
                 // Capture One's own pictures with nothing of SpektraLab's: greyed, the reason under it (2026-11-16).
                 let made = Set(frames.filter { library.frame($0) != nil })
                 let refused = MacLibraryActions.removeRefusal(chosen, frames: made, store: store)
@@ -450,6 +463,7 @@ struct MacLibraryGrid: View {
                 } label: { Label(L("Remove from SpektraLab"), systemImage: "trash") }
                 .disabled(refused != nil)
                 if let refused { Text(refused) }
+                #endif
             }
         }
     }

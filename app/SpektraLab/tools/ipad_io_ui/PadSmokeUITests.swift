@@ -45,6 +45,33 @@ final class PadSmokeUITests: XCTestCase {
         XCTAssertTrue(go.waitForExistence(timeout: 30))
         XCTAssertTrue(go.wait(for: \.isEnabled, toEqual: true, timeout: 30), app.debugDescription)
     }
+    func testEditedCollectionSurvivesBothFilterResets() {
+        start()
+        let title = el("pad.library.sources")
+        tap(title)
+        let edited = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "已修改照片")).firstMatch
+        tap(edited)
+        XCTAssertTrue(title.label.contains("已修改照片"))
+
+        tap(named(app.buttons, ["搜索"]))
+        let field = app.textFields.firstMatch
+        func searchForMissingPhoto() {
+            tap(field)
+            field.typeText("StillMissingFixture0000\n")
+            XCTAssertTrue(app.staticTexts["没有符合过滤器的图像。"].waitForExistence(timeout: 10))
+        }
+        searchForMissingPhoto()
+        tap(app.buttons["清除过滤器"])
+        XCTAssertTrue(title.label.contains("已修改照片"))
+        searchForMissingPhoto()
+        tap(named(app.buttons, ["更多"]))
+        tap(named(app.buttons, ["过滤器"]))
+        tap(app.collectionViews.buttons["清除过滤器"].firstMatch)
+        tap(app.navigationBars.buttons["完成"])
+        XCTAssertTrue(title.label.contains("已修改照片"))
+        XCTAssertFalse(app.staticTexts["没有符合过滤器的图像。"].exists)
+    }
+
     func test1Photos() {
         start()
         let n = cells.count
