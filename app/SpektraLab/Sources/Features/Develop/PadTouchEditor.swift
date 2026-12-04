@@ -40,7 +40,10 @@ extension DevelopWorkspace {
                                 PadFloatingHistogram(session: session, exposure: frame.exposure) {
                                     withAnimation(motion) { touchHistogramShown = false }
                                 }
-                                .padding(12)
+                                .padding(.leading, hasGutter ? 76 : 12)
+                                .padding(.trailing, 12)
+                                .padding(.top, 12)
+                                .padding(.bottom, bottomRail ? 12 : 62)
                                 .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
                             }
                         }
@@ -88,6 +91,12 @@ extension DevelopWorkspace {
         }
         .background(Theme.canvas.ignoresSafeArea())
         .preference(key: PadEditorFocusPreference.self, value: touchFocused)
+        .task(id: frame.id) {
+            let store = MacLibraryUI.store(model)
+            if store.hasMore, store.images.last?.develop?.frameID == frame.id {
+                await store.loadMore()
+            }
+        }
         .onChange(of: frame.id) { _, _ in
             touchFocused = false
             touchRailHeld = false
@@ -109,7 +118,7 @@ extension DevelopWorkspace {
     private var padFormatPanel: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(DevelopStep.format.title)
+                Text(L("Frame"))
                     .font(.headline)
                     .foregroundStyle(Theme.text)
                 Spacer(minLength: 8)
@@ -128,7 +137,7 @@ extension DevelopWorkspace {
                     }
                     .disabled(!canReset)
                     .opacity(canReset ? 1 : Theme.disabledOpacity)
-                    .accessibilityLabel(L("Reset") + " " + DevelopStep.format.title)
+                    .accessibilityLabel(L("Reset") + " " + L("Frame"))
                     .accessibilityIdentifier("ipad.editor.format.reset")
                 }
             }
@@ -153,7 +162,7 @@ extension DevelopWorkspace {
                 ScrollView(.vertical) {
                     VStack(spacing: 10) {
                         LayersPanel(session: session, frame: frame)
-                            .frame(height: LayersPanel.height(session.layerPiece, session: session))
+                            .fixedSize(horizontal: false, vertical: true)
                         if session.layerPick != .film {
                             columnPanel(width: geo.size.width, room: max(220, geo.size.height))
                                 .frame(minHeight: 220)
@@ -208,7 +217,7 @@ extension DevelopWorkspace {
     private func touchDock(opened: Binding<Bool>) -> some View {
         HStack(spacing: 2) {
             dockTool(.film, title: L("Film"), icon: "film", opened: opened)
-            dockTool(.format, title: DevelopStep.format.title, icon: "film.stack", opened: opened)
+            dockTool(.format, title: L("Frame"), icon: "film.stack", opened: opened)
                 .overlay(alignment: .top) {
                     Circle().fill(Theme.accent).frame(width: 6, height: 6)
                         .opacity(padFormatMoved ? 1 : 0)
@@ -249,7 +258,7 @@ extension DevelopWorkspace {
             original = false
             if tool != .layers {
                 LayersStage.shared.arranging = nil
-                session.pick(row: .film)
+                if pair == nil { session.pick(row: .film) }
             }
             switch tool {
             case .film:
@@ -762,6 +771,7 @@ private struct PadStockTray: View {
     @Bindable var browser: PadStockBrowser
     let side: Bool
     let showEdit: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppServices.self) private var model
 
     private var material: StockPreviewCard.Strip { browser.material }
@@ -793,9 +803,9 @@ private struct PadStockTray: View {
     var body: some View {
         VStack(spacing: 4) {
             HStack(spacing: 6) {
-                materialButton(.film, L("Film"), StockCatalog.shared.stock(film)?.shortName ?? film)
-                materialButton(.paper, L("Paper"), StockCatalog.shared.stock(paper)?.shortName
-                               ?? strip.paperCards.first(where: { $0.stock == paper })?.shownName ?? paper)
+                materialButton(.film, L("Film"), id: film, fallback: film)
+                materialButton(.paper, L("Paper"), id: paper,
+                               fallback: strip.paperCards.first(where: { $0.stock == paper })?.shownName ?? (paper.isEmpty ? L("No Paper") : paper))
                 shelfMenu
             }
             .padding(.horizontal, 12)
@@ -928,6 +938,10 @@ private struct PadStockTray: View {
         let range: ClosedRange<Double> = holeSide == nil ? -8...8 : HalfFramePair.exposureRange
         let currentEV = filmExposureBinding.wrappedValue
         let atRest = abs(currentEV) < 0.0001
+        let exposureTarget = pair.map { piece in
+            holeSide.map { piece.title(.init($0)) } ?? L("both frames")
+        }
+        let exposureLabel = [L("Film Exposure"), exposureTarget].compactMap { $0 }.joined(separator: Fmt.dot)
         return HStack(spacing: 6) {
             ValueSlider(
                 title: L("Film Exposure"),
@@ -936,6 +950,7 @@ private struct PadStockTray: View {
                 rest: 0,
                 step: 0.1,
                 text: { Fmt.signed($0) + " EV" },
+                sub: exposureTarget,
                 detentAtRest: true,
                 labelWidth: 74,
                 fieldWidth: 72,
@@ -944,6 +959,8 @@ private struct PadStockTray: View {
                     session.editing(.shoot)(active)
                 }
             )
+            .accessibilityLabel(exposureLabel)
+            .accessibilityIdentifier("ipad.editor.film.exposure")
             Button {
                 showEdit()
                 session.editing(.shoot)(true)
@@ -957,31 +974,37 @@ private struct PadStockTray: View {
             }
             .disabled(atRest)
             .opacity(atRest ? Theme.disabledOpacity : 1)
-            .accessibilityLabel(L("Reset") + " " + L("Film Exposure"))
+            .accessibilityLabel(L("Reset") + " " + exposureLabel)
             .accessibilityIdentifier("ipad.editor.film.exposure.reset")
         }
         .padding(.leading, 12)
         .padding(.trailing, 8)
         .padding(.vertical, 4)
         .rowEnabled(session.edit.appliesFilm)
-        .accessibilityIdentifier("ipad.editor.film.exposure")
     }
 
-    private func materialButton(_ option: StockPreviewCard.Strip, _ title: String, _ detail: String) -> some View {
+    private func materialButton(_ option: StockPreviewCard.Strip, _ title: String, id: String, fallback: String) -> some View {
+        let stock = StockCatalog.shared.stock(id)
+        let heading = stock.map { title + Fmt.dot + $0.brand } ?? title
+        let detail = stock?.shortName ?? fallback
         let selected = material == option
         return Button { browser.material = option } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                Text(heading)
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(selected ? Theme.text.opacity(0.78) : Theme.secondaryText)
-                Text(detail)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.82)
+                ViewThatFits(in: .horizontal) {
+                    Text(detail).fixedSize()
+                    if typeSize <= .large {
+                        Text(detail).font(.footnote.weight(.semibold)).fixedSize()
+                    }
+                    Text(detail).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.text)
             }
             .multilineTextAlignment(.leading)
-            .padding(.horizontal, 11).padding(.vertical, 5)
+            .padding(.horizontal, 7).padding(.vertical, 5)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .background(selected ? Theme.card : Theme.card.opacity(0.42), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay {
@@ -992,7 +1015,7 @@ private struct PadStockTray: View {
             }
             .contentShape(Rectangle())
         }
-        .accessibilityLabel(title)
+        .accessibilityLabel(heading)
         .accessibilityValue(detail)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("ipad.editor." + (option == .paper ? "paper" : "filmMaterial"))

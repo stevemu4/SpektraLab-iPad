@@ -186,6 +186,18 @@ struct MaskSelectionRow: View {
     }
 }
 
+#if os(iOS) && !targetEnvironment(macCatalyst)
+private extension MaskTool {
+    var touchTitle: String {
+        switch self {
+        case .brush, .eraser: title
+        case .linear: L("Linear", as: "mask tool")
+        case .radial: L("Radial", as: "mask tool")
+        }
+    }
+}
+#endif
+
 /// 画笔, 线性渐变, 径向渐变 | 橡皮: slots 30 × 28 laid from the card's right inset, a 0.5 × 20 divider with 6 each side;
 /// a lit slot a 28 × 24 accent ground, radius 6, its glyph `onSelection`. The tool's pill at the row's leading end
 /// (`MaskToolPill`). A click lights a tool, a second click (or Esc) puts it down (MASKS-SPEC §4.3).
@@ -195,6 +207,18 @@ struct MaskToolRow: View {
     private var tools: MaskTools { .shared }
 
     var body: some View {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                ForEach(MaskTool.allCases, id: \.self) { slot($0) }
+            }
+            if tools.lit?.isBrush == true {
+                MaskToolPill(session: session, longEdge: longEdge)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 3)
+        #else
         HStack(spacing: 0) {
             MaskToolPill(session: session, longEdge: longEdge)
             Spacer(minLength: 8)
@@ -206,15 +230,29 @@ struct MaskToolRow: View {
         }
         .padding(.horizontal, 14)
         .frame(height: LayerRules.Metric.toolRow)
+        #endif
     }
 
     private func slot(_ tool: MaskTool) -> some View {
         let lit = tools.lit == tool
         return Button { tools.click(tool) } label: {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            VStack(spacing: 3) {
+                MaskGlyph(symbol: tool.symbol, size: 15, color: lit ? Theme.onSelection : Theme.secondaryText)
+                Text(tool.touchTitle)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(lit ? Theme.onSelection : Theme.text)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .background(lit ? Theme.selection : .clear, in: RoundedRectangle(cornerRadius: 8))
+            .contentShape(Rectangle())
+            #else
             MaskGlyph(symbol: tool.symbol, size: 13, color: lit ? Theme.onAccent : Theme.secondaryText)
                 .frame(width: 28, height: 24)
                 .background { if lit { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.accentFill) } }
                 .frame(width: 30, height: 28).contentShape(Rectangle())
+            #endif
         }
         .buttonStyle(PressStyle())
         .help(tool.title)

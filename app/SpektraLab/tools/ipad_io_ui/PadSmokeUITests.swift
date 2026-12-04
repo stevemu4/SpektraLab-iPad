@@ -198,4 +198,99 @@ final class PadSmokeUITests: XCTestCase {
         XCTAssertTrue(run.waitForExistence(timeout: 60), app.debugDescription)
     }
 
+    private func allPhotos() {
+        start()
+        tap(el("pad.library.sources"))
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "全部照片")).firstMatch)
+        if el("pad.library.select").label == "完成" { tap(el("pad.library.select")) }
+    }
+
+    private func openStocks(_ photo: XCUIElement) {
+        XCTAssertTrue(photo.wait(for: \.isHittable, toEqual: true, timeout: 10), app.debugDescription)
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
+        let stocks = el("ipad.editor.film.tab.stocks")
+        XCTAssertTrue(el("ipad.editor.film").waitForExistence(timeout: 20), app.debugDescription)
+        if !stocks.exists { tap(el("ipad.editor.film")) }
+        tap(stocks)
+    }
+
+    func testPairExposureKeepsItsTarget() {
+        allPhotos()
+        let pair = cells.matching(NSPredicate(format: "label ENDSWITH[c] %@", ".spektrapair")).firstMatch
+        if !pair.exists {
+            tap(el("pad.library.select"))
+            tap(cells.element(boundBy: 0))
+            tap(cells.element(boundBy: 1))
+            tap(el("pad.library.selectionMore"))
+            tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "半格组")).firstMatch)
+            XCTAssertTrue(pair.waitForExistence(timeout: 20))
+            tap(el("pad.library.select"))
+        }
+        openStocks(pair)
+        let exposure = el("ipad.editor.film.exposure")
+        let reset = el("ipad.editor.film.exposure.reset")
+        let field = exposure.textFields.firstMatch
+        func pick(_ half: String) {
+            tap(el("ipad.editor.layers"))
+            tap(el("layers.row." + half))
+            tap(el("ipad.editor.film"))
+        }
+        pick("left")
+        if reset.isEnabled { tap(reset) }
+        let zero = field.value as? String
+        let target = exposure.label
+        XCTAssertTrue(target.contains("左格") || target.contains("上格"), target)
+        let track = exposure.children(matching: .other).firstMatch
+        let centre = track.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        centre.press(forDuration: 0.2, thenDragTo: track.coordinate(withNormalizedOffset: CGVector(dx: 0.73, dy: 0.5)))
+        let moved = field.value as? String
+        XCTAssertNotNil(moved)
+        XCTAssertNotEqual(moved, zero)
+        pick("right")
+        XCTAssertNotEqual(exposure.label, target)
+        pick("left")
+        XCTAssertEqual(exposure.label, target)
+        XCTAssertEqual(field.value as? String, moved)
+        tap(el("ipad.editor.undo"))
+        XCTAssertEqual(field.value as? String, zero)
+        tap(el("ipad.editor.redo"))
+        XCTAssertEqual(field.value as? String, moved)
+        shot("half-frame-exposure")
+        tap(el("ipad.editor.back"))
+        tap(el("pad.library.sources"))
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "已修改照片")).firstMatch)
+        XCTAssertTrue(pair.waitForExistence(timeout: 10), app.debugDescription)
+    }
+
+    func testTouchMaskToolsAndHistogramBounds() {
+        allPhotos()
+        openStocks(cells.matching(NSPredicate(format: "NOT (label ENDSWITH[c] %@)", ".spektrapair")).firstMatch)
+        let film = el("ipad.editor.filmMaterial")
+        XCTAssertTrue(film.label.contains("·"), film.label)
+        tap(el("ipad.editor.layers"))
+        for key in ["brush", "linear", "radial", "eraser"] {
+            let item = el("layers.tool." + key)
+            XCTAssertTrue(item.isHittable, item.debugDescription)
+            XCTAssertGreaterThanOrEqual(item.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(item.frame.height, 44)
+        }
+        tap(el("layers.tool.brush"))
+        XCTAssertTrue(el("layers.tool.pill").isHittable)
+        tap(el("layers.tool.linear"))
+        XCTAssertFalse(el("layers.tool.pill").exists)
+        shot("mask-tools-landscape")
+        let card = el("ipad.editor.histogram.card")
+        if !card.exists { tap(el("ipad.editor.histogram")) }
+        let canvas = el("ipad.editor.canvas")
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            XCTAssertTrue(card.waitForExistence(timeout: 8))
+            let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+            start.press(forDuration: 0.2, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.94)))
+            XCTAssertTrue(canvas.frame.insetBy(dx: -1, dy: -1).contains(card.frame), "card \(card.frame), canvas \(canvas.frame)")
+            XCTAssertTrue(el("ipad.editor.histogram.close").isHittable)
+        }
+        shot("histogram-in-canvas")
+    }
+
 }

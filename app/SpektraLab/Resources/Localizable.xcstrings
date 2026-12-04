@@ -18873,6 +18873,28 @@
         }
       }
     },
+    "Linear {mask tool}" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "線形"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "线性"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "線性"
+          }
+        }
+      }
+    },
     "Link a Folder" : {
       "localizations" : {
         "ja" : {
@@ -25773,6 +25795,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "放射漸層"
+          }
+        }
+      }
+    },
+    "Radial {mask tool}" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "円形"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "径向"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "徑向"
           }
         }
       }

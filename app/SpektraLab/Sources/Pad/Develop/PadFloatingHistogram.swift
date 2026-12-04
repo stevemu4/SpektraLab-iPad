@@ -8,12 +8,36 @@ struct PadFloatingHistogram: View {
     let close: () -> Void
 
     @State private var holder = "pad.histogram.\(UUID().uuidString)"
-    @State private var offset: CGSize = .zero
-    @State private var dragStart: CGSize?
+    @State private var location = UnitPoint.topTrailing
+    @State private var dragStart: UnitPoint?
+    @State private var cardHeight: CGFloat = 0
 
     var body: some View {
+        GeometryReader { geo in
+            let width = min(236, geo.size.width)
+            let travelX = max(0, geo.size.width - width)
+            let travelY = max(0, geo.size.height - cardHeight)
+            card
+                .id(session.frameID)
+                .frame(width: width)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
+                .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global)
+                    .onChanged { value in
+                        let start = dragStart ?? location
+                        dragStart = start
+                        location = UnitPoint(
+                            x: travelX > 0 ? min(1, max(0, start.x + value.translation.width / travelX)) : start.x,
+                            y: travelY > 0 ? min(1, max(0, start.y + value.translation.height / travelY)) : start.y
+                        )
+                    }
+                    .onEnded { _ in dragStart = nil })
+                .offset(x: travelX * location.x, y: travelY * location.y)
+        }
+    }
+
+    private var card: some View {
         let parts = HistogramPanel.shootingParts(exposure)
-        VStack(spacing: 6) {
+        return VStack(spacing: 6) {
             HStack(spacing: 6) {
                 Text(L("Histogram"))
                     .font(.caption.weight(.semibold))
@@ -45,29 +69,10 @@ struct PadFloatingHistogram: View {
                 .padding(.horizontal, 10)
                 .padding(.bottom, 8)
         }
-        .frame(width: 236)
         .background(Theme.plot.opacity(0.84), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .padGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .offset(offset)
-        .gesture(
-            DragGesture(minimumDistance: 4)
-                .onChanged { value in
-                    let base = dragStart ?? offset
-                    dragStart = base
-                    offset = CGSize(width: base.width + value.translation.width,
-                                    height: base.height + value.translation.height)
-                }
-                .onEnded { _ in dragStart = nil }
-        )
-        .onAppear {
-            let session = session, holder = holder
-            AfterFrame.run(after: 1) {
-                if session.isHeld { session.layer2.holdHistogram(holder) }
-            }
-        }
-        .onDisappear {
-            session.layer2.releaseHistogram(holder)
-        }
+        .onAppear { session.layer2.holdHistogram(holder) }
+        .onDisappear { session.layer2.releaseHistogram(holder) }
         .modifier(HDRZoneFeed(session: session))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ipad.editor.histogram.card")
