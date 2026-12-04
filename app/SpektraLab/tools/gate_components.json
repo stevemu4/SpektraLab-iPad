@@ -256,6 +256,7 @@
    ],
    "paths": [
     "Sources/Features/Develop/",
+    "Sources/Pad/Develop/",
     "Sources/Features/Frame/",
     "Sources/Engine/Layer2*",
     "Sources/Engine/HDR*",

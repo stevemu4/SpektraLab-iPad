@@ -288,17 +288,28 @@ extension DevelopWorkspace {
         var resetTitle: String?, resetEnabled: Bool
         var paste: String?
         var compare: Bool, compareEnabled: Bool, original: Bool
+        var histogramShown: Bool
+        var hasPrev: Bool, hasNext: Bool
     }
 
     var macBarSignature: MacBarSignature {
+        #if !targetEnvironment(macCatalyst)
+        let histShown = touchHistogramShown
+        let hasPrev = browserNeighbour(-1) != nil
+        let hasNext = browserNeighbour(1) != nil
+        #else
+        let histShown = false
+        let hasPrev = false
+        let hasNext = false
+        #endif
         // 摆放 is the page's crop of a pair's frame or a double's exposure: the bar wears it as it wears a crop.
-        MacBarSignature(frame: frame.id, edit: navigation.surface == .edit,
+        return MacBarSignature(frame: frame.id, edit: navigation.surface == .edit,
                         inCrop: inlineCrop != nil || LayersStage.shared.arranging(frame.id) != nil,
                         columnShown: columnShown, cropEnabled: cropAction != nil,
                         canUndo: session.canUndo, canRedo: session.canRedo,
                         resetTitle: resetTitle, resetEnabled: resetTitle != nil && resetChangesAnything,
                         paste: model.library.clipboard?.summary, compare: comparing, compareEnabled: hasOriginal,
-                        original: original)
+                        original: original, histogramShown: histShown, hasPrev: hasPrev, hasNext: hasNext)
     }
 
     /// This page's half of the window's bar (the owner, 2026-10-27): the column's toggle, 裁剪 (this
@@ -328,6 +339,24 @@ extension DevelopWorkspace {
             resetTitle: s.resetTitle, resetEnabled: s.resetEnabled, reset: { asksReset = true },
             copySettings: { router.present(.copySettings(frame.id)) }, presets: { presets = true },
             settings: { router.show(.settings) },
+            history: { router.present(.history(frame.id)) },
+            histogramShown: s.histogramShown,
+            toggleHistogram: {
+                #if !targetEnvironment(macCatalyst)
+                withAnimation(motion) { touchHistogramShown.toggle() }
+                #endif
+            },
+            hasPreviousPhoto: s.hasPrev, hasNextPhoto: s.hasNext,
+            previousPhoto: {
+                if let row = browserNeighbour(-1) {
+                    MacDevelopOpening.open(row, store: MacLibraryUI.store(model)) { switchFrame(to: $0) }
+                }
+            },
+            nextPhoto: {
+                if let row = browserNeighbour(1) {
+                    MacDevelopOpening.open(row, store: MacLibraryUI.store(model)) { switchFrame(to: $0) }
+                }
+            },
             pasteEnabled: s.paste != nil, pasteHint: s.paste ?? L("Nothing is copied yet"),
             paste: { pasteSettings() },
             compareOn: s.compare, compareEnabled: s.compareEnabled, originalOn: s.original,

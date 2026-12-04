@@ -382,7 +382,9 @@ struct MacLibraryGrid: View {
         let chosen = many ? rows.filter { browser.selection.contains($0.id) } : [image]
         let frames = chosen.compactMap { $0.develop?.frameID }
         Button { open(image) } label: { Label(L("Open in Develop"), systemImage: "slider.horizontal.3") }
+        #if targetEnvironment(macCatalyst)
         Button { lightTable(chosen) } label: { Label(L("Put on Light Table"), systemImage: "rectangle.on.rectangle") }
+        #endif
         // A half-frame pair of the one or two chosen photographs (the owner, 2026-10-25): two fill its holes;
         // one asks for the second, as the window library's Pair does. A pair is not a frame of another pair.
         // Not offered where the page showing the browser does not own the pair's flow and its refusals.

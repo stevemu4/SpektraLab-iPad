@@ -10,26 +10,76 @@ struct PadEditorToolbar: View {
     @State private var afterDismiss: (() -> Void)?
 
     var body: some View {
-        HStack(spacing: 10) {
-            Button(action: back) {
-                HStack(spacing: 7) {
-                    Image(systemName: "chevron.backward")
-                    ViewThatFits(in: .horizontal) {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(L("Library")).font(.caption.weight(.medium)).foregroundStyle(Theme.secondaryText)
-                            Text(name).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-                        }.fixedSize(horizontal: true, vertical: false)
-                        Text(L("Library")).font(.subheadline.weight(.semibold))
+        HStack(spacing: 8) {
+            HStack(spacing: 2) {
+                Button(action: back) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "chevron.backward")
+                        ViewThatFits(in: .horizontal) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(L("Library")).font(.caption.weight(.medium)).foregroundStyle(Theme.secondaryText)
+                                Text(name).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+                            }.fixedSize(horizontal: true, vertical: false)
+                            Text(L("Library")).font(.subheadline.weight(.semibold))
+                        }
                     }
+                    .padding(.leading, 13)
+                    .padding(.trailing, (bar?.hasPreviousPhoto == true || bar?.hasNextPhoto == true) ? 8 : 13)
+                    .frame(minWidth: 50, minHeight: 48)
+                    .contentShape(Rectangle())
                 }
-                .padding(.horizontal, 13).frame(minWidth: 50, minHeight: 48)
-                .contentShape(Capsule())
+                .accessibilityLabel(L("Library"))
+                .accessibilityValue(name)
+                .accessibilityIdentifier("ipad.editor.back")
+
+                if let bar, bar.hasPreviousPhoto || bar.hasNextPhoto {
+                    Divider().frame(height: 22)
+                    Button(action: bar.previousPhoto) {
+                        Image(systemName: "chevron.up")
+                            .font(.footnote.weight(.semibold))
+                            .frame(width: 36, height: 48)
+                            .contentShape(Rectangle())
+                    }
+                    .disabled(!bar.hasPreviousPhoto)
+                    .opacity(bar.hasPreviousPhoto ? 1 : Theme.disabledOpacity)
+                    .accessibilityLabel(L("Previous photo"))
+                    .accessibilityIdentifier("ipad.editor.previousPhoto")
+
+                    Button(action: bar.nextPhoto) {
+                        Image(systemName: "chevron.down")
+                            .font(.footnote.weight(.semibold))
+                            .frame(width: 36, height: 48)
+                            .contentShape(Rectangle())
+                    }
+                    .disabled(!bar.hasNextPhoto)
+                    .opacity(bar.hasNextPhoto ? 1 : Theme.disabledOpacity)
+                    .accessibilityLabel(L("Next photo"))
+                    .accessibilityIdentifier("ipad.editor.nextPhoto")
+                }
             }
             .padGlass(in: Capsule(), interactive: true)
-            .accessibilityLabel(L("Library"))
-            .accessibilityValue(name)
-            .accessibilityIdentifier("ipad.editor.back")
+
             Spacer(minLength: 0)
+
+            if let bar {
+                Button {
+                    finishInput()
+                    bar.toggleHistogram()
+                } label: {
+                    Image(systemName: "chart.bar.xaxis")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(bar.histogramShown ? Theme.onSelection : Theme.text)
+                        .frame(width: 44, height: 44)
+                        .background(bar.histogramShown ? Theme.selection : Color.clear, in: Circle())
+                        .frame(width: 48, height: 48)
+                        .contentShape(Circle())
+                }
+                .padGlass(in: Circle(), interactive: true)
+                .accessibilityLabel(L("Histogram"))
+                .accessibilityAddTraits(bar.histogramShown ? .isSelected : [])
+                .accessibilityIdentifier("ipad.editor.histogram")
+            }
+
             Button {
                 finishInput()
                 showsActions = true
@@ -48,7 +98,6 @@ struct PadEditorToolbar: View {
                     })
                     .presentationCompactAdaptation(.popover)
                     .onDisappear {
-                        // A few actions present another sheet. Release the popover's presenter first.
                         let next = afterDismiss
                         afterDismiss = nil
                         if let next { DispatchQueue.main.async { next() } }
@@ -140,6 +189,9 @@ private struct PadEditorActions: View {
                     } else {
                         row(L("Original", as: "the picture"), icon: "photo", id: "original",
                             selected: bar.originalOn, enabled: bar.compareEnabled) { choose(bar.toggleOriginal) }
+                        row(L("Edit History…"), icon: "clock.arrow.circlepath", id: "history") {
+                            choose(bar.history)
+                        }
                         Divider()
                         row(L("Presets"), icon: "slider.horizontal.3", id: "presets") { choose(bar.presets) }
                         row(L("Copy Settings"), icon: "doc.on.doc", id: "copy") { choose(bar.copySettings) }
@@ -158,8 +210,8 @@ private struct PadEditorActions: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.text)
-        .frame(minWidth: 240, idealWidth: 295, maxWidth: 310,
-               minHeight: 180, idealHeight: showsGamut ? 250 : 402, maxHeight: showsGamut ? 250 : 402)
+        .frame(minWidth: 250, idealWidth: 300, maxWidth: 320,
+               minHeight: 180, idealHeight: showsGamut ? 250 : 448, maxHeight: showsGamut ? 250 : 448)
     }
 
     private func row(_ title: String, icon: String, id: String, selected: Bool = false,

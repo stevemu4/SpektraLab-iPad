@@ -44,7 +44,8 @@ struct MacLibraryPage: View {
     @ViewBuilder private func window(_ store: any MacLibraryData, _ rows: [MacImage]) -> some View {
         #if os(iOS) && !targetEnvironment(macCatalyst)
         PadLibraryWorkspace(store: store, browser: browser, openSettings: openSettings,
-                            open: open, openCollection: open(collection:)) { selecting in
+                            open: open, openCollection: open(collection:),
+                            makePair: makePair, makeDouble: { actions.makeDouble($0, store: store, model: model) }) { selecting in
             MacLibraryGrid(store: store, browser: browser, rows: rows, open: open,
                            lightTable: { MacLibraryGo.putOnLightTable($0, model: model) },
                            makePair: makePair, makeDouble: { actions.makeDouble($0, store: store, model: model) },

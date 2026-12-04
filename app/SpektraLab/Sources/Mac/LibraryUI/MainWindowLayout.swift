@@ -47,6 +47,11 @@ struct MacDevelopBar {
     var resetTitle: String?, resetEnabled: Bool
     var reset: () -> Void
     var copySettings: () -> Void, presets: () -> Void, settings: () -> Void
+    var history: () -> Void = {}
+    var histogramShown = false
+    var toggleHistogram: () -> Void = {}
+    var hasPreviousPhoto = false, hasNextPhoto = false
+    var previousPhoto: () -> Void = {}, nextPhoto: () -> Void = {}
     var pasteEnabled: Bool, pasteHint: String
     var paste: () -> Void
     var compareOn: Bool, compareEnabled: Bool, originalOn: Bool
@@ -349,9 +354,11 @@ struct MainWindowLayout: View {
         MacShortcutButton(.crop, enabled: free && (dev?.cropEnabled ?? (browser.primary(rows) != nil))) {
             if let dev { dev.crop() } else if let row = browser.primary(rows) { MacLibraryGo.crop(row, model: model) }
         }
+        #if targetEnvironment(macCatalyst)
         MacShortcutButton(.lightTable, enabled: free) {
             MacLibraryGo.putOnLightTable(rows.filter { browser.selection.contains($0.id) }, model: model)
         }
+        #endif
         MacShortcutButton(.selectAll, enabled: free && !rows.isEmpty) { browser.selectAll(rows) }
         MacShortcutButton(.selectNone, enabled: free && !browser.selection.isEmpty) { browser.selectNone() }
         MacShortcutButton(.invert, enabled: free && !rows.isEmpty) {

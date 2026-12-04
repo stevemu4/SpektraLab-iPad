@@ -988,6 +988,8 @@
 				7CBAFCB92B9FCC1AB0ADDE03 /* Stock.swift */,
 				37C292D2FE3F407F8C4FB677 /* Supporters.swift */,
 				79CE6CF1CB7C8318F632E534 /* Watermark.swift */,
+				7D3675B69F79454D4514E68E /* PadAdjustPanel.swift */,
+				ACCF55E6A9C057B856665838 /* PadFloatingHistogram.swift */,
 				36B15E62E18FBC039625B3B2 /* PadExportOptions.swift */,
 				735D85FD1524AC1E2976E516 /* PadExportPage.swift */,
 				BEF931BB9D292BC233420568 /* PadImportOptions.swift */,
@@ -1211,6 +1213,7 @@
 		703D18873770C875EAF17CC5 /* GamutProof.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamutProof.swift; sourceTree = "<group>"; };
 		70C0619AA6FE760AD6A50259 /* MacLightTableMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = A203435A2388291ACDE8A0A8 /* MacLightTableMenu.swift */; };
 		7118AA9831CD52A358BE6C08 /* Watermark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Watermark.swift; sourceTree = "<group>"; };
+		715900E7E8FAFEACE4FF44D7 /* PadAdjustPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadAdjustPanel.swift; sourceTree = "<group>"; };
 		7165086F9BFB0E066DEB29BD /* MacWatermarkHandCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWatermarkHandCheck.swift; sourceTree = "<group>"; };
 		718BE959984B4B59D1BB5254 /* StripSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84A85FBE4CB83C62A52F8729 /* StripSource.swift */; };
 		71E63F541F6662197C5D9BB5 /* PadSettingsExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1FE09805305357A5D509451 /* PadSettingsExport.swift */; };
@@ -1276,6 +1279,7 @@
 		7C6DCAE4B4E050D84BB9A841 /* LensDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensDatabase.swift; sourceTree = "<group>"; };
 		7CBAFCB92B9FCC1AB0ADDE03 /* Stock.swift in Sources */ = {isa = PBXBuildFile; fileRef = E45EFD95B503E9EBF93999E9 /* Stock.swift */; };
 		7D1043473D55BFA90E8530D3 /* SpektraLab.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SpektraLab.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7D3675B69F79454D4514E68E /* PadAdjustPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 715900E7E8FAFEACE4FF44D7 /* PadAdjustPanel.swift */; };
 		7D4C2DF6FE517171FC16854A /* SliderProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B87377B34C355B1851787F /* SliderProbe.swift */; };
 		7DA770AF9B201BF27917A67D /* SceneLayerHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneLayerHost.swift; sourceTree = "<group>"; };
 		7DB82D3ECC8C402A19BE2C8B /* LibraryPersistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryPersistence.swift; sourceTree = "<group>"; };
@@ -1646,6 +1650,7 @@
 		A69BBC1028968E7A9B0A64F3 /* MacLibraryMove.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27E074CEB9973C5386D30499 /* MacLibraryMove.swift */; };
 		A6CB5F773280E9A8A0AA89B6 /* UpdateCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30D38BF4C37498062174B5C /* UpdateCheck.swift */; };
 		A709081BE540FB707E982614 /* HDRRendition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRRendition.swift; sourceTree = "<group>"; };
+		A70BBF7D0F4821E7F41E4C5A /* PadFloatingHistogram.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadFloatingHistogram.swift; sourceTree = "<group>"; };
 		A761459EC0D07598A53DAC7C /* HistogramPlot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 372BE27EBC5EDE2E7094F38F /* HistogramPlot.swift */; };
 		A77BE04EAB374052A3FEDCBF /* LocalLayers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C25C2BEB55FB4B67C99F773 /* LocalLayers.swift */; };
 		A7E26307015F20083A8C7C57 /* StockPairPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StockPairPicker.swift; sourceTree = "<group>"; };
@@ -1683,6 +1688,7 @@
 		ABF0C0C0AF5EA4E6110AB577 /* MaskFinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaskFinding.swift; sourceTree = "<group>"; };
 		ABF7E3264488E9CC0DA16FD9 /* PadSettingsAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadSettingsAppearance.swift; sourceTree = "<group>"; };
 		AC3C373A808F2344EDC19402 /* PadTouchEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 825E26A721E3AB918113A47F /* PadTouchEditor.swift */; };
+		ACCF55E6A9C057B856665838 /* PadFloatingHistogram.swift in Sources */ = {isa = PBXBuildFile; fileRef = A70BBF7D0F4821E7F41E4C5A /* PadFloatingHistogram.swift */; };
 		AD4428AC886DB43542DA8C3D /* FrameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameView.swift; sourceTree = "<group>"; };
 		AD93199714967CF686CACB3E /* Build configuration list for PBXNativeTarget "SpektraLab" */ = {
 			isa = XCConfigurationList;
@@ -1891,6 +1897,7 @@
 		C42A746420B9C7A08A9D9208 /* Pad */ = {
 			isa = PBXGroup;
 			children = (
+				D7D3C44A322286170DE16623 /* Develop */,
 				D1A39155C9BD02BC005A9595 /* Export */,
 				152220D744154C426F60177D /* Import */,
 				1772EDD5B39C2451A488DD09 /* Settings */,
@@ -2142,6 +2149,15 @@
 		D7131E9FE7F8F9715915B710 /* LibraryShelf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryShelf.swift; sourceTree = "<group>"; };
 		D75D8DEC3E3BBA082648243F /* PairDevelop.swift in Sources */ = {isa = PBXBuildFile; fileRef = E11C0385836F64E8056CD76C /* PairDevelop.swift */; };
 		D79AFF72AD69C7F652E5101E /* MemoryRelease.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18D2F04B336FB263F2A80EF1 /* MemoryRelease.swift */; };
+		D7D3C44A322286170DE16623 /* Develop */ = {
+			isa = PBXGroup;
+			children = (
+				715900E7E8FAFEACE4FF44D7 /* PadAdjustPanel.swift */,
+				A70BBF7D0F4821E7F41E4C5A /* PadFloatingHistogram.swift */,
+			);
+			path = Develop;
+			sourceTree = "<group>";
+		};
 		D7E14E5EFA1C71DBE137E9EE /* LightTableMacMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightTableMacMath.swift; sourceTree = "<group>"; };
 		D8210D00B93242389C0728A6 /* ExportEstimate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportEstimate.swift; sourceTree = "<group>"; };
 		D826786A6E391A503D9A11D3 /* DigitalDecode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75336A09B29F10FE098C4539 /* DigitalDecode.swift */; };

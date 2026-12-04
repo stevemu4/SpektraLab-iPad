@@ -2,20 +2,16 @@
 import SwiftUI
 
 enum PadEditorTool: String {
-    case film, adjust, advanced
+    case film, format, adjust, layers
 }
 
-enum PadAdvancedTool: String, CaseIterable {
-    case layers, format, decode, darkroom, adjustments, histogram
-
+enum PadFilmSubtab: String, CaseIterable, Identifiable {
+    case stocks, develop
+    var id: String { rawValue }
     var title: String {
         switch self {
-        case .layers: L("Layers")
-        case .format: DevelopStep.format.title
-        case .decode: L("Decode")
-        case .darkroom: L("Darkroom")
-        case .adjustments: L("Adjust")
-        case .histogram: L("Histogram")
+        case .stocks: L("Film & Paper")
+        case .develop: L("Decode")
         }
     }
 }
@@ -24,7 +20,7 @@ extension DevelopWorkspace {
     var touchEditor: some View {
         let aspect = CGFloat(DevelopedFrameView.shownAspect(frame: frame, edit: session.edit, model: model,
                                                            developed: session.developed))
-        return PadEditorArrangement(mode: touchMode, focused: touchFocused) {
+        return PadEditorArrangement(mode: touchMode, filmTab: touchFilmTab, focused: touchFocused) {
             GeometryReader { geo in
                 let fitted = min(geo.size.width, geo.size.height * max(aspect, 0.05))
                 let hasGutter = (geo.size.width - fitted) / 2 >= 80
@@ -38,6 +34,15 @@ extension DevelopWorkspace {
                         .accessibilityIdentifier("ipad.editor.canvas")
                         .overlay(alignment: .leading) {
                             if !touchFocused && hasGutter { rail(vertical: true).padding(.leading, 10) }
+                        }
+                        .overlay(alignment: .topTrailing) {
+                            if !touchFocused && touchHistogramShown {
+                                PadFloatingHistogram(session: session, exposure: frame.exposure) {
+                                    withAnimation(motion) { touchHistogramShown = false }
+                                }
+                                .padding(12)
+                                .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
+                            }
                         }
                         .overlay(alignment: .bottomTrailing) {
                             if !bottomRail { touchFocusButton.padding(8) }
@@ -67,17 +72,16 @@ extension DevelopWorkspace {
         } panel: { side in
             switch touchMode {
             case .film:
-                if let stockStrip {
-                    PadStockTray(session: session, strip: stockStrip, frameID: frame.id, browser: touchStockBrowser,
-                                 side: side, showEdit: { original = false })
-                        .id(frame.id.uuidString + (side ? ".grid" : ".strip"))
-                } else {
-                    ScrollView { FilmPanel(session: session, pro: false, includesPaper: true) }
-                        .frame(maxHeight: 200)
-                }
+                PadFilmWorkspace(session: session, frame: frame, strip: stockStrip, tab: $touchFilmTab,
+                                 browser: touchStockBrowser, side: side, decode: decodeSection,
+                                 showEdit: { original = false })
+            case .format:
+                padFormatPanel
             case .adjust:
-                PadAdjustmentTray(session: session, control: $touchAdjustment, side: side, showEdit: { original = false })
-            case .advanced: advancedTools
+                PadAdjustPanel(session: session, category: $touchAdjustTab, colourSubtab: $touchColourSubtab,
+                               state: $adjustState, side: side, showEdit: { original = false })
+            case .layers:
+                padLayersPanel
             }
         } tools: { opened in
             touchDock(opened: opened)
@@ -91,9 +95,89 @@ extension DevelopWorkspace {
         }
         .onDisappear { touchRailHeld = false }
         .onChange(of: LayersStage.shared.arranging(frame.id)) { _, pick in
-            if pick != nil { touchMode = .advanced; touchAdvanced = .layers; touchFocused = false }
+            if pick != nil { touchMode = .layers; touchFocused = false }
         }
         .layerSheets(session: session, frame: frame)
+    }
+
+    private var padFormatMoved: Bool {
+        Self.wideFormatScopes.contains { changesAnything($0) }
+            || session.edit.filmEdge.active
+            || session.edit.dateBack.active
+    }
+
+    private var padFormatPanel: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(DevelopStep.format.title)
+                    .font(.headline)
+                    .foregroundStyle(Theme.text)
+                Spacer(minLength: 8)
+                if pair == nil {
+                    let canReset = Self.wideFormatScopes.contains { changesAnything($0) }
+                    Button {
+                        original = false
+                        resetScopes(Self.wideFormatScopes)
+                    } label: {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Theme.text)
+                            .frame(width: 36, height: 36)
+                            .background(Theme.card.opacity(0.75), in: Circle())
+                            .contentShape(Circle())
+                    }
+                    .disabled(!canReset)
+                    .opacity(canReset ? 1 : Theme.disabledOpacity)
+                    .accessibilityLabel(L("Reset") + " " + DevelopStep.format.title)
+                    .accessibilityIdentifier("ipad.editor.format.reset")
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 8)
+            Divider().padding(.horizontal, 12)
+            ScrollView(.vertical) {
+                panel.frame(maxWidth: .infinity, alignment: .top)
+            }
+            .scrollIndicators(.automatic)
+        }
+    }
+
+    private var padLayersPanel: some View {
+        GeometryReader { geo in
+            if let pick = LayersStage.shared.arranging(frame.id) {
+                ScrollView(.vertical) {
+                    ArrangeColumn(session: session, frame: frame, pick: pick)
+                }
+            } else {
+                ScrollView(.vertical) {
+                    VStack(spacing: 10) {
+                        LayersPanel(session: session, frame: frame)
+                            .frame(height: LayersPanel.height(session.layerPiece, session: session))
+                        if session.layerPick != .film {
+                            columnPanel(width: geo.size.width, room: max(220, geo.size.height))
+                                .frame(minHeight: 220)
+                        } else if (session.maskLayers?.items.isEmpty ?? true) && session.edit.watermarks.isEmpty && session.layerPiece.isSingle {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Label(L("Local Masks & Watermarks"), systemImage: "sparkles.rectangle.stack")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(Theme.text)
+                                Text(L("Tap Subject, Background, Brush, or + above to add a local adjustment mask or a watermark."))
+                                    .font(.footnote)
+                                    .foregroundStyle(Theme.secondaryText)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding(14)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Theme.card.opacity(0.65), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .padding(.horizontal, 12)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                }
+                .scrollIndicators(.automatic)
+            }
+        }
     }
 
     private func rail(vertical: Bool) -> some View {
@@ -115,11 +199,31 @@ extension DevelopWorkspace {
         .accessibilityIdentifier("ipad.editor.focus")
     }
 
+    private var hasExtraLayers: Bool {
+        !session.layerPiece.isSingle
+            || !(session.maskLayers?.items.isEmpty ?? true)
+            || !session.edit.watermarks.isEmpty
+    }
+
     private func touchDock(opened: Binding<Bool>) -> some View {
         HStack(spacing: 2) {
             dockTool(.film, title: L("Film"), icon: "film", opened: opened)
+            dockTool(.format, title: DevelopStep.format.title, icon: "film.stack", opened: opened)
+                .overlay(alignment: .top) {
+                    Circle().fill(Theme.accent).frame(width: 6, height: 6)
+                        .opacity(padFormatMoved ? 1 : 0)
+                        .offset(x: 14, y: 7)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
             dockTool(.adjust, title: L("Adjust"), icon: "slider.horizontal.3", opened: opened)
                 .overlay(alignment: .top) { PadEditedDot(session: session).offset(x: 14, y: 7) }
+            dockTool(.layers, title: L("Layers"), icon: "square.3.layers.3d", opened: opened)
+                .overlay(alignment: .top) {
+                    Circle().fill(Theme.accent).frame(width: 6, height: 6)
+                        .opacity(hasExtraLayers ? 1 : 0)
+                        .offset(x: 14, y: 7)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
             Button {
                 original = false; comparing = false
                 cropAction?()
@@ -128,7 +232,6 @@ extension DevelopWorkspace {
             }
             .disabled(cropAction == nil)
             .accessibilityIdentifier("ipad.editor.crop")
-            dockTool(.advanced, title: L("Advanced"), icon: "dial.medium", opened: opened)
         }
         .padding(4)
     }
@@ -144,12 +247,22 @@ extension DevelopWorkspace {
             withAnimation(motion) { opened.wrappedValue = true }
             touchMode = tool
             original = false
-            if tool == .advanced { selectAdvanced(touchAdvanced) }
-            else {
+            if tool != .layers {
                 LayersStage.shared.arranging = nil
                 session.pick(row: .film)
-                session.show(tool == .adjust ? .edit : .develop)
+            }
+            switch tool {
+            case .film:
+                session.show(.develop)
+                session.pageNavigation.step = .filmAndPaper
+            case .format:
+                session.show(.develop)
+                session.pageNavigation.step = .format
+            case .adjust:
+                session.show(.edit)
                 session.pageNavigation.tool = .adjust
+            case .layers:
+                session.show(.develop)
                 session.pageNavigation.step = .filmAndPaper
             }
         } label: {
@@ -162,81 +275,13 @@ extension DevelopWorkspace {
 
     private func dockLabel(_ title: String, _ symbol: String, selected: Bool) -> some View {
         VStack(spacing: 3) {
-            Image(systemName: symbol).font(.system(size: 18, weight: selected ? .semibold : .medium))
-            Text(title).font(.subheadline.weight(selected ? .bold : .medium)).lineLimit(1)
+            Image(systemName: symbol).font(.system(size: 17, weight: selected ? .semibold : .medium))
+            Text(title).font(.footnote.weight(selected ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.8)
         }
-        .frame(minWidth: 48, maxWidth: .infinity, minHeight: 52)
+        .frame(minWidth: 44, maxWidth: .infinity, minHeight: 52)
         .foregroundStyle(selected ? Theme.onSelection : Theme.secondaryText)
-        .background(selected ? Theme.selection : Color.clear, in: RoundedRectangle(cornerRadius: 14))
+        .background(selected ? Theme.selection : Color.clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .contentShape(Rectangle())
-    }
-
-    private func selectAdvanced(_ section: PadAdvancedTool) {
-        touchAdvanced = section
-        if section != .layers {
-            LayersStage.shared.arranging = nil
-            session.pick(row: .film)
-        }
-        switch section {
-        case .darkroom:
-            session.show(.edit)
-            session.pageNavigation.tool = .darkroom
-        case .adjustments:
-            session.show(.edit)
-            session.pageNavigation.tool = .adjust
-        case .layers, .decode, .histogram, .format:
-            session.show(.develop)
-            session.pageNavigation.step = section == .format ? .format : .filmAndPaper
-        }
-    }
-
-    private var advancedTools: some View {
-        VStack(spacing: 0) {
-            Menu {
-                ForEach(PadAdvancedTool.allCases, id: \.self) { tool in
-                    Button { selectAdvanced(tool) } label: {
-                        if tool == touchAdvanced { Label(tool.title, systemImage: "checkmark") }
-                        else { Text(tool.title) }
-                    }
-                }
-            } label: {
-                HStack {
-                    Text(touchAdvanced.title).font(.headline)
-                    Spacer()
-                    Image(systemName: "chevron.up.chevron.down").font(.subheadline)
-                }
-                .padding(.horizontal, 18).frame(height: 50).contentShape(Rectangle())
-            }
-            .accessibilityIdentifier("ipad.editor.advanced.section")
-            Divider()
-            GeometryReader { geo in
-                switch touchAdvanced {
-                case .layers:
-                    if let pick = LayersStage.shared.arranging(frame.id) {
-                        ScrollView { ArrangeColumn(session: session, frame: frame, pick: pick) }
-                    } else {
-                        ScrollView {
-                            VStack(spacing: 4) {
-                                LayersPanel(session: session, frame: frame)
-                                    .frame(height: LayersPanel.height(session.layerPiece, session: session))
-                                if session.layerPick != .film {
-                                    columnPanel(width: geo.size.width, room: max(180, geo.size.height))
-                                        .frame(minHeight: 180)
-                                }
-                            }
-                        }
-                    }
-                case .histogram:
-                    ScrollView { histogramPanel.frame(height: HistogramPanel.height()) }
-                case .format, .darkroom:
-                    ScrollView { panel.frame(maxWidth: .infinity) }
-                case .decode:
-                    ScrollView { decodeSection }
-                case .adjustments:
-                    AdjustColumn(session: session, state: $adjustState)
-                }
-            }
-        }
     }
 }
 
@@ -384,10 +429,8 @@ private struct PadComparePress: UIViewRepresentable {
 
 private struct PadEditedDot: View {
     let session: OpenFrameSession
-    private static let controls: [Layer2Control] = [.brightness, .exposure, .contrast, .highlights, .shadows,
-                                                    .saturation, .temperature, .tint]
     var body: some View {
-        let edited = Self.controls.contains { abs(session.shownAdjustments[$0] - $0.rest) > 0.0001 }
+        let edited = AdjustTool.allCases.contains { !session.adjustIsAtRest($0) }
         Circle().fill(Theme.accent).frame(width: 6, height: 6)
             .opacity(edited ? 1 : 0)
             .allowsHitTesting(false)
@@ -398,6 +441,7 @@ private struct PadEditedDot: View {
 /// The side tray keeps its width while folded, so a stock or an exposure can be judged in place.
 private struct PadEditorArrangement<Canvas: View, Panel: View, Tools: View>: View {
     let mode: PadEditorTool
+    let filmTab: PadFilmSubtab
     let focused: Bool
     @ViewBuilder let canvas: () -> Canvas
     @ViewBuilder let panel: (Bool) -> Panel
@@ -408,7 +452,7 @@ private struct PadEditorArrangement<Canvas: View, Panel: View, Tools: View>: Vie
     var body: some View {
         GeometryReader { geo in
             let side = geo.size.width >= 680 && geo.size.width > geo.size.height * 1.08
-            let width = min(352, max(295, geo.size.width * 0.31))
+            let width = min(372, max(316, geo.size.width * 0.33))
             let layout = side ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
             layout {
                 canvas().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -417,22 +461,24 @@ private struct PadEditorArrangement<Canvas: View, Panel: View, Tools: View>: Vie
                         if side && !opened { Spacer(minLength: 0) }
                         VStack(spacing: 0) {
                             if opened {
-                                if !side && mode == .film && geo.size.height < 630 {
-                                    ScrollView { panel(false) }
-                                        .frame(height: max(110, geo.size.height * 0.32))
+                                let portraitHeight: CGFloat? = if side {
+                                    nil
+                                } else if mode == .film && filmTab == .stocks {
+                                    geo.size.height < 630 ? max(140, geo.size.height * 0.34) : nil
                                 } else {
-                                    panel(side)
-                                        .frame(height: !side && mode == .advanced ? min(340, geo.size.height * 0.40) : nil)
-                                        .frame(maxHeight: side ? .infinity : nil, alignment: .top)
+                                    min(360, geo.size.height * 0.42)
                                 }
+                                panel(side)
+                                    .frame(height: portraitHeight)
+                                    .frame(maxHeight: side ? .infinity : nil, alignment: .top)
                                 Divider().padding(.horizontal, 12)
                             }
                             tools($opened)
                         }
-                        .padGlass(in: RoundedRectangle(cornerRadius: 24))
+                        .padGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                     }
                     .frame(width: side ? width : nil)
-                    .frame(maxWidth: side ? nil : (opened ? 820 : 348), maxHeight: side ? .infinity : nil)
+                    .frame(maxWidth: side ? nil : (opened ? 820 : 380), maxHeight: side ? .infinity : nil)
                     .padding(.horizontal, 8).padding(.bottom, 8)
                 }
             }
@@ -449,6 +495,8 @@ final class PadStockBrowser {
     var material = StockPreviewCard.Strip.film
     var filmPosition: String?
     var paperPosition: String?
+    var filmKind = StockShelf.all
+    var paperKind = StockShelf.all
 }
 
 /// Three recently auditioned film stocks per frame in this app session.
@@ -490,6 +538,89 @@ private struct PadStockVisibility: ViewModifier {
     }
 }
 
+/// The Film tab's workspace: `Stocks` (swatches + category shelf + true Film Exposure) and `Decode` (WB, Scene Curve, Enlarger, HDR).
+private struct PadFilmWorkspace: View {
+    let session: OpenFrameSession
+    let frame: LibraryFrame
+    let strip: StockStrip?
+    @Binding var tab: PadFilmSubtab
+    let browser: PadStockBrowser
+    let side: Bool
+    let decode: DecodeSection
+    let showEdit: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                HStack(spacing: 2) {
+                    ForEach(PadFilmSubtab.allCases) { option in
+                        let active = tab == option
+                        Button { tab = option } label: {
+                            Text(option.title)
+                                .font(.subheadline.weight(active ? .semibold : .medium))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .foregroundStyle(active ? Theme.onSelection : Theme.secondaryText)
+                                .padding(.horizontal, 10)
+                                .frame(maxWidth: .infinity, minHeight: 34)
+                                .background(active ? Theme.selection : Color.clear, in: Capsule())
+                                .contentShape(Capsule())
+                        }
+                        .accessibilityAddTraits(active ? .isSelected : [])
+                        .accessibilityIdentifier("ipad.editor.film.tab." + option.rawValue)
+                    }
+                }
+                .padding(3)
+                .background(Theme.card.opacity(0.75), in: Capsule())
+
+                if session.pair == nil {
+                    let applied = session.edit.appliesFilm
+                    Button {
+                        session.change { $0.setAppliesFilm(!applied) }
+                        showEdit()
+                    } label: {
+                        Image(systemName: applied ? "power.circle.fill" : "power.circle")
+                            .font(.system(size: 19, weight: .medium))
+                            .foregroundStyle(applied ? Theme.accent : Theme.secondaryText)
+                            .frame(width: 38, height: 38)
+                            .background(Theme.card.opacity(0.75), in: Circle())
+                            .contentShape(Circle())
+                    }
+                    .accessibilityLabel(L("Apply Film Emulation"))
+                    .accessibilityValue(applied ? L("On") : L("Off"))
+                    .accessibilityAddTraits(applied ? .isSelected : [])
+                    .accessibilityIdentifier("ipad.editor.emulation")
+                }
+
+                PadPrintBalanceButton(session: session, showEdit: showEdit)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+            .padding(.bottom, 6)
+
+            PadPrintBalanceFeedback(session: session)
+
+            switch tab {
+            case .stocks:
+                if let strip {
+                    PadStockTray(session: session, strip: strip, frame: frame, browser: browser,
+                                 side: side, showEdit: showEdit)
+                        .id(frame.id.uuidString + (side ? ".grid" : ".strip"))
+                } else {
+                    ScrollView { FilmPanel(session: session, pro: false, includesPaper: true) }
+                        .frame(maxHeight: 220)
+                }
+            case .develop:
+                Divider().padding(.horizontal, 12)
+                ScrollView(.vertical) {
+                    decode.padding(.bottom, 8)
+                }
+                .scrollIndicators(.automatic)
+            }
+        }
+    }
+}
+
 /// The film tray shares the engine action and its lifetime with this frame's editing session.
 private struct PadPrintBalanceButton: View {
     let session: OpenFrameSession
@@ -514,21 +645,23 @@ private struct PadPrintBalanceButton: View {
             showEdit()
             session.solveLight()
         } label: {
-            VStack(spacing: 2) {
+            HStack(spacing: 5) {
                 if working {
-                    ProgressView().controlSize(.small).frame(height: 22)
+                    ProgressView().controlSize(.small)
                 } else {
-                    Image(systemName: "scope").font(.title3.weight(.medium)).frame(height: 22)
+                    Image(systemName: "scope").font(.subheadline.weight(.semibold))
                 }
-                Text(L("Auto Meter")).font(.caption.weight(.semibold))
-                    .lineLimit(1).minimumScaleFactor(0.8)
+                Text(L("Auto Meter"))
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            .padding(.horizontal, 6)
-            .frame(minWidth: 48, minHeight: 50)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 38)
             .foregroundStyle(Theme.text)
             .tint(Theme.text)
-            .background(Theme.accentFill.opacity(0.22), in: RoundedRectangle(cornerRadius: 12))
-            .contentShape(Rectangle())
+            .background(Theme.accentFill.opacity(0.24), in: Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .disabled(working || !session.canSolveLight)
@@ -625,63 +758,59 @@ private struct PadPrintBalanceFeedback: View {
 private struct PadStockTray: View {
     let session: OpenFrameSession
     let strip: StockStrip
-    let frameID: UUID
-    let browser: PadStockBrowser
+    let frame: LibraryFrame
+    @Bindable var browser: PadStockBrowser
     let side: Bool
     let showEdit: () -> Void
+    @Environment(AppServices.self) private var model
+
     private var material: StockPreviewCard.Strip { browser.material }
+    private var memory: StockShelfMemory { .shared }
+    private var filmShelf: StockShelf { memory.shelf(.film, otherwise: browser.filmKind) }
+    private var paperShelf: StockShelf { memory.shelf(.paper, otherwise: browser.paperKind) }
+    private var allPaperCards: [StockPreviewCard] {
+        StockPreviewRules.paperShelf(under: session.edit.params.filmStock)
+    }
+    private var filteredFilmCards: [StockPreviewCard] { filmShelf.cards(strip.filmCards) }
+    private var filteredPaperCards: [StockPreviewCard] { paperShelf.cards(allPaperCards) }
+
     @State private var visible: [UUID: String] = [:]
     @State private var viewportSize: CGSize = .zero
     @State private var client = UUID()
     @State private var active = false
-    private var cards: [StockPreviewCard] { material == .film ? strip.filmCards : strip.paperCards }
+
+    private var cards: [StockPreviewCard] { material == .film ? filteredFilmCards : filteredPaperCards }
     private var film: String { session.edit.params.filmStock }
     private var paper: String { StockPreviewRules.chosenPaper(session.edit.params) }
     private var chosen: String { material == .film ? film : paper }
-    /// The film cards just tried on this picture, when there is more than the one in use to go back to.
+
     private var recent: [StockPreviewCard] {
         guard material == .film else { return [] }
-        let found = PadRecentStocks.shared.list(frameID).compactMap { id in strip.filmCards.first { $0.stock == id } }
+        let found = PadRecentStocks.shared.list(frame.id).compactMap { id in strip.filmCards.first { $0.stock == id } }
         return found.count > 1 ? found : []
     }
 
     var body: some View {
-        VStack(spacing: 2) {
-            HStack(spacing: 4) {
-                materialButton(.film, L("Film"), StockCatalog.shared.stock(film)?.name ?? film)
-                materialButton(.paper, L("Paper"), StockCatalog.shared.stock(paper)?.name
+        VStack(spacing: 4) {
+            HStack(spacing: 6) {
+                materialButton(.film, L("Film"), StockCatalog.shared.stock(film)?.shortName ?? film)
+                materialButton(.paper, L("Paper"), StockCatalog.shared.stock(paper)?.shortName
                                ?? strip.paperCards.first(where: { $0.stock == paper })?.shownName ?? paper)
-                if session.pair == nil {
-                    let applied = session.edit.appliesFilm
-                    Button {
-                        session.change { $0.setAppliesFilm(!applied) }
-                        showEdit()
-                    } label: {
-                        VStack(spacing: 2) {
-                            Image(systemName: applied ? "power.circle.fill" : "power.circle")
-                                .font(.title3)
-                            Text(L("Effect")).font(.caption.weight(.medium))
-                        }
-                        .frame(minWidth: 48, minHeight: 50).contentShape(Rectangle())
-                    }
-                    .accessibilityLabel(L("Apply Film Emulation"))
-                    .accessibilityValue(applied ? L("On") : L("Off"))
-                    .accessibilityAddTraits(applied ? .isSelected : [])
-                    .accessibilityIdentifier("ipad.editor.emulation")
-                }
-                PadPrintBalanceButton(session: session, showEdit: showEdit)
+                shelfMenu
             }
-            .padding(.horizontal, 8)
-            .padding(.top, 5)
-            PadPrintBalanceFeedback(session: session)
+            .padding(.horizontal, 12)
+            .padding(.top, 2)
+
+            Divider().padding(.horizontal, 12)
+
             ScrollViewReader { reader in
                 ScrollView(side ? .vertical : .horizontal) {
                     if side {
-                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 14) {
                             swatches
                         }
                         .scrollTargetLayout()
-                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
                     } else {
                         LazyHStack(spacing: 10) {
                             if !recent.isEmpty {
@@ -707,23 +836,27 @@ private struct PadStockTray: View {
                     }
                 }
             }
-            .id(material.rawValue + (side ? ".grid" : ".strip"))
+            .id(material.rawValue + ":" + (material == .film ? filmShelf.rawValue : paperShelf.rawValue) + (side ? ".grid" : ".strip"))
+
             if side && !recent.isEmpty {
                 Divider().padding(.horizontal, 12)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(L("Recent")).font(.caption.weight(.medium)).foregroundStyle(Theme.secondaryText)
                     HStack(spacing: 8) { recentCards }
                 }
-                .padding(.horizontal, 12).padding(.vertical, 8)
+                .padding(.horizontal, 14).padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+
             Divider().padding(.horizontal, 12)
-            PadEditSlider(session: session, control: .exposure, id: "ipad.editor.film.exposure",
-                          label: true, number: true, showEdit: showEdit)
+            filmExposureRow
         }
         .onChange(of: session.edit, initial: true) { _, edit in strip.edit = edit; refresh() }
         .onChange(of: visible) { _, _ in refresh() }
         .onChange(of: material) { _, _ in refresh() }
+        .onChange(of: filmShelf) { _, _ in refresh() }
+        .onChange(of: paperShelf) { _, _ in refresh() }
+        .onChange(of: StockPersonal.shared.revision) { _, _ in refresh() }
         .onChange(of: recent.map(\.slot)) { _, _ in refresh() }
         .onAppear { active = true; refresh() }
         .onDisappear {
@@ -732,27 +865,136 @@ private struct PadStockTray: View {
         }
     }
 
+    private var shelfMenu: some View {
+        let isFilm = material == .film
+        let shelves = isFilm ? StockShelf.film : StockShelf.paper
+        let current = isFilm ? filmShelf : paperShelf
+        let all = isFilm ? strip.filmCards : allPaperCards
+        let binding = isFilm
+            ? memory.binding(.film, kind: $browser.filmKind)
+            : memory.binding(.paper, kind: $browser.paperKind)
+        return Menu {
+            ForEach(shelves) { s in
+                Button { binding.wrappedValue = s } label: {
+                    if s == current { Label(s.title, systemImage: "checkmark") } else { Text(s.title) }
+                }
+                .disabled(!s.holdsStock(in: all))
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: current == .favourites ? "star.fill" : "line.3.horizontal.decrease")
+                    .font(.caption.weight(.semibold))
+                if current != .all {
+                    Text(current.title)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                }
+            }
+            .foregroundStyle(current == .all ? Theme.secondaryText : Theme.onSelection)
+            .padding(.horizontal, current == .all ? 10 : 11)
+            .frame(minWidth: 38, minHeight: 44)
+            .background(current == .all ? Theme.card.opacity(0.75) : Theme.selection, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(L("Filters"))
+        .accessibilityValue(current.title)
+        .accessibilityIdentifier("ipad.editor.stockShelf")
+    }
+
+    private var filmExposureBinding: Binding<Double> {
+        let pair = FeatureFlags.halfFramePair ? session.pair : nil
+        if let side = pair?.pickedSide(session.layer), pair != nil {
+            let id = session.frameID
+            return Binding(
+                get: { session.pair?[side]?.exposureEV ?? 0 },
+                set: { ev in
+                    showEdit()
+                    model.changePair(id) { piece, look in piece.exposure(ev, of: side, look: &look.params) }
+                }
+            )
+        }
+        return Binding(
+            get: { session.edit.params.exposureCompensationEV },
+            set: { ev in
+                showEdit()
+                session.binding(\.params.exposureCompensationEV).wrappedValue = ev
+            }
+        )
+    }
+
+    private var filmExposureRow: some View {
+        let pair = FeatureFlags.halfFramePair ? session.pair : nil
+        let holeSide = pair?.pickedSide(session.layer)
+        let range: ClosedRange<Double> = holeSide == nil ? -8...8 : HalfFramePair.exposureRange
+        let currentEV = filmExposureBinding.wrappedValue
+        let atRest = abs(currentEV) < 0.0001
+        return HStack(spacing: 6) {
+            ValueSlider(
+                title: L("Film Exposure"),
+                value: filmExposureBinding,
+                range: range,
+                rest: 0,
+                step: 0.1,
+                text: { Fmt.signed($0) + " EV" },
+                detentAtRest: true,
+                labelWidth: 74,
+                fieldWidth: 72,
+                onEditingChanged: { active in
+                    if active { showEdit() }
+                    session.editing(.shoot)(active)
+                }
+            )
+            Button {
+                showEdit()
+                session.editing(.shoot)(true)
+                filmExposureBinding.wrappedValue = 0
+                session.editing(.shoot)(false)
+            } label: {
+                Image(systemName: "arrow.counterclockwise")
+                    .font(.footnote.weight(.semibold))
+                    .frame(width: 34, height: 38)
+                    .contentShape(Circle())
+            }
+            .disabled(atRest)
+            .opacity(atRest ? Theme.disabledOpacity : 1)
+            .accessibilityLabel(L("Reset") + " " + L("Film Exposure"))
+            .accessibilityIdentifier("ipad.editor.film.exposure.reset")
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 8)
+        .padding(.vertical, 4)
+        .rowEnabled(session.edit.appliesFilm)
+        .accessibilityIdentifier("ipad.editor.film.exposure")
+    }
+
     private func materialButton(_ option: StockPreviewCard.Strip, _ title: String, _ detail: String) -> some View {
-        Button { browser.material = option } label: {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 4) {
-                    Text(title).font(.caption.weight(.medium))
-                    if material == option { Image(systemName: "chevron.down").font(.caption2.weight(.bold)) }
-                }.foregroundStyle(Theme.secondaryText)
+        let selected = material == option
+        return Button { browser.material = option } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(selected ? Theme.text.opacity(0.78) : Theme.secondaryText)
                 Text(detail)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.text)
-                    .lineLimit(2).minimumScaleFactor(0.9)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
             }
             .multilineTextAlignment(.leading)
-            .padding(.horizontal, 9).padding(.vertical, 4)
-            .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
-            .background(material == option ? Color.primary.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 12))
+            .padding(.horizontal, 11).padding(.vertical, 5)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .background(selected ? Theme.card : Theme.card.opacity(0.42), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                if selected {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Theme.selectionFrame.opacity(0.55), lineWidth: 1)
+                }
+            }
             .contentShape(Rectangle())
         }
         .accessibilityLabel(title)
         .accessibilityValue(detail)
-        .accessibilityAddTraits(material == option ? .isSelected : [])
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("ipad.editor." + (option == .paper ? "paper" : "filmMaterial"))
     }
 
@@ -767,8 +1009,8 @@ private struct PadStockTray: View {
     private func tapped(_ card: StockPreviewCard) {
         if card.strip == .film {
             let recent = PadRecentStocks.shared
-            if recent.list(frameID).isEmpty { recent.note(film, on: frameID) }
-            recent.note(card.stock, on: frameID)
+            if recent.list(frame.id).isEmpty { recent.note(film, on: frame.id) }
+            recent.note(card.stock, on: frame.id)
         }
         showEdit()
     }
@@ -779,17 +1021,20 @@ private struct PadStockTray: View {
         }
     }
 
+    private func serves(_ card: StockPreviewCard) -> Bool {
+        card.strip == .film || (strip.isLive(card) && StockPreviewRules.paperServes(card.stock, filmShelf: filmShelf))
+    }
+
     private func refresh() {
         guard active else { return }
         guard session.edit.appliesFilm else {
             StripClients.release(strip, by: client)
             return
         }
-        let browseCards = cards
+        let browseCards = cards.filter { serves($0) }
         let inScroll = Set(visible.values)
         let wanted = side ? inScroll.union(recent.map(\.slot)) : inScroll
         let shown = browseCards.filter { wanted.contains($0.slot) }
-        // Render everything on screen first, then warm one neighbouring stock on each edge.
         let nearby = browseCards.indices.compactMap { index -> StockPreviewCard? in
             let card = browseCards[index]
             guard !wanted.contains(card.slot) else { return nil }
@@ -802,17 +1047,18 @@ private struct PadStockTray: View {
 
     private var swatches: some View {
         ForEach(cards) { card in
+            let live = session.edit.appliesFilm && serves(card)
             let selected = session.edit.appliesFilm && card.stock == chosen
             StockCardButton(session: session, strip: strip, card: card, selected: selected,
-                            live: session.edit.appliesFilm, activateFilmOnPick: true, tapped: { tapped(card) }) { state, starred in
-                cardFace(card, state: state, starred: starred, selected: selected)
+                            live: live, activateFilmOnPick: true, tapped: { tapped(card) }) { state, starred in
+                cardFace(card, state: state, starred: starred, selected: selected, live: live)
             }
+            .disabled(!serves(card))
             .id(card.stock)
             .modifier(visibility(card.slot))
         }
     }
 
-    /// The stocks just tried, as small squares: one touch goes back to one.
     private var recentCards: some View {
         ForEach(recent) { card in
             let selected = session.edit.appliesFilm && card.stock == film
@@ -822,7 +1068,7 @@ private struct PadStockTray: View {
                 VStack(alignment: .leading, spacing: 4) {
                     picture(card, state: state)
                         .frame(width: 58, height: 58)
-                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                         .overlay { ring(selected, radius: 9) }
                     Text(card.shownName).font(.caption2.weight(selected ? .bold : .medium))
                         .foregroundStyle(selected ? Theme.text : Theme.secondaryText)
@@ -850,274 +1096,39 @@ private struct PadStockTray: View {
             }
     }
 
-    /// Leave space between the selection ring and the image.
     @ViewBuilder private func ring(_ selected: Bool, radius: CGFloat) -> some View {
         if selected {
-            RoundedRectangle(cornerRadius: radius + 3).strokeBorder(Theme.selectionFrame, lineWidth: 2.5).padding(-4)
+            RoundedRectangle(cornerRadius: radius + 3, style: .continuous)
+                .strokeBorder(Theme.selectionFrame, lineWidth: 2.5).padding(-4)
         }
     }
 
-    private func cardFace(_ card: StockPreviewCard, state: StockPreviewState?, starred: Bool, selected: Bool) -> some View {
+    private func cardFace(_ card: StockPreviewCard, state: StockPreviewState?, starred: Bool, selected: Bool, live: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             picture(card, state: state)
                 .aspectRatio(side ? 1.65 : 1.72, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 9))
-                .overlay { ring(selected, radius: 9) }
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay { ring(selected, radius: 10) }
                 .overlay(alignment: .topTrailing) {
-                    if !selected, starred { StockStar().padding(5) }
+                    if starred { StockStar().padding(6) }
                 }
-            Text(card.shownName).font(.footnote.weight(selected ? .bold : .medium))
-                .foregroundStyle(selected ? Theme.text : Theme.secondaryText)
-                .lineLimit(side ? 2 : 1)
+                .saturation(live ? 1 : 0)
+                .opacity(live ? 1 : Theme.disabledOpacity)
+            HStack(spacing: 4) {
+                if card.strip == .paper, StockCatalog.shared.isRecommendedPairing(film: card.film, paper: card.stock),
+                   let dot = StockCatalog.shared.stock(card.film)?.color {
+                    Circle().fill(dot).frame(width: 6, height: 6)
+                }
+                Text(card.shownName)
+                    .font(.footnote.weight(selected ? .bold : .medium))
+                    .foregroundStyle(selected ? Theme.text : Theme.secondaryText)
+                    .lineLimit(side ? 2 : 1)
+            }
+            .opacity(live ? 1 : Theme.disabledOpacity)
         }
         .frame(width: side ? nil : 107, alignment: .topLeading)
         .frame(maxWidth: side ? .infinity : nil, alignment: .leading)
         .contentShape(Rectangle())
-    }
-}
-
-/// Both iPad exposure controls edit the same Layer 2 EV. Other adjustments retain their continuous range.
-private struct PadEditSlider: View {
-    let session: OpenFrameSession
-    let control: Layer2Control
-    let id: String
-    let label: Bool
-    let number: Bool
-    let showEdit: () -> Void
-    @State private var dragging = false
-
-    private var value: Double { session.shownAdjustments[control] }
-    private var displayValue: String { control.text(value) + (control == .exposure ? " EV" : "") }
-
-    var body: some View {
-        HStack(spacing: 2) {
-            if label || number {
-                VStack(alignment: .leading, spacing: 1) {
-                    if label { Text(control.title).font(.caption.weight(.medium)).foregroundStyle(Theme.secondaryText) }
-                    if number {
-                        Text(displayValue).font(.subheadline.monospacedDigit())
-                            .lineLimit(1).minimumScaleFactor(0.8)
-                    }
-                }
-                .frame(minWidth: label ? 58 : nil, alignment: .leading)
-                .accessibilityHidden(true)
-            }
-            if control == .exposure {
-                nudge(up: false)
-                PadExposureTrack(value: binding, id: id, title: control.title, reading: displayValue, editing: editing)
-                    .frame(maxWidth: .infinity).frame(height: 48)
-                    .sensoryFeedback(.selection, trigger: value) { _, _ in dragging }
-                nudge(up: true)
-            } else {
-                Slider(value: binding, in: control.range, onEditingChanged: editing)
-                    .tint(Theme.text).frame(minHeight: 48)
-                    .accessibilityLabel(control.title).accessibilityValue(displayValue)
-                    .accessibilityIdentifier(id)
-            }
-            Button {
-                showEdit()
-                session.changeEdit { $0[control] = control.rest }
-            } label: {
-                Image(systemName: "arrow.counterclockwise").frame(width: 46, height: 46).contentShape(Circle())
-            }
-            .disabled(value == control.rest)
-            .accessibilityLabel(L("Reset") + " " + control.title)
-            .accessibilityIdentifier(id + ".reset")
-        }
-        .padding(.leading, 14).padding(.trailing, 6)
-        .onDisappear { if dragging { editing(false) } }
-    }
-
-    private func nudge(up: Bool) -> some View {
-        Button {
-            // Imported and desktop edits may lie between detents. Advance to the next one in this direction.
-            let thirds = value * 3
-            let next = up ? floor(thirds + 0.000001) + 1 : ceil(thirds - 0.000001) - 1
-            binding.wrappedValue = next / 3
-        } label: {
-            Image(systemName: up ? "plus" : "minus").font(.body.weight(.medium))
-                .frame(width: 44, height: 48).contentShape(Rectangle())
-        }
-        .disabled(up ? value >= control.range.upperBound : value <= control.range.lowerBound)
-        .accessibilityLabel(control.title + (up ? " +⅓ EV" : " −⅓ EV"))
-        .accessibilityIdentifier(id + (up ? ".increase" : ".decrease"))
-    }
-
-    private var binding: Binding<Double> {
-        Binding(get: { value }, set: { next in
-            // Store a canonical zero, including when a native slider crosses it from below.
-            let rounded = control == .exposure ? (next * 3).rounded() / 3 : next
-            guard rounded != value else { return }
-            showEdit()
-            session.moveEdit { $0[control] = rounded == 0 ? 0 : rounded }
-        })
-    }
-
-    private func editing(_ active: Bool) {
-        guard dragging != active else { return }
-        dragging = active
-        if active {
-            showEdit()
-            session.beganEdit()
-        } else {
-            session.endedEdit()
-        }
-    }
-}
-
-/// A short exposure track must respond to a one-detent touch even when it travels less than the system's
-/// drag threshold. Keep the system slider face and accessibility semantics with a 48-point touch area.
-private struct PadExposureTrack: UIViewRepresentable {
-    @Binding var value: Double
-    let id: String
-    let title: String
-    let reading: String
-    let editing: (Bool) -> Void
-
-    func makeUIView(context: Context) -> Track {
-        let slider = Track()
-        let range = Layer2Control.exposure.range
-        slider.minimumValue = Float(range.lowerBound)
-        slider.maximumValue = Float(range.upperBound)
-        slider.tintColor = .label
-        slider.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        slider.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        return slider
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: Track, context: Context) -> CGSize? {
-        CGSize(width: proposal.width ?? 100, height: 48)
-    }
-
-    func updateUIView(_ slider: Track, context: Context) {
-        slider.value = Float(value)
-        slider.accessibilityIdentifier = id
-        slider.accessibilityLabel = title
-        slider.accessibilityValue = reading
-        slider.editing = editing
-        slider.moved = { value = $0 }
-    }
-
-    final class Track: UISlider {
-        override var intrinsicContentSize: CGSize { CGSize(width: UIView.noIntrinsicMetric, height: 48) }
-        override var accessibilityFrame: CGRect {
-            get { UIAccessibility.convertToScreenCoordinates(bounds, in: self) }
-            set { super.accessibilityFrame = newValue }
-        }
-        var editing: ((Bool) -> Void)?
-        var moved: ((Double) -> Void)?
-
-        override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
-            editing?(true)
-            update(at: touch)
-            return true
-        }
-
-        override func continueTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
-            update(at: touch)
-            return true
-        }
-
-        override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
-            if let touch { update(at: touch) }
-            editing?(false)
-        }
-
-        override func cancelTracking(with event: UIEvent?) { editing?(false) }
-
-        override func accessibilityIncrement() { apply(floor(Double(value) * 3 + 0.000001) / 3 + 1.0 / 3.0) }
-        override func accessibilityDecrement() { apply(ceil(Double(value) * 3 - 0.000001) / 3 - 1.0 / 3.0) }
-
-        private func update(at touch: UITouch) {
-            let track = trackRect(forBounds: bounds)
-            let first = thumbRect(forBounds: bounds, trackRect: track, value: minimumValue).midX
-            let last = thumbRect(forBounds: bounds, trackRect: track, value: maximumValue).midX
-            guard abs(last - first) > 1 else { return }
-            let fraction = Double((touch.location(in: self).x - first) / (last - first))
-            apply(Double(minimumValue) + fraction * Double(maximumValue - minimumValue))
-        }
-
-        private func apply(_ proposed: Double) {
-            let value = min(max((proposed * 3).rounded() / 3, Double(minimumValue)), Double(maximumValue))
-            guard Float(value) != self.value else { return }
-            self.value = Float(value)
-            moved?(value)
-        }
-    }
-}
-
-private struct PadAdjustmentTray: View {
-    let session: OpenFrameSession
-    @Binding var control: Layer2Control
-    let side: Bool
-    let showEdit: () -> Void
-    private let controls: [Layer2Control] = [.brightness, .exposure, .contrast, .highlights, .shadows, .saturation, .temperature, .tint]
-    private var value: Double { session.shownAdjustments[control] }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            if side {
-                HStack {
-                    Text(control.title).font(.title3.weight(.semibold))
-                    Spacer()
-                    Text(control.text(value)).font(.title3.monospacedDigit())
-                }.padding(.horizontal, 18).padding(.top, 16)
-                slider
-                Divider().padding(.horizontal, 12)
-                ScrollView {
-                    VStack(spacing: 2) {
-                        ForEach(controls) { item in choice(item) }
-                    }.padding(8)
-                }
-            } else {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 4) { ForEach(controls) { item in choice(item) } }
-                        .padding(.horizontal, 8).padding(.top, 5)
-                }
-                .scrollIndicators(.hidden)
-                slider
-            }
-        }
-    }
-
-    private func choice(_ item: Layer2Control) -> some View {
-        Button { control = item } label: {
-            HStack(spacing: 8) {
-                if side { Image(systemName: symbol(item)).frame(width: 24) }
-                Text(item.title).font(.subheadline.weight(item == control ? .semibold : .regular))
-                if side {
-                    Spacer()
-                    let shown = session.shownAdjustments[item]
-                    Text(item.text(shown))
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(abs(shown - item.rest) > 0.0001 ? Theme.accent : Theme.secondaryText)
-                }
-            }
-            .padding(.horizontal, 12).frame(minHeight: 46)
-            .background(item == control ? Color.primary.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 12))
-            .contentShape(Rectangle())
-        }
-        .accessibilityIdentifier("ipad.editor.adjust." + item.rawValue)
-        .accessibilityAddTraits(control == item ? .isSelected : [])
-    }
-
-    private func symbol(_ item: Layer2Control) -> String {
-        switch item {
-        case .brightness: "sun.max"
-        case .exposure: "plusminus.circle"
-        case .contrast: "circle.lefthalf.filled"
-        case .highlights: "sun.max.fill"
-        case .shadows: "circle.bottomhalf.filled"
-        case .saturation: "drop.fill"
-        case .temperature: "thermometer.medium"
-        default: "eyedropper"
-        }
-    }
-
-    private var slider: some View {
-        PadEditSlider(session: session, control: control, id: "ipad.editor.slider." + control.rawValue,
-                      label: false, number: !side, showEdit: showEdit)
-            .id(control)
     }
 }
 #endif

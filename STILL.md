@@ -17,7 +17,7 @@ Claude 负责审查代码、编写任务单、做小幅修改，并将工作分�
 
 ## 名称与界面文案
 
-- App 在所有语言中的显示名称统一为 **Still**。中文名「定格」只出现在灯箱分享图的「Still ｜ 定格」中。保留现有 Bundle ID。
+- App 在所有语言中的显示名称统一为 **Still**。保留现有 Bundle ID。iPad 不提供观片台（Light Table）入口。
 - iPad 界面不显示「Mac」「macOS」「访达」「Capture One」或「SpektraLab」字样。设置页和导入、导出页的文案由 `pad_settings_words` 和 `pad_io_words` 检查。
 - 设置页「版本」下面一行的开源署名必须保留。
 

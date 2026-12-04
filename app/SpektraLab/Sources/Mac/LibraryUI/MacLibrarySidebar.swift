@@ -474,7 +474,12 @@ struct MacLibrarySidebar: View {
                 }
             }))
         }
-        groups.append(("developed", L("SpektraLab"), [
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let developedGroupTitle = L("Develop")
+        #else
+        let developedGroupTitle = L("SpektraLab")
+        #endif
+        groups.append(("developed", developedGroupTitle, [
             FacetRow(id: "developed", title: L("Opened in Develop"), count: f.developed, on: q.developedOnly) {
                 change { $0.developedOnly.toggle() }
             },
