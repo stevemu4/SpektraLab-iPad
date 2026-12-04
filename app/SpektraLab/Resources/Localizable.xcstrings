@@ -8231,28 +8231,6 @@
         }
       }
     },
-    "Colour {adjustment group}" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カラー"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "色彩"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "色彩"
-          }
-        }
-      }
-    },
     "Colour, %@" : {
       "localizations" : {
         "ja" : {
@@ -18759,28 +18737,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "光穿過底片又反射回來："
-          }
-        }
-      }
-    },
-    "Light {adjustment group}" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ライト"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "光效"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "光效"
           }
         }
       }

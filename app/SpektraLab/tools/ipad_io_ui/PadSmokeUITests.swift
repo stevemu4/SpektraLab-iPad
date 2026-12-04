@@ -285,6 +285,35 @@ final class PadSmokeUITests: XCTestCase {
         XCTAssertTrue(pair.waitForExistence(timeout: 10), app.debugDescription)
     }
 
+    func testLibraryPopoverAndEditTools() {
+        allPhotos()
+        tap(el("pad.library.sources"))
+        let views = app.popovers.firstMatch
+        XCTAssertTrue(views.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(views.frame.width, 300)
+        let all = views.buttons["全部照片"]
+        XCTAssertGreaterThanOrEqual(all.frame.height, 48)
+        shot("library-views")
+        tap(all)
+        openStocks(photographs.firstMatch)
+        let edit = el("ipad.editor.adjust")
+        XCTAssertEqual(edit.label, "编辑")
+        tap(edit)
+        let brightness = el("ipad.editor.adjust.tool.brightness")
+        let contrast = el("ipad.editor.adjust.tool.contrast")
+        XCTAssertTrue(brightness.isHittable && contrast.isHittable)
+        if !el("ipad.editor.slider.brightness").exists { tap(brightness) }
+        XCTAssertTrue(el("ipad.editor.slider.exposure").isHittable)
+        if !el("ipad.editor.slider.contrast").exists { tap(contrast) }
+        XCTAssertTrue(el("ipad.editor.slider.contrast").isHittable)
+        shot("edit-landscape")
+        XCUIDevice.shared.orientation = .portrait
+        if el("ipad.editor.slider.brightness").exists { tap(brightness) }
+        if el("ipad.editor.slider.contrast").exists { tap(contrast) }
+        XCTAssertTrue(brightness.isHittable && contrast.isHittable)
+        shot("edit-portrait")
+    }
+
     func testCompositeWhiteBalanceOpensSelectedLayer() {
         for (suffix, title, keys) in [(".spektrapair", "半格组", ["left", "right"]),
                                       (".spektradouble", "多重曝光", ["bottom", "top"])] {

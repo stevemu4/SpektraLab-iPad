@@ -2,7 +2,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The iPad library is a quiet contact sheet: views switch inline through a native pull-down menu,
+/// The iPad library is a quiet contact sheet: views switch in a popover anchored to the library title,
 /// leaving desktop folder trees and catalog management out of the browsing surface.
 struct PadLibraryWorkspace<Grid: View>: View {
     let store: any MacLibraryData
@@ -16,6 +16,7 @@ struct PadLibraryWorkspace<Grid: View>: View {
 
     @Environment(AppServices.self) private var model
     @Environment(FrameCatalog.self) private var library
+    @State private var choosingView = false
     @State private var countingTrash = false
     @State private var selecting = false
     @State private var searching = false
@@ -109,39 +110,7 @@ struct PadLibraryWorkspace<Grid: View>: View {
     }
 
     private var titleMenu: some View {
-        let userCollections = flatten(store.tree.user)
-        return Menu {
-            if let all = allImagesCollection {
-                Button { selectCore(.all) } label: {
-                    menuRowLabel(L("All Photos"), symbol: isAllPhotosView ? "checkmark" : "photo.on.rectangle", count: all.imageCount)
-                }
-                Button { selectCore(.edited) } label: {
-                    menuRowLabel(L("Edited Photos"), symbol: isEditedView ? "checkmark" : "slider.horizontal.3", count: editedCount)
-                }
-            }
-            if let trash = trashCollection {
-                Button { selectCore(.trash) } label: {
-                    menuRowLabel(L("Trash"), symbol: isTrashView ? "checkmark" : "trash", count: trash.imageCount)
-                }
-            }
-            if !userCollections.isEmpty {
-                Section(L("Albums")) {
-                    ForEach(userCollections) { collection in
-                        collectionMenuItem(collection)
-                    }
-                }
-            }
-            if store.sources.count > 1 {
-                Section(L("Catalogs")) {
-                    ForEach(store.sources) { source in
-                        Button { Task { await store.select(source: source.id) } } label: {
-                            let active = store.selectedSourceID == source.id
-                            Label(PadSettingsSources.title(source), systemImage: active ? "checkmark" : MacWords.symbol(source.kind))
-                        }
-                    }
-                }
-            }
-        } label: {
+        Button { choosingView = true } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(currentTitle)
@@ -167,32 +136,87 @@ struct PadLibraryWorkspace<Grid: View>: View {
             .frame(minWidth: 48, minHeight: 48, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .menuOrder(.fixed)
         .buttonStyle(.plain)
         .accessibilityIdentifier("pad.library.sources")
-    }
-
-    private func menuRowLabel(_ title: String, symbol: String, count: Int?) -> some View {
-        let label = if let count { "\(title)  (\(count.formatted()))" } else { title }
-        return Label(label, systemImage: symbol)
-    }
-
-    private func collectionMenuItem(_ collection: MacCollection) -> some View {
-        let selected = store.selectedCollectionID == collection.id && !store.query.developedOnly
-        return Button {
-            selecting = false
-            Task {
-                if store.query.developedOnly {
-                    var q = store.query
-                    q.developedOnly = false
-                    await store.apply(q)
-                }
-                await store.select(collection: collection.id)
+        .popover(isPresented: $choosingView, arrowEdge: .top) {
+            ViewThatFits(in: .vertical) {
+                collectionRows.fixedSize(horizontal: false, vertical: true)
+                ScrollView { collectionRows }
             }
-        } label: {
-            menuRowLabel(MacWords.title(collection), symbol: selected ? "checkmark" : MacWords.symbol(collection), count: collection.imageCount)
+            .frame(width: 328)
+            .frame(maxHeight: 450)
+            .fixedSize(horizontal: false, vertical: true)
+            .presentationCompactAdaptation(.popover)
         }
-        .disabled(!collection.isSupported)
+    }
+
+    private var collectionRows: some View {
+        let albums = flatten(store.tree.user)
+        return VStack(alignment: .leading, spacing: 0) {
+            if let all = allImagesCollection {
+                viewRow(L("All Photos"), symbol: "photo.on.rectangle", count: all.imageCount, selected: isAllPhotosView) { selectCore(.all) }
+                viewRow(L("Edited Photos"), symbol: "slider.horizontal.3", count: editedCount, selected: isEditedView) { selectCore(.edited) }
+            }
+            if let trash = trashCollection {
+                viewRow(L("Trash"), symbol: "trash", count: trash.imageCount, selected: isTrashView) { selectCore(.trash) }
+            }
+            if !albums.isEmpty {
+                groupTitle(L("Albums"))
+                ForEach(albums) { album in
+                    viewRow(MacWords.title(album), symbol: MacWords.symbol(album), count: album.imageCount,
+                            selected: store.selectedCollectionID == album.id && !store.query.developedOnly) {
+                        selecting = false
+                        Task {
+                            if store.query.developedOnly {
+                                var q = store.query
+                                q.developedOnly = false
+                                await store.apply(q)
+                            }
+                            await store.select(collection: album.id)
+                        }
+                    }
+                    .disabled(!album.isSupported)
+                }
+            }
+            if store.sources.count > 1 {
+                groupTitle(L("Catalogs"))
+                ForEach(store.sources) { source in
+                    viewRow(PadSettingsSources.title(source), symbol: MacWords.symbol(source.kind), count: nil,
+                            selected: store.selectedSourceID == source.id) { Task { await store.select(source: source.id) } }
+                }
+            }
+        }
+        .padding(10)
+    }
+
+    private func groupTitle(_ title: String) -> some View {
+        Text(title).font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary).padding(.horizontal, 12).padding(.top, 8)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func viewRow(_ title: String, symbol: String, count: Int?, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            choosingView = false
+            action()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).frame(width: 26)
+                Text(title).font(.title3.weight(.medium)).multilineTextAlignment(.leading)
+                Spacer(minLength: 4)
+                if let count { Text(count.formatted()).font(.body.monospacedDigit()).foregroundStyle(.secondary) }
+                Image(systemName: "checkmark").font(.body.bold()).opacity(selected ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(selected ? Color.accentColor.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 12))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(count.map { $0.formatted() } ?? "")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var tools: some View {

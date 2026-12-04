@@ -15,8 +15,6 @@ struct DevelopWorkspace: View {
     @State var touchMode: PadEditorTool = .film
     @State var touchFocused = false
     @State var touchFilmTab: PadFilmSubtab = .stocks
-    @State var touchAdjustTab: PadAdjustCategory = .light
-    @State var touchColourSubtab: PadColourSubtab = .basic
     @AppStorage("ipad.editor.histogramShown") var touchHistogramShown = false
     @State var touchStockBrowser = PadStockBrowser()
     @State var touchRailHeld = false

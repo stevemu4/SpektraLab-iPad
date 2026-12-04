@@ -83,8 +83,7 @@ extension DevelopWorkspace {
             case .format:
                 padFormatPanel
             case .adjust:
-                PadAdjustPanel(session: session, category: $touchAdjustTab, colourSubtab: $touchColourSubtab,
-                               state: $adjustState, side: side, showEdit: { original = false })
+                PadAdjustPanel(session: session, state: $adjustState, side: side, showEdit: { original = false })
             case .layers:
                 padLayersPanel
             }
@@ -226,7 +225,7 @@ extension DevelopWorkspace {
                         .offset(x: 14, y: 7)
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
-            dockTool(.adjust, title: L("Adjust"), icon: "slider.horizontal.3", opened: opened)
+            dockTool(.adjust, title: L("Edit"), icon: "slider.horizontal.3", opened: opened)
                 .overlay(alignment: .top) { PadEditedDot(session: session).offset(x: 14, y: 7) }
             dockTool(.layers, title: L("Layers"), icon: "square.3.layers.3d", opened: opened)
                 .overlay(alignment: .top) {
@@ -244,7 +243,9 @@ extension DevelopWorkspace {
             .disabled(cropAction == nil)
             .accessibilityIdentifier("ipad.editor.crop")
         }
-        .padding(4)
+        .buttonStyle(.plain)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
     }
 
     /// A second tap on the active tool folds its tray.
@@ -285,13 +286,17 @@ extension DevelopWorkspace {
     }
 
     private func dockLabel(_ title: String, _ symbol: String, selected: Bool) -> some View {
-        VStack(spacing: 3) {
-            Image(systemName: symbol).font(.system(size: 17, weight: selected ? .semibold : .medium))
-            Text(title).font(.footnote.weight(selected ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.8)
+        VStack(spacing: 4) {
+            Image(systemName: symbol)
+                .font(.system(size: 18, weight: .medium))
+                .frame(width: 48, height: 28)
+                .foregroundStyle(selected ? Theme.onSelection : Theme.secondaryText)
+                .background(selected ? Theme.selection : Color.clear, in: Capsule())
+            Text(title).font(.footnote.weight(selected ? .semibold : .medium))
+                .foregroundStyle(selected ? Theme.text : Theme.secondaryText)
+                .lineLimit(1).minimumScaleFactor(0.85)
         }
-        .frame(minWidth: 44, maxWidth: .infinity, minHeight: 52)
-        .foregroundStyle(selected ? Theme.onSelection : Theme.secondaryText)
-        .background(selected ? Theme.selection : Color.clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .frame(minWidth: 44, maxWidth: .infinity, minHeight: 50)
         .contentShape(Rectangle())
     }
 }
