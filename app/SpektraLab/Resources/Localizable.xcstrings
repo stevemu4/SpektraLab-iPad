@@ -21123,6 +21123,34 @@
         }
       }
     },
+    "No Film" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Film"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィルムなし"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无胶片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無底片"
+          }
+        }
+      }
+    },
     "No Paper" : {
       "localizations" : {
         "ja" : {
@@ -29277,28 +29305,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已略過：%@。"
-          }
-        }
-      }
-    },
-    "Slide film is scanned directly." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リバーサルフィルムは印画紙を使わずにスキャンします。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "反转片直接扫描，无需相纸。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正片直接掃描，無需相紙。"
           }
         }
       }

@@ -740,6 +740,10 @@ struct HalfFramePair: Codable, Equatable, Sendable {
     /// the pair has the one paper its film prints on (answer B6).
     static func look(from first: FrameEdit, keepFilmEdge: Bool = false, catalog: StockCatalog = .shared) -> FrameEdit {
         var e = first
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        // The composite has its own film even when its source was imported without one.
+        e.setAppliesFilm(true)
+        #endif
         e.params.load(film: first.params.filmStock, catalog: catalog, recommendingPaper: false)
         e.params.autoExposure = false
         e.params.exposureCompensationEV = 0

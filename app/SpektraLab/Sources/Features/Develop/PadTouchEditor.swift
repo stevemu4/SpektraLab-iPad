@@ -102,6 +102,10 @@ extension DevelopWorkspace {
             touchFocused = false
             touchRailHeld = false
             touchStockBrowser = PadStockBrowser()
+            if !frame.edit.appliesFilm {
+                touchMode = .film
+                touchFilmTab = .stocks
+            }
         }
         .onDisappear { touchRailHeld = false }
         .onChange(of: LayersStage.shared.arranging(frame.id)) { _, pick in
@@ -462,7 +466,7 @@ private struct PadEditorArrangement<Canvas: View, Panel: View, Tools: View>: Vie
     @ViewBuilder let canvas: () -> Canvas
     @ViewBuilder let panel: (Bool) -> Panel
     @ViewBuilder let tools: (Binding<Bool>) -> Tools
-    @AppStorage("ipad.editor.trayOpened") private var opened = true
+    @State private var opened = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -589,32 +593,13 @@ private struct PadFilmWorkspace: View {
                 .padding(3)
                 .background(Theme.card.opacity(0.75), in: Capsule())
 
-                if session.pair == nil {
-                    let applied = session.edit.appliesFilm
-                    Button {
-                        session.change { $0.setAppliesFilm(!applied) }
-                        showEdit()
-                    } label: {
-                        Image(systemName: applied ? "power.circle.fill" : "power.circle")
-                            .font(.system(size: 19, weight: .medium))
-                            .foregroundStyle(applied ? Theme.accent : Theme.secondaryText)
-                            .frame(width: 38, height: 38)
-                            .background(Theme.card.opacity(0.75), in: Circle())
-                            .contentShape(Circle())
-                    }
-                    .accessibilityLabel(L("Apply Film Emulation"))
-                    .accessibilityValue(applied ? L("On") : L("Off"))
-                    .accessibilityAddTraits(applied ? .isSelected : [])
-                    .accessibilityIdentifier("ipad.editor.emulation")
-                }
-
-                PadPrintBalanceButton(session: session, showEdit: showEdit)
+                if session.edit.appliesFilm { PadPrintBalanceButton(session: session, showEdit: showEdit) }
             }
             .padding(.horizontal, 12)
             .padding(.top, 10)
             .padding(.bottom, 6)
 
-            PadPrintBalanceFeedback(session: session)
+            if session.edit.appliesFilm { PadPrintBalanceFeedback(session: session) }
 
             switch tab {
             case .stocks:
@@ -781,7 +766,8 @@ private struct PadStockTray: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppServices.self) private var model
 
-    private var material: StockPreviewCard.Strip { browser.material }
+    private static let noFilmID = "ipad.editor.noFilm"
+    private var material: StockPreviewCard.Strip { session.edit.appliesFilm ? browser.material : .film }
     private var memory: StockShelfMemory { .shared }
     private var filmShelf: StockShelf { memory.shelf(.film, otherwise: browser.filmKind) }
     private var paperShelf: StockShelf { memory.shelf(.paper, otherwise: browser.paperKind) }
@@ -799,7 +785,10 @@ private struct PadStockTray: View {
     private var cards: [StockPreviewCard] { material == .film ? filteredFilmCards : filteredPaperCards }
     private var film: String { session.edit.params.filmStock }
     private var paper: String { StockPreviewRules.chosenPaper(session.edit.params) }
-    private var chosen: String { material == .film ? film : paper }
+    private var chosen: String {
+        guard session.edit.appliesFilm else { return Self.noFilmID }
+        return material == .film ? film : paper
+    }
 
     private var recent: [StockPreviewCard] {
         guard material == .film else { return [] }
@@ -813,6 +802,7 @@ private struct PadStockTray: View {
                 materialButton(.film, L("Film"), id: film, fallback: film)
                 materialButton(.paper, L("Paper"), id: paper,
                                fallback: strip.paperCards.first(where: { $0.stock == paper })?.shownName ?? (paper.isEmpty ? L("No Paper") : paper))
+                    .disabled(!session.edit.appliesFilm)
                 shelfMenu
             }
             .padding(.horizontal, 12)
@@ -824,12 +814,14 @@ private struct PadStockTray: View {
                 ScrollView(side ? .vertical : .horizontal) {
                     if side {
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 14) {
+                            noFilmCard
                             swatches
                         }
                         .scrollTargetLayout()
                         .padding(.horizontal, 14).padding(.vertical, 8)
                     } else {
                         LazyHStack(spacing: 10) {
+                            noFilmCard
                             if !recent.isEmpty {
                                 recentCards
                                 Divider().frame(height: 64)
@@ -840,6 +832,7 @@ private struct PadStockTray: View {
                         .padding(.horizontal, 12).padding(.vertical, 7)
                     }
                 }
+                .accessibilityIdentifier("ipad.editor.stockList")
                 .scrollPosition(id: viewport, anchor: .topLeading)
                 .scrollIndicators(side ? .automatic : .hidden)
                 .frame(height: side ? nil : 112)
@@ -869,9 +862,14 @@ private struct PadStockTray: View {
             if FeatureFlags.halfFramePair, let pair = session.pair {
                 exposureTargetPicker(pair)
             }
-            filmExposureRow
+            if session.edit.appliesFilm { filmExposureRow }
         }
-        .onChange(of: session.edit, initial: true) { _, edit in strip.edit = edit; refresh() }
+        .onChange(of: session.edit, initial: true) { _, edit in
+            var preview = edit
+            preview.setAppliesFilm(true)
+            strip.edit = preview
+            refresh()
+        }
         .onChange(of: visible) { _, _ in refresh() }
         .onChange(of: material) { _, _ in refresh() }
         .onChange(of: filmShelf) { _, _ in refresh() }
@@ -1006,9 +1004,9 @@ private struct PadStockTray: View {
     }
 
     private func materialButton(_ option: StockPreviewCard.Strip, _ title: String, id: String, fallback: String) -> some View {
-        let stock = StockCatalog.shared.stock(id)
+        let stock = session.edit.appliesFilm ? StockCatalog.shared.stock(id) : nil
         let heading = stock.map { title + Fmt.dot + $0.brand } ?? title
-        let detail = stock?.shortName ?? fallback
+        let detail = session.edit.appliesFilm ? (stock?.shortName ?? fallback) : (option == .film ? L("No Film") : "—")
         let selected = material == option
         return Button { browser.material = option } label: {
             VStack(alignment: .leading, spacing: 2) {
@@ -1053,8 +1051,9 @@ private struct PadStockTray: View {
 
     private func tapped(_ card: StockPreviewCard) {
         if card.strip == .film {
+            browser.material = .film
             let recent = PadRecentStocks.shared
-            if recent.list(frame.id).isEmpty { recent.note(film, on: frame.id) }
+            if session.edit.appliesFilm && recent.list(frame.id).isEmpty { recent.note(film, on: frame.id) }
             recent.note(card.stock, on: frame.id)
         }
         showEdit()
@@ -1072,10 +1071,6 @@ private struct PadStockTray: View {
 
     private func refresh() {
         guard active else { return }
-        guard session.edit.appliesFilm else {
-            StripClients.release(strip, by: client)
-            return
-        }
         let browseCards = cards.filter { serves($0) }
         let inScroll = Set(visible.values)
         let wanted = side ? inScroll.union(recent.map(\.slot)) : inScroll
@@ -1090,9 +1085,39 @@ private struct PadStockTray: View {
         StripClients.show(shown + nearby, on: strip, by: client)
     }
 
+    @ViewBuilder private var noFilmCard: some View {
+        if material == .film && !frame.isComposite {
+            let selected = !session.edit.appliesFilm
+            Button {
+                guard !selected else { return }
+                browser.material = .film
+                showEdit()
+                session.change { $0.setAppliesFilm(false) }
+            } label: {
+                VStack(alignment: .leading, spacing: 6) {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Theme.card)
+                        .aspectRatio(side ? 1.65 : 1.72, contentMode: .fit)
+                        .overlay { Image(systemName: "circle.slash").font(.title2).foregroundStyle(Theme.secondaryText) }
+                        .overlay { ring(selected, radius: 10) }
+                    Text(L("No Film"))
+                        .font(.footnote.weight(selected ? .bold : .medium))
+                        .foregroundStyle(selected ? Theme.text : Theme.secondaryText)
+                }
+                .frame(width: side ? nil : 107, alignment: .leading)
+                .frame(maxWidth: side ? .infinity : nil, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier(Self.noFilmID)
+            .id(Self.noFilmID)
+        }
+    }
+
     private var swatches: some View {
         ForEach(cards) { card in
-            let live = session.edit.appliesFilm && serves(card)
+            let live = serves(card)
             let selected = session.edit.appliesFilm && card.stock == chosen
             StockCardButton(session: session, strip: strip, card: card, selected: selected,
                             live: live, activateFilmOnPick: true, tapped: { tapped(card) }) { state, starred in
@@ -1108,7 +1133,7 @@ private struct PadStockTray: View {
         ForEach(recent) { card in
             let selected = session.edit.appliesFilm && card.stock == film
             StockCardButton(session: session, strip: strip, card: card, selected: selected,
-                            live: session.edit.appliesFilm, activateFilmOnPick: true,
+                            live: true, activateFilmOnPick: true,
                             accessibilityID: "ipad.editor.recent." + card.stock, tapped: { tapped(card) }) { state, _ in
                 VStack(alignment: .leading, spacing: 4) {
                     picture(card, state: state)

@@ -74,6 +74,7 @@ final class PadSmokeUITests: XCTestCase {
 
     func test1Photos() {
         start()
+        let previous = Set(cells.allElementsBoundByIndex.map(\.label))
         let n = cells.count
         photos(); shot("import-photos")
         tap(el("pad.import.options"))
@@ -89,6 +90,15 @@ final class PadSmokeUITests: XCTestCase {
         tap(el("mac.import.go"))
         XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 40), app.debugDescription)
         XCTAssertEqual(cells.count, n + 3, app.debugDescription)
+        guard let imported = cells.allElementsBoundByIndex.first(where: { !previous.contains($0.label) }) else {
+            return XCTFail("No new fixture photo in the library")
+        }
+        imported.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
+        let none = el("ipad.editor.noFilm")
+        XCTAssertTrue(none.waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(none.isSelected)
+        XCTAssertFalse(el("ipad.editor.paper").isEnabled)
+        tap(el("ipad.editor.back"))
     }
 
     func test2Export() {
@@ -285,6 +295,45 @@ final class PadSmokeUITests: XCTestCase {
         XCTAssertTrue(pair.waitForExistence(timeout: 10), app.debugDescription)
     }
 
+    func testChooseFilmWithoutSwitch() {
+        allPhotos()
+        let photo = photographs.firstMatch
+        openStocks(photo)
+        let none = el("ipad.editor.noFilm")
+        let paper = el("ipad.editor.paper")
+        let film = el("ipad.editor.filmMaterial")
+        let stock = el("stock-preview.film:cinestill_800t")
+        // The touch suite may already have edited this frame. Start this round trip at No Film.
+        if !none.isHittable {
+            let scroll = app.scrollViews["ipad.editor.stockList"]
+            for _ in 0..<12 where !none.isHittable { scroll.swipeDown() }
+        }
+        tap(none)
+        XCTAssertTrue(none.isSelected)
+        XCTAssertFalse(paper.isEnabled)
+        XCTAssertFalse(el("ipad.editor.emulation").exists)
+        tap(stock)
+        XCTAssertEqual(film.value as? String, "800T")
+        XCTAssertTrue(paper.isEnabled)
+        let paperName = paper.value as? String
+        XCTAssertFalse((paperName ?? "").isEmpty)
+        tap(none)
+        XCTAssertTrue(none.isSelected)
+        tap(el("ipad.editor.undo"))
+        XCTAssertEqual(film.value as? String, "800T")
+        XCTAssertEqual(paper.value as? String, paperName)
+        tap(el("ipad.editor.back"))
+        openStocks(photo)
+        XCTAssertEqual(film.value as? String, "800T")
+        XCTAssertEqual(paper.value as? String, paperName)
+        XCUIDevice.shared.orientation = .portrait
+        tap(none)
+        XCTAssertTrue(none.isSelected)
+        XCTAssertFalse(paper.isEnabled)
+        XCTAssertTrue(stock.isHittable)
+        shot("no-film-portrait")
+    }
+
     func testLibraryPopoverAndEditTools() {
         allPhotos()
         tap(el("pad.library.sources"))
@@ -335,7 +384,7 @@ final class PadSmokeUITests: XCTestCase {
         allPhotos()
         openStocks(photographs.firstMatch)
         let film = el("ipad.editor.filmMaterial")
-        XCTAssertTrue(film.label.contains("·"), film.label)
+        XCTAssertTrue(film.label.contains("·") || film.value as? String == "无胶片", film.debugDescription)
         tap(el("ipad.editor.layers"))
         for key in ["brush", "linear", "radial", "eraser"] {
             let item = el("layers.tool." + key)
