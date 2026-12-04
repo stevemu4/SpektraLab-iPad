@@ -212,9 +212,7 @@ struct MaskToolRow: View {
             HStack(spacing: 4) {
                 ForEach(MaskTool.allCases, id: \.self) { slot($0) }
             }
-            if tools.lit?.isBrush == true {
-                MaskToolPill(session: session, longEdge: longEdge)
-            }
+            MaskToolPill(session: session, longEdge: longEdge)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 3)

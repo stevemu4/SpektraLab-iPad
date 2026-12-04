@@ -125,7 +125,7 @@ def main():
         test("single", "test1Photos", "test2Export")
         verify_single(args.device, docs)
         test("panels", "test2bBatch", "test3Files")
-        test("touch", "testTouchMaskToolsAndHistogramBounds", "testPairExposureKeepsItsTarget")
+        test("touch", "testTouchMaskToolsAndHistogramBounds", "testPairExposureKeepsItsTarget", "testCompositeWhiteBalanceOpensSelectedLayer")
         test("stop", "test5Stop")
         verify_stop(docs)
         test("progress", "test6Progress")

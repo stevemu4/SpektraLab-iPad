@@ -246,7 +246,7 @@ struct DevelopWorkspace: View {
             case .filmAndPaper:
                 if let stockStrip {
                     StockPreviewPanel(session: session, strip: stockStrip, compact: compact, crop: nil,
-                                      decode: decodeSection, status: developStatusFoot,
+                                      decode: decodeSection(), status: developStatusFoot,
                                       foldable: true)
                 } else {
                     FilmPanel(session: session, pro: false, includesPaper: true, cardsOpenOn: opening.cardsOpenOn)
@@ -289,9 +289,10 @@ struct DevelopWorkspace: View {
     }
 
     /// Film & Paper's Decode, under the strips: its parts' resets are the page's own.
-    var decodeSection: DecodeSection {
+    func decodeSection(openWhiteBalanceLayer: @escaping () -> Void = {}) -> DecodeSection {
         DecodeSection(session: session, frame: frame, cameraWhiteBalance: cameraWhiteBalance, tool: $session.pageNavigation.decodeTool,
-                      moved: { changesAnything($0) }, reset: { resetScopes([$0]) }, stacked: true)
+                      moved: { changesAnything($0) }, reset: { resetScopes([$0]) }, stacked: true,
+                      openWhiteBalanceLayer: openWhiteBalanceLayer)
     }
 
     /// What Film & Paper's ↺ puts back: the whole of Decode — Film Exposure, the white balance, the

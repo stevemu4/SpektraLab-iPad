@@ -76,7 +76,9 @@ extension DevelopWorkspace {
             switch touchMode {
             case .film:
                 PadFilmWorkspace(session: session, frame: frame, strip: stockStrip, tab: $touchFilmTab,
-                                 browser: touchStockBrowser, side: side, decode: decodeSection,
+                                 browser: touchStockBrowser, side: side, decode: decodeSection {
+                                     touchMode = .layers
+                                 },
                                  showEdit: { original = false })
             case .format:
                 padFormatPanel
@@ -859,6 +861,9 @@ private struct PadStockTray: View {
             }
 
             Divider().padding(.horizontal, 12)
+            if FeatureFlags.halfFramePair, let pair = session.pair {
+                exposureTargetPicker(pair)
+            }
             filmExposureRow
         }
         .onChange(of: session.edit, initial: true) { _, edit in strip.edit = edit; refresh() }
@@ -911,6 +916,19 @@ private struct PadStockTray: View {
         .accessibilityIdentifier("ipad.editor.stockShelf")
     }
 
+    private func exposureTargetPicker(_ pair: HalfFramePair) -> some View {
+        let targets = HalfFramePair.Layer.allCases.filter { $0 == .film || pair.pickedSide($0) != nil }
+        return SegmentedSwitch(options: targets,
+                               selection: Binding(get: { targets.contains(session.layer) ? session.layer : .film },
+                                                  set: { session.pick($0) }),
+                               title: { $0 == .film ? L("both frames") : pair.title($0) },
+                               height: 44, track: Theme.card)
+        .padding(.horizontal, 12)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L("Film Exposure"))
+        .accessibilityIdentifier("ipad.editor.film.exposure.target")
+    }
+
     private var filmExposureBinding: Binding<Double> {
         let pair = FeatureFlags.halfFramePair ? session.pair : nil
         if let side = pair?.pickedSide(session.layer), pair != nil {
@@ -950,7 +968,6 @@ private struct PadStockTray: View {
                 rest: 0,
                 step: 0.1,
                 text: { Fmt.signed($0) + " EV" },
-                sub: exposureTarget,
                 detentAtRest: true,
                 labelWidth: 74,
                 fieldWidth: 72,

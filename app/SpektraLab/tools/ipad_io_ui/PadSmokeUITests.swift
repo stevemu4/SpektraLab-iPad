@@ -214,28 +214,44 @@ final class PadSmokeUITests: XCTestCase {
         tap(stocks)
     }
 
-    func testPairExposureKeepsItsTarget() {
+    private var photographs: XCUIElementQuery {
+        cells.matching(NSPredicate(format: "NOT (label ENDSWITH[c] %@ OR label ENDSWITH[c] %@)", ".spektrapair", ".spektradouble"))
+    }
+
+    private func openComposite(suffix: String, menuTitle: String) -> XCUIElement {
         allPhotos()
-        let pair = cells.matching(NSPredicate(format: "label ENDSWITH[c] %@", ".spektrapair")).firstMatch
-        if !pair.exists {
+        let piece = cells.matching(NSPredicate(format: "label ENDSWITH[c] %@", suffix)).firstMatch
+        if !piece.exists {
             tap(el("pad.library.select"))
-            tap(cells.element(boundBy: 0))
-            tap(cells.element(boundBy: 1))
+            tap(photographs.element(boundBy: 0))
+            tap(photographs.element(boundBy: 1))
             tap(el("pad.library.selectionMore"))
-            tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "半格组")).firstMatch)
-            XCTAssertTrue(pair.waitForExistence(timeout: 20))
-            tap(el("pad.library.select"))
+            tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", menuTitle)).firstMatch)
+            XCTAssertTrue(piece.waitForExistence(timeout: 20))
+            if el("pad.library.select").label == "完成" { tap(el("pad.library.select")) }
         }
-        openStocks(pair)
+        openStocks(piece)
+        return piece
+    }
+
+    func testPairExposureKeepsItsTarget() {
+        let pair = openComposite(suffix: ".spektrapair", menuTitle: "半格组")
         let exposure = el("ipad.editor.film.exposure")
         let reset = el("ipad.editor.film.exposure.reset")
         let field = exposure.textFields.firstMatch
-        func pick(_ half: String) {
-            tap(el("ipad.editor.layers"))
-            tap(el("layers.row." + half))
-            tap(el("ipad.editor.film"))
+        let targets = el("ipad.editor.film.exposure.target").buttons
+        func pick(_ index: Int) {
+            let item = targets.element(boundBy: index)
+            tap(item)
+            XCTAssertTrue(item.wait(for: \.isSelected, toEqual: true, timeout: 3), "Tapped \(item.label), slider reads \(exposure.label)")
+            XCTAssertTrue(exposure.label.contains(item.label), exposure.label)
         }
-        pick("left")
+        XCTAssertEqual(targets.count, 3)
+        pick(0)
+        let bothEV = field.value as? String
+        pick(2)
+        let otherEV = field.value as? String
+        pick(1)
         if reset.isEnabled { tap(reset) }
         let zero = field.value as? String
         let target = exposure.label
@@ -246,9 +262,12 @@ final class PadSmokeUITests: XCTestCase {
         let moved = field.value as? String
         XCTAssertNotNil(moved)
         XCTAssertNotEqual(moved, zero)
-        pick("right")
+        pick(0)
+        XCTAssertEqual(field.value as? String, bothEV)
+        pick(2)
+        XCTAssertEqual(field.value as? String, otherEV)
         XCTAssertNotEqual(exposure.label, target)
-        pick("left")
+        pick(1)
         XCTAssertEqual(exposure.label, target)
         XCTAssertEqual(field.value as? String, moved)
         tap(el("ipad.editor.undo"))
@@ -256,15 +275,36 @@ final class PadSmokeUITests: XCTestCase {
         tap(el("ipad.editor.redo"))
         XCTAssertEqual(field.value as? String, moved)
         shot("half-frame-exposure")
+        XCUIDevice.shared.orientation = .portrait
+        pick(2)
+        XCTAssertEqual(field.value as? String, otherEV)
+        shot("half-frame-exposure-portrait")
         tap(el("ipad.editor.back"))
         tap(el("pad.library.sources"))
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "已修改照片")).firstMatch)
         XCTAssertTrue(pair.waitForExistence(timeout: 10), app.debugDescription)
     }
 
+    func testCompositeWhiteBalanceOpensSelectedLayer() {
+        for (suffix, title, keys) in [(".spektrapair", "半格组", ["left", "right"]),
+                                      (".spektradouble", "多重曝光", ["bottom", "top"])] {
+            _ = openComposite(suffix: suffix, menuTitle: title)
+            for key in [keys[0], keys[0], keys[1]] {
+                tap(el("ipad.editor.film.tab.develop"))
+                tap(el("layers.wb." + key))
+                XCTAssertTrue(el("ipad.editor.layers").isSelected)
+                XCTAssertTrue(el("layers.page." + key).exists)
+                XCTAssertTrue(el("layers.page.wb").exists)
+                if key == keys[1] { shot("white-balance-layer-" + key) }
+                tap(el("ipad.editor.film"))
+            }
+            tap(el("ipad.editor.back"))
+        }
+    }
+
     func testTouchMaskToolsAndHistogramBounds() {
         allPhotos()
-        openStocks(cells.matching(NSPredicate(format: "NOT (label ENDSWITH[c] %@)", ".spektrapair")).firstMatch)
+        openStocks(photographs.firstMatch)
         let film = el("ipad.editor.filmMaterial")
         XCTAssertTrue(film.label.contains("·"), film.label)
         tap(el("ipad.editor.layers"))
@@ -276,12 +316,25 @@ final class PadSmokeUITests: XCTestCase {
         }
         tap(el("layers.tool.brush"))
         XCTAssertTrue(el("layers.tool.pill").isHittable)
-        tap(el("layers.tool.linear"))
-        XCTAssertFalse(el("layers.tool.pill").exists)
+        let pill = el("layers.tool.pill")
+        for tool in ["radial", "linear"] {
+            tap(el("layers.tool." + tool))
+            XCTAssertFalse(pill.exists)
+        }
+        let canvas = el("ipad.editor.canvas")
+        let begin = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.45))
+        begin.press(forDuration: 0.2, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.58, dy: 0.58)))
+        for (join, tool) in [("减去", "线性渐变"), ("相交", "径向渐变")] {
+            tap(el("layers.combine"))
+            let menu = app.popovers.firstMatch
+            tap(menu.buttons[join])
+            tap(menu.buttons[tool])
+            XCTAssertTrue(pill.waitForExistence(timeout: 3), "Missing \(join) · \(tool)")
+            XCTAssertTrue(pill.label.contains(join) && pill.label.contains(tool), pill.label)
+        }
         shot("mask-tools-landscape")
         let card = el("ipad.editor.histogram.card")
         if !card.exists { tap(el("ipad.editor.histogram")) }
-        let canvas = el("ipad.editor.canvas")
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             XCUIDevice.shared.orientation = orientation
             XCTAssertTrue(card.waitForExistence(timeout: 8))

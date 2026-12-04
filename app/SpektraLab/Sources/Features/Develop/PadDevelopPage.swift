@@ -503,7 +503,7 @@ extension DevelopWorkspace {
             // so at rest both strips and Decode's shortest part are on screen where the room holds them.
             ScrollView(.vertical) {
                 StockPreviewPanel(session: session, strip: stockStrip, compact: compact, crop: nil,
-                                  decode: decodeSection, status: nil, foldable: true, room: room, width: width)
+                                  decode: decodeSection(), status: nil, foldable: true, room: room, width: width)
                     .frame(maxWidth: .infinity, alignment: .top)
             }
             .scrollIndicators(.hidden)

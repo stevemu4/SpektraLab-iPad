@@ -51,6 +51,7 @@ struct DecodeSection: View {
     let reset: (PageResetScope) -> Void
     /// A wide window's: the three parts one after another under a title line that folds them.
     var stacked = false
+    var openWhiteBalanceLayer: () -> Void = {}
     @State private var channel = CurveChannel.rgb
     private var prefs: DevelopPanelPrefs { .shared }
 
@@ -108,7 +109,7 @@ struct DecodeSection: View {
                         }
                         .padding(.leading, FoldHeader<EmptyView, EmptyView>.titleInset).padding(.trailing, 16)
                         .frame(height: Self.partHeader)
-                        LayerWhiteBalanceLinks(session: session)
+                        LayerWhiteBalanceLinks(session: session, openLayer: openWhiteBalanceLayer)
                     } else {
                     // Each part's name under Decode's own (`FoldHeader.titleInset`), its controls Edit's 22 pt.
                     HStack(spacing: 6) {
