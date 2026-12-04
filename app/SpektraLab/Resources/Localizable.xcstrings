@@ -5079,28 +5079,6 @@
         }
       }
     },
-    "Apple RAW decoding. Film and paper are off." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple の RAW デコードを使用します。フィルムと印画紙の効果はオフです。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用苹果 RAW 解码，胶片和相纸效果已关闭。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 Apple RAW 解碼，底片與相紙效果已關閉。"
-          }
-        }
-      }
-    },
     "Applies only to Develop, Edit and Crop." : {
       "localizations" : {
         "ja" : {
@@ -13233,28 +13211,6 @@
         }
       }
     },
-    "Film Simulation" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フィルムシミュレーション"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "胶片模拟"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "底片模擬"
-          }
-        }
-      }
-    },
     "Film and paper" : {
       "localizations" : {
         "ja" : {
@@ -13273,28 +13229,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "底片和相紙"
-          }
-        }
-      }
-    },
-    "Film and paper are off." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フィルムと印画紙の効果はオフです。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "胶片和相纸效果已关闭。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "底片與相紙效果已關閉。"
           }
         }
       }
@@ -15979,28 +15913,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "來自較新版本的歷史"
-          }
-        }
-      }
-    },
-    "Hold for Original" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "長押しで元画像"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按住看原片"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按住看原圖"
           }
         }
       }
@@ -23489,28 +23401,6 @@
         }
       }
     },
-    "Original Preview" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "元画像プレビュー"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "原片预览"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "原圖預覽"
-          }
-        }
-      }
-    },
     "Original and developed, split" : {
       "localizations" : {
         "ja" : {
@@ -25751,28 +25641,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "品質"
-          }
-        }
-      }
-    },
-    "RAW Editing" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "RAW 編集"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "RAW 编辑"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "RAW 編輯"
           }
         }
       }
@@ -30197,28 +30065,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分界"
-          }
-        }
-      }
-    },
-    "Split Compare" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分割比較"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分屏对比"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分割對照"
           }
         }
       }
