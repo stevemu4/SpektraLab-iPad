@@ -46,6 +46,25 @@ extension CatalogSourcesStore {
         return pairsFolder.appending(path: name + "." + HalfFramePair.fileExtension)
     }
 
+    /// Catalogs store recipe references as absolute paths. An iPad app update can move
+    /// the container; only accept a recovered recipe from the app's own recipe folder.
+    nonisolated static func resolvedRecipeURL(_ url: URL) -> URL {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let folder: URL
+        switch url.pathExtension {
+        case HalfFramePair.fileExtension: folder = pairsFolder
+        case DoubleExposure.fileExtension: folder = doublesFolder
+        default: return url
+        }
+        let restored = PadContainerPath.restored(url)
+        if restored != url,
+           restored.deletingLastPathComponent().standardizedFileURL.path == folder.standardizedFileURL.path {
+            return restored
+        }
+        #endif
+        return url
+    }
+
     /// The pair kept or changed (`AppServices.keepPair`, `changePair`): its file written again, and its row
     /// added if it has none yet. A library kept nowhere (the snapshot harness, the drawings') has no files.
     func pairKept(_ id: LibraryFrame.ID) {
@@ -69,7 +88,7 @@ extension CatalogSourcesStore {
         var drop: [PairRecord.Placed] = []
         for f in pairs {
             let placed = record.placed.removeValue(forKey: f.id.uuidString)
-            let url = placed.map { URL(fileURLWithPath: $0.path) } ?? Self.pairFile(f)
+            let url = placed.map(\.recipeURL) ?? Self.pairFile(f)
             try? FileManager.default.removeItem(at: url)
             if let placed { drop.append(placed) }
         }
@@ -90,7 +109,7 @@ extension CatalogSourcesStore {
         let orphans = record.placed.filter { !ids.contains($0.key) }
         if !orphans.isEmpty {
             for (key, placed) in orphans {
-                try? FileManager.default.removeItem(atPath: placed.path)
+                try? FileManager.default.removeItem(at: placed.recipeURL)
                 record.placed[key] = nil
             }
             Self.write(record)
@@ -217,6 +236,7 @@ extension CatalogSourcesStore {
             var image: String
             /// The pair's file the row points at.
             var path: String
+            var recipeURL: URL { CatalogSourcesStore.resolvedRecipeURL(URL(fileURLWithPath: path)) }
         }
         var version = 1
         /// By the pair's id.

@@ -55,7 +55,7 @@ extension CatalogSourcesStore {
         var drop: [PairRecord.Placed] = []
         for f in doubles {
             let placed = record.placed.removeValue(forKey: f.id.uuidString)
-            try? FileManager.default.removeItem(at: placed.map { URL(fileURLWithPath: $0.path) } ?? Self.doubleFile(f))
+            try? FileManager.default.removeItem(at: placed.map(\.recipeURL) ?? Self.doubleFile(f))
             if let placed { drop.append(placed) }
         }
         Self.writeDoubleRecord(record)
@@ -73,7 +73,7 @@ extension CatalogSourcesStore {
         let orphans = record.placed.filter { !ids.contains($0.key) }
         if !orphans.isEmpty {
             for (key, placed) in orphans {
-                try? FileManager.default.removeItem(atPath: placed.path)
+                try? FileManager.default.removeItem(at: placed.recipeURL)
                 record.placed[key] = nil
             }
             Self.writeDoubleRecord(record)

@@ -599,7 +599,8 @@ final class CatalogSourcesStore: MacLibraryData {
     /// One cell: the image's, with the variant's own rating, label and frame. `many`: the image has more than one, and
     /// the cell's id names its variant.
     private func row(_ i: LibraryImage, variant v: LibraryVariant?, number: Int, source s: MacSource, many: Bool) -> MacImage {
-        let url = i.url
+        let storedURL = i.url
+        let url = Self.resolvedRecipeURL(storedURL)
         return MacImage(
             id: .init(source: s.id, image: i.uuid, variant: many ? v?.uuid : nil), url: url, fileName: i.fileName,
             kind: MacImage.FileKind(rawValue: i.kind) ?? .other, capturedLocal: i.capturedLocal,
@@ -608,7 +609,7 @@ final class CatalogSourcesStore: MacLibraryData {
             cameraMake: i.camera?.make, cameraModel: i.camera?.model, lens: i.camera?.lens,
             exposure: Self.exposureText(i.exposure),
             pixelSize: i.width.flatMap { w in i.height.map { PixelSize(width: w, height: $0) } },
-            isOffline: i.exists == false, isTrashed: i.trashed, isRemoved: i.originState == "removed",
+            isOffline: i.exists == false && url == storedURL, isTrashed: i.trashed, isRemoved: i.originState == "removed",
             fromCaptureOne: i.isCaptureOne, primaryVariant: i.variants.first?.uuid, variantCount: max(1, i.variants.count),
             variant: v?.uuid, variantNumber: number,
             develop: developInfo(path: url.path, variant: v?.uuid, primary: number == 1))
@@ -653,6 +654,17 @@ final class CatalogSourcesStore: MacLibraryData {
             index[f.variant.map { Self.variantKey(k, $0) } ?? k] = f.id
             paths.insert(k)
         }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        // The helper still indexes a referenced recipe by its original path. Include that
+        // spelling when asking which edited images belong to the current catalog.
+        if frames.contains(where: \.isComposite) {
+            for record in [Self.readPairRecord(), Self.readDoubleRecord()] {
+                for (id, placed) in record.placed where index[keyed(placed.recipeURL.path)]?.uuidString == id {
+                    paths.insert(keyed(placed.path))
+                }
+            }
+        }
+        #endif
         frameIndex = index
         framedPaths = paths
         frameIndexCount = frames.count
