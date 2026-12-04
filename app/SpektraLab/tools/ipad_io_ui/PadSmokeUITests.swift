@@ -285,6 +285,37 @@ final class PadSmokeUITests: XCTestCase {
         XCTAssertTrue(pair.waitForExistence(timeout: 10), app.debugDescription)
     }
 
+    func testFilmSwitchAndOriginalPreview() {
+        allPhotos()
+        let raw = photographs.matching(NSPredicate(format: "label ENDSWITH[c] %@", ".nef")).firstMatch
+        let testingRAW = raw.exists
+        openStocks(testingRAW ? raw : photographs.firstMatch)
+        let film = app.switches["ipad.editor.emulation"]
+        let compare = el("ipad.editor.compare")
+        XCTAssertTrue(film.waitForExistence(timeout: 5))
+        XCTAssertEqual(film.label, "胶片模拟")
+        let initiallyOn = film.value as? String == "1"
+        if initiallyOn { tap(film) }
+        XCTAssertEqual(film.value as? String, "0")
+        XCTAssertFalse(el("ipad.editor.stockShelf").exists)
+        if testingRAW { XCTAssertTrue(app.staticTexts["RAW 编辑"].exists) }
+        XCTAssertEqual(compare.label, "分屏对比")
+        tap(compare)
+        XCTAssertTrue(compare.isSelected)
+        tap(compare)
+        compare.press(forDuration: 0.6)
+        XCTAssertFalse(compare.isSelected)
+        XCTAssertEqual(film.value as? String, "0")
+        shot("film-off-landscape")
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(film.isHittable && compare.isHittable)
+        shot("film-off-portrait")
+        tap(film)
+        XCTAssertTrue(el("ipad.editor.stockShelf").waitForExistence(timeout: 5))
+        shot("film-on-portrait")
+        if !initiallyOn { tap(film) }
+    }
+
     func testLibraryPopoverAndEditTools() {
         allPhotos()
         tap(el("pad.library.sources"))

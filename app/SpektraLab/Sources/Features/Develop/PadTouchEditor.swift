@@ -23,7 +23,7 @@ extension DevelopWorkspace {
         return PadEditorArrangement(mode: touchMode, filmTab: touchFilmTab, focused: touchFocused) {
             GeometryReader { geo in
                 let fitted = min(geo.size.width, geo.size.height * max(aspect, 0.05))
-                let hasGutter = (geo.size.width - fitted) / 2 >= 80
+                let hasGutter = (geo.size.width - fitted) / 2 >= 108
                 let bottomRail = !touchFocused && !hasGutter
                 VStack(spacing: 0) {
                     OwnReads { canvas(cropping: nil, arranging: LayersStage.shared.arranging(frame.id)) }
@@ -334,11 +334,15 @@ private struct PadThumbRail: View {
 
     private var compareButton: some View {
         let lit = comparing || original || holding
-        let title = original ? L("Original", as: "the picture") : L("Compare")
+        let title = original || holding ? L("Original Preview") : L("Split Compare")
         return ZStack {
             VStack(spacing: 3) {
                 Image(systemName: "rectangle.lefthalf.inset.filled").font(.system(size: 20, weight: .medium))
                 Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                if !original && !holding {
+                    Text(L("Hold for Original")).font(.caption2)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                }
             }
             .foregroundStyle(lit ? Theme.onSelection : Theme.text)
             .accessibilityHidden(true)
@@ -348,7 +352,7 @@ private struct PadThumbRail: View {
                 original.toggle()
             })
         }
-        .frame(width: 60, height: vertical ? 56 : 48)
+        .frame(width: 88, height: vertical ? 68 : 60)
         .background(lit ? Theme.selection : Color.primary.opacity(0.08), in: Capsule())
     }
 
@@ -589,36 +593,52 @@ private struct PadFilmWorkspace: View {
                 .padding(3)
                 .background(Theme.card.opacity(0.75), in: Capsule())
 
-                if session.pair == nil {
-                    let applied = session.edit.appliesFilm
-                    Button {
-                        session.change { $0.setAppliesFilm(!applied) }
-                        showEdit()
-                    } label: {
-                        Image(systemName: applied ? "power.circle.fill" : "power.circle")
-                            .font(.system(size: 19, weight: .medium))
-                            .foregroundStyle(applied ? Theme.accent : Theme.secondaryText)
-                            .frame(width: 38, height: 38)
-                            .background(Theme.card.opacity(0.75), in: Circle())
-                            .contentShape(Circle())
-                    }
-                    .accessibilityLabel(L("Apply Film Emulation"))
-                    .accessibilityValue(applied ? L("On") : L("Off"))
-                    .accessibilityAddTraits(applied ? .isSelected : [])
-                    .accessibilityIdentifier("ipad.editor.emulation")
-                }
-
                 PadPrintBalanceButton(session: session, showEdit: showEdit)
             }
             .padding(.horizontal, 12)
             .padding(.top, 10)
             .padding(.bottom, 6)
 
+            if session.pair == nil {
+                let appliesFilm = Binding(get: { session.edit.appliesFilm }, set: { enabled in
+                    session.change { $0.setAppliesFilm(enabled) }
+                    showEdit()
+                })
+                HStack(spacing: 0) {
+                    Button { appliesFilm.wrappedValue.toggle() } label: {
+                        Text(L("Film Simulation")).font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHidden(true)
+                    Toggle(L("Film Simulation"), isOn: appliesFilm)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .tint(Theme.accent)
+                        .accessibilityIdentifier("ipad.editor.emulation")
+                }
+                .padding(.horizontal, 14)
+            }
+
             PadPrintBalanceFeedback(session: session)
 
             switch tab {
             case .stocks:
-                if let strip {
+                if session.pair == nil && !session.edit.appliesFilm {
+                    VStack(alignment: .leading, spacing: 5) {
+                        if frame.isRAW && !frame.isComposite {
+                            Text(L("RAW Editing")).font(.headline)
+                            Text(L("Apple RAW decoding. Film and paper are off."))
+                                .font(.subheadline).foregroundStyle(Theme.secondaryText)
+                        } else {
+                            Text(L("Film and paper are off.")).font(.subheadline)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .accessibilityIdentifier("ipad.editor.film.off")
+                } else if let strip {
                     PadStockTray(session: session, strip: strip, frame: frame, browser: browser,
                                  side: side, showEdit: showEdit)
                         .id(frame.id.uuidString + (side ? ".grid" : ".strip"))
