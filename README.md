@@ -1,4 +1,6 @@
-# SpektraLab
+# Still · SpektraLab iPad
+
+iPad 工程在 `app/SpektraLab/`。Build 17 评审版本位于 `ui/ipad-touch-review-20261204`。下文为上游 SpektraLab 的引擎与构建说明。 [历史改动说明](./CHANGELOG.md)
 
 **English** · [简体中文](README.zh-CN.md) · [spektralab.app](https://spektralab.app)
 
