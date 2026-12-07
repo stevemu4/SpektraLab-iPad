@@ -14,7 +14,7 @@ struct DevelopWorkspace: View {
     #if !targetEnvironment(macCatalyst)
     @State var touchMode: PadEditorTool = .film
     @State var touchFocused = false
-    @State var touchAdvanced: PadAdvancedTool = .layers
+    @State var touchAdvanced: PadAdvancedTool?
     @State var touchAdjustment: Layer2Control = .exposure
     @State var touchStockBrowser = PadStockBrowser()
     @State var touchRailHeld = false

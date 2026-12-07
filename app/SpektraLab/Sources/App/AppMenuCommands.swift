@@ -30,11 +30,13 @@ struct AppMenuCommands: Commands {
                 model.router.dismissCover()
                 model.router.home()
             }
+        #if targetEnvironment(macCatalyst)
             Button(L("Light Table")) {
                 guard model.router.path.last != .lightTable, model.router.cover == nil else { return }
                 model.router.open(.lightTable)
             }
             .keyboardShortcut("l", modifiers: [.command, .shift])
+        #endif
             Divider()
             Button(L("Back")) { if model.router.cover == nil, model.router.sheets.isEmpty { model.router.back() } }
                 .keyboardShortcut("[", modifiers: .command)

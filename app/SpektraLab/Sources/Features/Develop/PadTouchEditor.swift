@@ -10,21 +10,46 @@ enum PadAdvancedTool: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .layers: L("Layers")
-        case .format: DevelopStep.format.title
+        case .layers: L("Layers and Masks")
+        case .format: L("Format and Film Edge")
         case .decode: L("Decode")
         case .darkroom: L("Darkroom")
-        case .adjustments: L("Adjust")
+        case .adjustments: L("Fine Adjustments")
         case .histogram: L("Histogram")
         }
     }
+
+    var symbol: String {
+        switch self {
+        case .layers: "square.3.layers.3d"
+        case .format: "aspectratio"
+        case .decode: "camera.aperture"
+        case .darkroom: "lightbulb"
+        case .adjustments: "slider.horizontal.3"
+        case .histogram: "chart.bar.xaxis"
+        }
+    }
+
+    var detail: String {
+        let terms: [String] = switch self {
+        case .layers: [L("Subject"), L("Background"), L("Watermark")]
+        case .format: [L("Film Edge"), L("Grain"), L("Halation")]
+        case .decode: [L("White Balance"), L("High Dynamic Range")]
+        case .darkroom: [L("Enlarger"), L("Effects")]
+        case .adjustments: [AdjustTool.curve.title, AdjustTool.hsl.title, AdjustTool.lens.title]
+        case .histogram: ["RGB", "HDR"]
+        }
+        return terms.joined(separator: " · ")
+    }
+
 }
 
 extension DevelopWorkspace {
     var touchEditor: some View {
         let aspect = CGFloat(DevelopedFrameView.shownAspect(frame: frame, edit: session.edit, model: model,
                                                            developed: session.developed))
-        return PadEditorArrangement(mode: touchMode, focused: touchFocused) {
+        return PadEditorArrangement(mode: touchMode, advancedIndex: touchMode == .advanced && touchAdvanced == nil,
+                                    detailHeight: shortInspectorHeight, focused: touchFocused) {
             GeometryReader { geo in
                 let fitted = min(geo.size.width, geo.size.height * max(aspect, 0.05))
                 let hasGutter = (geo.size.width - fitted) / 2 >= 80
@@ -76,7 +101,17 @@ extension DevelopWorkspace {
                         .frame(maxHeight: 200)
                 }
             case .adjust:
-                PadAdjustmentTray(session: session, control: $touchAdjustment, side: side, showEdit: { original = false })
+                VStack(spacing: 0) {
+                    PadAdjustmentTray(session: session, control: $touchAdjustment, side: side, showEdit: { original = false })
+                    Button {
+                        touchMode = .advanced
+                        selectAdvanced(.adjustments)
+                    } label: {
+                        HStack { Text(PadAdvancedTool.adjustments.detail); Spacer(); Image(systemName: "chevron.forward") }
+                            .font(.subheadline).padding(.horizontal, 16).frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("ipad.editor.fullAdjustments")
+                }
             case .advanced: advancedTools
             }
         } tools: { opened in
@@ -87,6 +122,7 @@ extension DevelopWorkspace {
         .onChange(of: frame.id) { _, _ in
             touchFocused = false
             touchRailHeld = false
+            touchAdvanced = nil
             touchStockBrowser = PadStockBrowser()
         }
         .onDisappear { touchRailHeld = false }
@@ -94,6 +130,18 @@ extension DevelopWorkspace {
             if pick != nil { touchMode = .advanced; touchAdvanced = .layers; touchFocused = false }
         }
         .layerSheets(session: session, frame: frame)
+    }
+
+    private var shortInspectorHeight: CGFloat? {
+        guard touchMode == .advanced else { return nil }
+        switch touchAdvanced {
+        case .histogram:
+            return 50 + HistogramPanel.height()
+        case .layers where session.layerPick == .film && LayersStage.shared.arranging(frame.id) == nil:
+            return 50 + LayersPanel.height(session.layerPiece, session: session)
+        default:
+            return nil
+        }
     }
 
     private func rail(vertical: Bool) -> some View {
@@ -144,7 +192,7 @@ extension DevelopWorkspace {
             withAnimation(motion) { opened.wrappedValue = true }
             touchMode = tool
             original = false
-            if tool == .advanced { selectAdvanced(touchAdvanced) }
+            if tool == .advanced { touchAdvanced = nil }
             else {
                 LayersStage.shared.arranging = nil
                 session.pick(row: .film)
@@ -181,6 +229,7 @@ extension DevelopWorkspace {
         case .darkroom:
             session.show(.edit)
             session.pageNavigation.tool = .darkroom
+            session.pageNavigation.closeDarkroom()
         case .adjustments:
             session.show(.edit)
             session.pageNavigation.tool = .adjust
@@ -192,48 +241,76 @@ extension DevelopWorkspace {
 
     private var advancedTools: some View {
         VStack(spacing: 0) {
-            Menu {
-                ForEach(PadAdvancedTool.allCases, id: \.self) { tool in
-                    Button { selectAdvanced(tool) } label: {
-                        if tool == touchAdvanced { Label(tool.title, systemImage: "checkmark") }
-                        else { Text(tool.title) }
+            if let section = touchAdvanced {
+                Button {
+                    LayersStage.shared.arranging = nil
+                    touchAdvanced = nil
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "chevron.backward").foregroundStyle(Theme.secondaryText)
+                        Text(section.title).font(.headline)
+                        Spacer()
                     }
+                    .padding(.horizontal, 16).frame(minHeight: 46).contentShape(Rectangle())
                 }
-            } label: {
-                HStack {
-                    Text(touchAdvanced.title).font(.headline)
-                    Spacer()
-                    Image(systemName: "chevron.up.chevron.down").font(.subheadline)
-                }
-                .padding(.horizontal, 18).frame(height: 50).contentShape(Rectangle())
-            }
-            .accessibilityIdentifier("ipad.editor.advanced.section")
-            Divider()
-            GeometryReader { geo in
-                switch touchAdvanced {
-                case .layers:
-                    if let pick = LayersStage.shared.arranging(frame.id) {
-                        ScrollView { ArrangeColumn(session: session, frame: frame, pick: pick) }
-                    } else {
-                        ScrollView {
-                            VStack(spacing: 4) {
-                                LayersPanel(session: session, frame: frame)
-                                    .frame(height: LayersPanel.height(session.layerPiece, session: session))
-                                if session.layerPick != .film {
-                                    columnPanel(width: geo.size.width, room: max(180, geo.size.height))
-                                        .frame(minHeight: 180)
+                .accessibilityLabel(L("Back") + " · " + L("Advanced"))
+                .accessibilityIdentifier("ipad.editor.advanced.back")
+                Divider()
+                GeometryReader { geo in
+                    switch section {
+                    case .layers:
+                        if let pick = LayersStage.shared.arranging(frame.id) {
+                            ScrollView { ArrangeColumn(session: session, frame: frame, pick: pick) }
+                        } else {
+                            ScrollView {
+                                VStack(spacing: 4) {
+                                    LayersPanel(session: session, frame: frame)
+                                        .frame(height: LayersPanel.height(session.layerPiece, session: session))
+                                    if session.layerPick != .film {
+                                        columnPanel(width: geo.size.width, room: max(180, geo.size.height))
+                                            .frame(minHeight: 180)
+                                    }
                                 }
                             }
                         }
+                    case .histogram:
+                        ScrollView { histogramPanel.frame(height: HistogramPanel.height()) }
+                    case .darkroom:
+                        VStack(spacing: 0) {
+                            if let page = navigation.darkroom { darkroomBar(page) }
+                            ScrollView { panel.frame(maxWidth: .infinity) }
+                        }
+                    case .format:
+                        ScrollView { panel.frame(maxWidth: .infinity) }
+                    case .decode:
+                        ScrollView { decodeSection }
+                    case .adjustments:
+                        AdjustColumn(session: session, state: $adjustState)
                     }
-                case .histogram:
-                    ScrollView { histogramPanel.frame(height: HistogramPanel.height()) }
-                case .format, .darkroom:
-                    ScrollView { panel.frame(maxWidth: .infinity) }
-                case .decode:
-                    ScrollView { decodeSection }
-                case .adjustments:
-                    AdjustColumn(session: session, state: $adjustState)
+                }
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 10)], spacing: 4) {
+                        ForEach(PadAdvancedTool.allCases, id: \.self) { tool in
+                            Button { selectAdvanced(tool) } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: tool.symbol).font(.title3)
+                                        .foregroundStyle(Theme.accentFill).frame(width: 30)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(tool.title).font(.headline)
+                                        Text(tool.detail).font(.caption).foregroundStyle(Theme.secondaryText)
+                                    }
+                                    Spacer(minLength: 3)
+                                    Image(systemName: "chevron.forward").font(.caption2.weight(.bold))
+                                        .foregroundStyle(Theme.secondaryText)
+                                }
+                                .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 55)
+                                .contentShape(Rectangle())
+                            }
+                            .accessibilityIdentifier("ipad.editor.advanced." + tool.rawValue)
+                        }
+                    }
+                    .padding(8)
                 }
             }
         }
@@ -398,6 +475,8 @@ private struct PadEditedDot: View {
 /// The side tray keeps its width while folded, so a stock or an exposure can be judged in place.
 private struct PadEditorArrangement<Canvas: View, Panel: View, Tools: View>: View {
     let mode: PadEditorTool
+    let advancedIndex: Bool
+    let detailHeight: CGFloat?
     let focused: Bool
     @ViewBuilder let canvas: () -> Canvas
     @ViewBuilder let panel: (Bool) -> Panel
@@ -409,12 +488,18 @@ private struct PadEditorArrangement<Canvas: View, Panel: View, Tools: View>: Vie
         GeometryReader { geo in
             let side = geo.size.width >= 680 && geo.size.width > geo.size.height * 1.08
             let width = min(352, max(295, geo.size.width * 0.31))
+            let panelWidth = side ? width : min(geo.size.width - 16, 820)
+            let columns = max(1, Int((panelWidth - 16 + 10) / 240))
+            let indexRows = (PadAdvancedTool.allCases.count + columns - 1) / columns
+            let idealHeight = advancedIndex ? CGFloat(indexRows * 59 + 16) : detailHeight
+            let maxTrayHeight = side ? max(80, geo.size.height - 138) : min(340, geo.size.height * 0.40)
+            let limitedHeight = idealHeight.map { min($0, maxTrayHeight) }
             let layout = side ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
             layout {
                 canvas().frame(maxWidth: .infinity, maxHeight: .infinity)
                 if !focused {
                     VStack(spacing: 0) {
-                        if side && !opened { Spacer(minLength: 0) }
+                        if side && (!opened || limitedHeight != nil) { Spacer(minLength: 0) }
                         VStack(spacing: 0) {
                             if opened {
                                 if !side && mode == .film && geo.size.height < 630 {
@@ -422,8 +507,8 @@ private struct PadEditorArrangement<Canvas: View, Panel: View, Tools: View>: Vie
                                         .frame(height: max(110, geo.size.height * 0.32))
                                 } else {
                                     panel(side)
-                                        .frame(height: !side && mode == .advanced ? min(340, geo.size.height * 0.40) : nil)
-                                        .frame(maxHeight: side ? .infinity : nil, alignment: .top)
+                                        .frame(height: limitedHeight ?? (!side && mode == .advanced ? maxTrayHeight : nil))
+                                        .frame(maxHeight: side && limitedHeight == nil ? .infinity : nil, alignment: .top)
                                 }
                                 Divider().padding(.horizontal, 12)
                             }
@@ -634,7 +719,14 @@ private struct PadStockTray: View {
     @State private var viewportSize: CGSize = .zero
     @State private var client = UUID()
     @State private var active = false
-    private var cards: [StockPreviewCard] { material == .film ? strip.filmCards : strip.paperCards }
+    @State private var filmKind: StockShelf = .all
+    @State private var paperKind: StockShelf = .all
+    private var shelf: Binding<StockShelf> {
+        material == .film ? StockShelfMemory.shared.binding(.film, kind: $filmKind)
+                          : StockShelfMemory.shared.binding(.paper, kind: $paperKind)
+    }
+    private var allCards: [StockPreviewCard] { material == .film ? strip.filmCards : strip.paperCards }
+    private var cards: [StockPreviewCard] { shelf.wrappedValue.cards(allCards) }
     private var film: String { session.edit.params.filmStock }
     private var paper: String { StockPreviewRules.chosenPaper(session.edit.params) }
     private var chosen: String { material == .film ? film : paper }
@@ -651,6 +743,13 @@ private struct PadStockTray: View {
                 materialButton(.film, L("Film"), StockCatalog.shared.stock(film)?.name ?? film)
                 materialButton(.paper, L("Paper"), StockCatalog.shared.stock(paper)?.name
                                ?? strip.paperCards.first(where: { $0.stock == paper })?.shownName ?? paper)
+            }
+            .padding(.horizontal, 8).padding(.top, 5)
+            HStack(spacing: 4) {
+                StockShelfPill(title: L("Filter"), shelves: material == .film ? StockShelf.film : StockShelf.paper,
+                               shelf: shelf, all: allCards)
+                    .accessibilityIdentifier("ipad.editor.stockShelf")
+                Spacer(minLength: 0)
                 if session.pair == nil {
                     let applied = session.edit.appliesFilm
                     Button {
@@ -672,7 +771,6 @@ private struct PadStockTray: View {
                 PadPrintBalanceButton(session: session, showEdit: showEdit)
             }
             .padding(.horizontal, 8)
-            .padding(.top, 5)
             PadPrintBalanceFeedback(session: session)
             ScrollViewReader { reader in
                 ScrollView(side ? .vertical : .horizontal) {
@@ -737,7 +835,7 @@ private struct PadStockTray: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 4) {
                     Text(title).font(.caption.weight(.medium))
-                    if material == option { Image(systemName: "chevron.down").font(.caption2.weight(.bold)) }
+                    if material == option { Image(systemName: "checkmark").font(.caption2.weight(.bold)) }
                 }.foregroundStyle(Theme.secondaryText)
                 Text(detail)
                     .font(.subheadline.weight(.semibold))

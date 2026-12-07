@@ -11,19 +11,15 @@ struct PadLibraryWorkspace<Grid: View>: View {
     let openCollection: (MacCollection) -> Void
     @ViewBuilder let grid: (Bool) -> Grid
 
-    @Environment(AppServices.self) private var model
     @State private var countingTrash = false
     @State private var selecting = false
     @State private var searching = false
     @FocusState private var searchFocus: Bool
     @State private var panel: Panel?
     @State private var failure: String?
-    @State private var sourceAction: SourceAction?
     @State private var cachedEditedCount: Int?
-    @State private var showCatalogManagement = false
     private enum ImportSource: String { case photos, files }
     @AppStorage("pad.library.lastImport") private var lastImport: ImportSource = .photos
-    private enum SourceAction { case create, open }
     private enum Panel: String, Identifiable { case sources, filters, info; var id: Self { self } }
     private enum CoreView { case all, edited, trash }
 
@@ -57,7 +53,7 @@ struct PadLibraryWorkspace<Grid: View>: View {
                 }
                 if searching || !browser.search.isEmpty { searchBar }
             }
-            .padding(.horizontal, 20).padding(.vertical, 8)
+            .padding(.horizontal, 24).padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -78,10 +74,10 @@ struct PadLibraryWorkspace<Grid: View>: View {
             cachedEditedCount = nil
         }
         .onChange(of: store.query) { _, _ in if selecting { browser.selectNone() } }
-        .sheet(item: $panel, onDismiss: performSourceAction) { panel in
+        .sheet(item: $panel) { panel in
             NavigationStack {
                 Group { switch panel {
-                case .sources: sources.navigationTitle(L("Library"))
+                case .sources: sources.navigationTitle(L("Library")).presentationDetents([.medium, .large])
                 case .filters, .info:
                     MacLibrarySidebar(store: store, browser: browser, rows: store.images, openSettings: openSettings,
                                       open: { image in self.panel = nil; open(image) },
@@ -107,7 +103,7 @@ struct PadLibraryWorkspace<Grid: View>: View {
                     Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(Theme.onAuroraSecondary)
                 }
                 if let source = store.selectedSource {
-                    Text(source.name + " · " + L("\(store.total.formatted()) photos"))
+                    Text(PadSettingsSources.title(source) + " · " + L("\(store.total.formatted()) photos"))
                         .font(.subheadline).foregroundStyle(Theme.onAuroraSecondary).lineLimit(1).truncationMode(.middle)
                 }
             }
@@ -138,7 +134,6 @@ struct PadLibraryWorkspace<Grid: View>: View {
                 Button { browser.navigator = .filters; panel = .filters } label: { Label(L("Filters"), systemImage: "line.3.horizontal.decrease") }
                 Button { browser.navigator = .info; panel = .info } label: { Label(L("Info"), systemImage: "info.circle") }
                     .disabled(browser.primary(store.images) == nil)
-                Button { MacLibraryGo.putOnLightTable(selecting ? browser.picked(in: store.images) : [], model: model) } label: { Label(L("Light Table"), systemImage: "rectangle.on.rectangle") }
                 Divider()
                 Button { openSettings(nil) } label: { Label(L("Settings"), systemImage: "gearshape") }
             } label: { toolIcon("ellipsis") }
@@ -336,7 +331,7 @@ struct PadLibraryWorkspace<Grid: View>: View {
 
     private var sources: some View {
         let userCollections = flatten(store.tree.user)
-        let folderCollections = flatten(store.tree.folders)
+        let folderCollections = store.selectedSource?.kind == .folder ? flatten(store.tree.folders) : []
         return List {
             if allImagesCollection != nil || trashCollection != nil {
                 Section(L("Library")) {
@@ -370,17 +365,17 @@ struct PadLibraryWorkspace<Grid: View>: View {
                     }
                 }
             }
-            Section(L("Catalogs")) {
-                if store.sources.count > 1 {
+            if store.sources.count > 1 {
+                Section(L("Sources")) {
                     ForEach(store.sources) { source in
-                        Button { Task { await store.select(source: source.id) } } label: {
-                            sourceRow(title: source.name, symbol: MacWords.symbol(source.kind), count: nil, selected: store.selectedSourceID == source.id)
+                        Button {
+                            panel = nil
+                            Task { await store.select(source: source.id) }
+                        } label: {
+                            sourceRow(title: PadSettingsSources.title(source), symbol: MacWords.symbol(source.kind),
+                                      count: nil, selected: store.selectedSourceID == source.id)
                         }
                     }
-                }
-                DisclosureGroup(L("Manage Catalogs"), isExpanded: $showCatalogManagement) {
-                    Button { sourceAction = .create; panel = nil } label: { Label(L("New Catalog…"), systemImage: "plus").frame(minWidth: 48, minHeight: 44).contentShape(Rectangle()) }
-                    Button { sourceAction = .open; panel = nil } label: { Label(L("Open Catalog or Folder…"), systemImage: "folder").frame(minWidth: 48, minHeight: 44).contentShape(Rectangle()) }
                 }
             }
         }
@@ -429,19 +424,6 @@ struct PadLibraryWorkspace<Grid: View>: View {
         }
     }
 
-    private func performSourceAction() {
-        let pending = sourceAction
-        sourceAction = nil
-        switch pending {
-        case .create: Task { failure = await MacCatalogActions.newCatalog(store) }
-        case .open: Task {
-            guard let url = await MacOpenPanel.chooseLibrary() else { return }
-            do { _ = try await store.open(url) } catch { failure = error.localizedDescription }
-        }
-        case nil: break
-        }
-    }
-
     private func sourceRow(title: String, symbol: String, count: Int?, selected: Bool) -> some View {
         HStack {
             Label(title, systemImage: symbol)
@@ -475,10 +457,10 @@ struct PadLibraryContactSheet<MenuItems: View>: View {
 
     var body: some View {
         GeometryReader { geo in
-            let inset: CGFloat = geo.size.width < 600 ? 14 : 20
-            let gap: CGFloat = 12
+            let inset: CGFloat = geo.size.width < 600 ? 16 : 24
+            let gap: CGFloat = 14
             let width = max(1, geo.size.width - 2 * inset)
-            let count = max(1, Int((width + gap) / (152 + gap)))
+            let count = max(1, Int((width + gap) / (182 + gap)))
             let side = max(1, floor((width - CGFloat(count - 1) * gap) / CGFloat(count)))
             ScrollViewReader { reader in
                 ScrollView {
@@ -496,7 +478,7 @@ struct PadLibraryContactSheet<MenuItems: View>: View {
                                             }
                                         }
                                     HStack(spacing: 5) {
-                                        Text(image.fileName).font(.subheadline.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                                        Text(image.fileName).font(.footnote.weight(.medium)).foregroundStyle(Theme.onAuroraSecondary).lineLimit(1).truncationMode(.middle)
                                         Spacer(minLength: 0)
                                         if image.rating > 0 {
                                             Image(systemName: "star.fill").font(.caption2).foregroundStyle(Theme.onAuroraSecondary)
@@ -511,7 +493,7 @@ struct PadLibraryContactSheet<MenuItems: View>: View {
                             .accessibilityIdentifier("mac.library.cell")
                             .onAppear { if image.id == rows.last?.id, store.hasMore { Task { await store.loadMore() } } }
                         }
-                    }.padding(inset)
+                    }.padding(.horizontal, inset).padding(.vertical, 12)
                 }
                 .onChange(of: browser.scrollTarget) { _, id in if let id { reader.scrollTo(id); browser.scrollTarget = nil } }
                 .onChange(of: count, initial: true) { _, n in browser.columns = n }

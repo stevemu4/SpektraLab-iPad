@@ -45,6 +45,59 @@ final class PadSmokeUITests: XCTestCase {
         XCTAssertTrue(go.waitForExistence(timeout: 30))
         XCTAssertTrue(go.wait(for: \.isEnabled, toEqual: true, timeout: 30), app.debugDescription)
     }
+    func testPhotoWorkspaceAndAdvancedTools() {
+        start()
+        let title = el("pad.library.sources")
+        XCTAssertFalse(title.label.contains("SpektraLab"))
+        shot("Still-01-library")
+        tap(title)
+        XCTAssertFalse(app.buttons["管理目录"].exists)
+        shot("Still-02-collections")
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "全部照片")).firstMatch)
+        tap(named(app.buttons, ["更多"]))
+        XCTAssertFalse(app.buttons["观片台"].exists)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.65)).tap()
+        let cell = cells.firstMatch
+        XCTAssertTrue(cell.wait(for: \.isHittable, toEqual: true, timeout: 10), app.debugDescription)
+        cell.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
+        let advanced = el("ipad.editor.advanced")
+        XCTAssertTrue(advanced.waitForExistence(timeout: 30))
+        if !el("ipad.editor.stockShelf").exists { tap(el("ipad.editor.film")) }
+        tap(el("ipad.editor.stockShelf"))
+        XCTAssertTrue(named(app.buttons, ["全部", "All"]).exists)
+        tap(named(app.buttons, ["全部", "All"]))
+        shot("Still-03-film")
+        tap(advanced)
+        let back = el("ipad.editor.advanced.back")
+        for tool in ["layers", "format", "decode", "darkroom", "adjustments", "histogram"] {
+            let item = el("ipad.editor.advanced." + tool)
+            XCTAssertTrue(item.exists, tool)
+        }
+        shot("Still-04-advanced")
+        tap(el("ipad.editor.advanced.layers"))
+        XCTAssertTrue(el("layers.panel").exists)
+        shot("Still-05-layers")
+        tap(back)
+        tap(el("ipad.editor.advanced.darkroom"))
+        tap(el("v5.darkroom.enlarger"))
+        XCTAssertTrue(el("darkroom.bar.reset").exists)
+        tap(el("darkroom.bar.done"))
+        XCTAssertTrue(el("v5.darkroom.effects").isHittable)
+        tap(back)
+        for tool in ["format", "decode", "histogram"] {
+            tap(el("ipad.editor.advanced." + tool))
+            XCTAssertTrue(back.exists)
+            tap(back)
+        }
+        tap(el("ipad.editor.adjust"))
+        tap(el("ipad.editor.fullAdjustments"))
+        XCTAssertTrue(el("adjust.column").exists)
+        tap(back)
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(el("ipad.editor.advanced.decode").waitForExistence(timeout: 8))
+        shot("Still-06-portrait")
+    }
+
     func testEditedCollectionSurvivesBothFilterResets() {
         start()
         let title = el("pad.library.sources")
