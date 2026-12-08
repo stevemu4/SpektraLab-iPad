@@ -30,8 +30,10 @@ struct RootView: View {
         .appColorScheme()
         .tint(Theme.accent)
         .followsWindow(model.window)                                      // window: the window's shape picks the layout (WindowLayout.swift)
+        #if DEBUG && targetEnvironment(macCatalyst)
         // `--tour <dir>`: walk every presentation in this real window (Tour.swift).
         .onAppear { Tour.startIfAsked(model: model) }
+        #endif
         .onAppear { MacWindow.applyMinimumSize() }                       // the Mac: no narrow window (Sources/Mac/MacWindow.swift)
         .onAppear { MacWindow.hideTitle() }                              // …and no "SpektraLab" over it
         .onChange(of: interfaceScale) { _, _ in MacWindow.applyMinimumSize() }   // …for the page's scale (InterfaceScale.swift)

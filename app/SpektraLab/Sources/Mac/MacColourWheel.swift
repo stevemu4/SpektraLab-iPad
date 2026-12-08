@@ -172,8 +172,18 @@ struct MacColourWheelControl: View {
             let layout = MacColourWheel.Layout(geo.size)
             MacColourWheelFace(zone: value, active: press?.part ?? hover)
                 .overlay {
+                    #if os(iOS) && !targetEnvironment(macCatalyst)
+                    Color.clear.contentShape(Rectangle())
+                        .dragBesideScroll(beginsOn: { layout.part(at: $0) != nil }, onChanged: { v in
+                            let state: UIGestureRecognizer.State = press == nil ? .began : .changed
+                            handle(state, v.location, v.modifiers, layout)
+                        }, onEnd: { v in
+                            handle(.ended, v.location, v.modifiers, layout)
+                        })
+                    #else
                     Color.clear.contentShape(Rectangle())
                         .macPress { state, p, flags in handle(state, p, flags, layout) }
+                    #endif
                 }
                 .onContinuousHover { phase in
                     switch phase {
@@ -206,16 +216,23 @@ struct MacColourWheelControl: View {
         switch state {
         case .began:
             guard let part = layout.part(at: p) else { press = nil; return }
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            let doubleTapRadius: CGFloat = 24
+            #else
+            let doubleTapRadius: CGFloat = 6
+            #endif
             if let c = lastClick, Date().timeIntervalSince(c.at) < Self.doubleClick, c.part == part,
-               hypot(p.x - c.point.x, p.y - c.point.y) < 6 {
+               hypot(p.x - c.point.x, p.y - c.point.y) < doubleTapRadius {
                 lastClick = nil
                 reset(part)
                 press = Press(part: part, start: p, anchor: p, anchorPuck: .zero, anchorValue: 0, fine: fine, spent: true)
                 return
             }
             session.beganEdit()
-            // A press puts the value under the pointer; with ⌥ it stays where it is, for a fine drag.
+            // A press puts the value under the pointer; with ⌥ (or on iPad touch to prevent scroll jumps) it drags relative.
+            #if targetEnvironment(macCatalyst)
             if !fine { set(part, absolute: p, layout) }
+            #endif
             press = anchored(Press(part: part, start: p, anchor: p, anchorPuck: .zero, anchorValue: 0, fine: fine), at: p)
         case .changed:
             guard var pr = press, !pr.spent else { return }

@@ -38,7 +38,14 @@ extension OpenFrameSession {
     func pickNeutral(at n: CGPoint) {
         guard let target = neutralPick, let frame else { return }
         neutralPick = nil
-        guard (0...1).contains(n.x), (0...1).contains(n.y) else { neutralNote = L("Click on the picture"); return }
+        guard (0...1).contains(n.x), (0...1).contains(n.y) else {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            neutralNote = L("Tap on the picture")
+            #else
+            neutralNote = L("Click on the picture")
+            #endif
+            return
+        }
         guard let image = developedCGImage ?? Self.keptDevelop(frame) else { neutralNote = L("The picture is still developing"); return }
         let size = CGSize(width: image.width, height: image.height)
         // Through Edit's crop of the finished picture, to the develop.
@@ -101,6 +108,11 @@ struct NeutralPickButton: View {
     var body: some View {
         let refusal = session.neutralPickRefusal(target)
         let out = session.neutralPick == target
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let prompt = L("Tap a neutral grey in the picture")
+        #else
+        let prompt = L("Click a neutral grey in the picture")
+        #endif
         Button { session.toggleNeutralPick(target) } label: {
             Image(systemName: "eyedropper")
                 .font(.system(size: diameter * 0.5, weight: .medium))
@@ -112,9 +124,9 @@ struct NeutralPickButton: View {
         .buttonStyle(PressStyle())
         .disabled(refusal != nil)
         .opacity(refusal == nil ? 1 : Theme.disabledOpacity)
-        .help(refusal ?? L("Click a neutral grey in the picture"))
+        .help(refusal ?? prompt)
         .accessibilityLabel(L("Neutral grey"))
-        .accessibilityHint(refusal ?? L("Click a neutral grey in the picture"))
+        .accessibilityHint(refusal ?? prompt)
         .accessibilityAddTraits(out ? .isSelected : [])
         .accessibilityIdentifier("neutral.\(target.rawValue)")
     }

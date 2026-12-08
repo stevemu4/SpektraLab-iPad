@@ -24,6 +24,15 @@ struct PadLibraryWorkspace<Grid: View>: View {
     @State private var panel: Panel?
     @State private var failure: String?
     @State private var cachedEditedCount: Int?
+    @State private var directImporting = false
+    @State private var importProgressText: String?
+    @State private var toast: LibraryToast?
+    @State private var toastDismissTask: Task<Void, Never>?
+    private struct LibraryToast: Equatable {
+        let id = UUID()
+        let text: String
+        let undoTrashIDs: [MacImage.ID]?
+    }
     private enum ImportSource: String { case photos, files }
     @AppStorage("pad.library.lastImport") private var lastImport: ImportSource = .photos
     private enum Panel: String, Identifiable { case filters, info; var id: Self { self } }
@@ -70,11 +79,24 @@ struct PadLibraryWorkspace<Grid: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if selecting { selectionBar }
+            VStack(spacing: 8) {
+                if let banner = activeBanner {
+                    toastCapsule(banner)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                if selecting { selectionBar }
+            }
+            .animation(.easeOut(duration: 0.2), value: activeBanner)
         }
         .foregroundStyle(Theme.text)
         .background(AuroraBackground().ignoresSafeArea())
         .onChange(of: searchFocus) { _, on in browser.typing = on }
+        .onChange(of: MacLibraryActions.shared.discardGeneration) { _, _ in
+            if selecting {
+                selecting = false
+                browser.selectNone()
+            }
+        }
         .onChange(of: store.facets.developed, initial: true) { _, count in
             if isAllPhotosScope { cachedEditedCount = count }
         }
@@ -258,24 +280,34 @@ struct PadLibraryWorkspace<Grid: View>: View {
                 .accessibilityIdentifier("pad.library.select")
             }
             if isTrashView {
-                Button(role: .destructive) {
-                    Task {
-                        guard !countingTrash, let source = store.selectedSourceID, let trash = trashCollection else { return }
-                        countingTrash = true
-                        defer { countingTrash = false }
-                        do {
-                            let ids = try await store.padTrashIDs(source: source, collection: trash.id)
-                            guard source == store.selectedSourceID, trash.id == store.selectedCollectionID else { return }
-                            MacLibraryActions.shared.askDiscardIDs(ids, store: store)
-                        } catch { failure = error.localizedDescription }
-                    }
-                } label: {
-                    Label(L("Empty Trash"), systemImage: "trash").font(.headline)
+                if (trashCollection?.imageCount ?? 0) > 0 && store.padCanDiscard {
+                    Button(role: .destructive) {
+                        Task {
+                            guard !countingTrash, let source = store.selectedSourceID, let trash = trashCollection else { return }
+                            countingTrash = true
+                            defer { countingTrash = false }
+                            do {
+                                let ids = try await store.padTrashIDs(source: source, collection: trash.id)
+                                guard source == store.selectedSourceID, trash.id == store.selectedCollectionID else { return }
+                                MacLibraryActions.shared.askDiscardIDs(ids, store: store)
+                            } catch { failure = error.localizedDescription }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            if countingTrash {
+                                ProgressView().controlSize(.small).tint(.white)
+                            } else {
+                                Image(systemName: "trash")
+                            }
+                            Text(L("Empty Trash"))
+                        }
+                        .font(.headline)
                         .foregroundStyle(.white).padding(.horizontal, 16).frame(minWidth: 48, minHeight: 44)
                         .background(Color.red.opacity(0.9), in: Capsule()).contentShape(Rectangle())
+                    }
+                    .disabled(countingTrash)
+                    .accessibilityIdentifier("pad.library.emptyTrash")
                 }
-                .disabled(countingTrash || trashCollection?.imageCount == 0 || !store.padCanDiscard)
-                .accessibilityIdentifier("pad.library.emptyTrash")
             } else {
                 Menu {
                     if lastImport == .files {
@@ -289,7 +321,7 @@ struct PadLibraryWorkspace<Grid: View>: View {
                         .background(Theme.accentFill, in: Capsule()).contentShape(Rectangle())
                 }
                 .menuOrder(.fixed)
-                .disabled(browser.importFinding || browser.importAsked).accessibilityIdentifier("mac.library.import")
+                .disabled(directImporting || browser.importFinding || browser.importAsked).accessibilityIdentifier("mac.library.import")
             }
         }
         .padding(4)
@@ -311,13 +343,159 @@ struct PadLibraryWorkspace<Grid: View>: View {
 
     private func chooseImport(_ source: ImportSource) {
         searchFocus = false
-        browser.askImport(store) {
-            lastImport = source
-            switch source {
-            case .photos: return await PadPhotosPicker.pick(multiple: true)
-            case .files: return await PadDocumentPicker.pick(types: [.image, .rawImage, .folder], multiple: true)
+        lastImport = source
+        switch source {
+        case .photos:
+            directImportFromPhotos()
+        case .files:
+            browser.askImport(store) {
+                await PadDocumentPicker.pick(types: [.image, .rawImage, .folder], multiple: true)
             }
         }
+    }
+
+    /// Direct one-step Photos import: reads copies out of Apple Photos without ever touching system originals,
+    /// copies them straight into Still's catalog, skips duplicates, and shows a quiet summary toast.
+    private func directImportFromPhotos() {
+        guard !directImporting, !browser.importFinding, !browser.importAsked else { return }
+        directImporting = true
+        Task {
+            defer {
+                directImporting = false
+                importProgressText = nil
+            }
+            let urls = await PadPhotosPicker.pick(multiple: true) { done, total in
+                importProgressText = L("Preparing \(done.formatted()) / \(total.formatted())…")
+            }
+            guard let urls, !urls.isEmpty else { return }
+            defer { PadPhotosImport.discard(urls) }
+            do {
+                let target: MacSource
+                switch MacImportSession.defaultDestination(store) {
+                case .source(let id):
+                    guard let existing = store.sources.first(where: { $0.id == id }) else {
+                        throw MacLibraryError.noSource
+                    }
+                    target = existing
+                case .newCatalog:
+                    importProgressText = L("Creating catalog…")
+                    let folder = MacCatalogActions.pictures
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    let name = MacImportSession.freeName(L("Still catalog"), in: folder)
+                    target = try await store.newCatalog(named: name, in: folder)
+                }
+
+                importProgressText = L("Importing \(urls.count.formatted()) photos…")
+                let items: [MacImportFile] = await Task.detached(priority: .userInitiated) {
+                    urls.map { MacImportFile(url: $0, header: MacHeaders.readIfReadable($0)) }
+                }.value
+
+                var added = 0
+                var existingCount = 0
+                var failedCount = 0
+                var done = 0
+                var album: String?
+                for start in stride(from: 0, to: items.count, by: MacImportSession.chunkSize) {
+                    let chunk = Array(items[start..<min(start + MacImportSession.chunkSize, items.count)])
+                    importProgressText = L("Importing \(done.formatted()) / \(items.count.formatted())")
+                    let result = try await store.importChunk(chunk, into: target.id, copyIntoLibrary: true, album: album)
+                    added += result.added
+                    existingCount += result.existing
+                    failedCount += result.failed.count
+                    album = album ?? result.album
+                    done += chunk.count
+                }
+                browser.search = ""
+                await store.showImport(in: target.id, album: album)
+                showToast(directImportSummary(added: added, existing: existingCount, failed: failedCount))
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+    }
+
+    private func directImportSummary(added: Int, existing: Int, failed: Int) -> String {
+        if added > 0 && existing == 0 && failed == 0 {
+            return added == 1 ? L("Imported 1 photo") : L("Imported \(added.formatted()) photos")
+        }
+        var parts: [String] = []
+        if added > 0 {
+            parts.append(added == 1 ? L("Imported 1 photo") : L("Imported \(added.formatted()) photos"))
+        }
+        if existing > 0 {
+            parts.append(existing == 1 ? L("1 already in Still") : L("\(existing.formatted()) already in Still"))
+        }
+        if failed > 0 {
+            parts.append(L("\(failed.formatted()) skipped"))
+        }
+        return parts.isEmpty ? L("No pictures were found.") : parts.joined(separator: " · ")
+    }
+
+    private struct ActiveBanner: Equatable {
+        var text: String
+        var busy: Bool
+        var undoTrashIDs: [MacImage.ID]?
+    }
+
+    private var activeBanner: ActiveBanner? {
+        if let importProgressText {
+            return ActiveBanner(text: importProgressText, busy: true, undoTrashIDs: nil)
+        }
+        if let toast {
+            return ActiveBanner(text: toast.text, busy: false, undoTrashIDs: toast.undoTrashIDs)
+        }
+        if let notice = MacLibraryActions.shared.notice {
+            return ActiveBanner(text: notice.said, busy: false, undoTrashIDs: nil)
+        }
+        return nil
+    }
+
+    private func showToast(_ text: String, undoTrashIDs: [MacImage.ID]? = nil) {
+        toastDismissTask?.cancel()
+        let next = LibraryToast(text: text, undoTrashIDs: undoTrashIDs)
+        toast = next
+        toastDismissTask = Task {
+            try? await Task.sleep(for: .seconds(undoTrashIDs == nil ? 3.5 : 5.0))
+            if !Task.isCancelled && toast?.id == next.id {
+                toast = nil
+            }
+        }
+    }
+
+    private func toastCapsule(_ banner: ActiveBanner) -> some View {
+        HStack(spacing: 10) {
+            if banner.busy {
+                ProgressView().controlSize(.small)
+            }
+            Text(banner.text)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Theme.text)
+                .lineLimit(2)
+            if let undoIDs = banner.undoTrashIDs, !undoIDs.isEmpty {
+                Button {
+                    toast = nil
+                    toastDismissTask?.cancel()
+                    Task {
+                        do { try await store.setTrashed(false, for: undoIDs) }
+                        catch { failure = error.localizedDescription }
+                    }
+                } label: {
+                    Text(L("Undo"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .padding(.horizontal, 8)
+                        .frame(minHeight: 34)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("pad.library.toast.undo")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .padGlass(in: Capsule())
+        .padding(.horizontal, 16)
+        .accessibilityIdentifier("pad.library.toast")
     }
 
     private var searchBar: some View {
@@ -410,18 +588,38 @@ struct PadLibraryWorkspace<Grid: View>: View {
                         .foregroundStyle(.white).background(Color.red.opacity(count == 0 ? 0.35 : 0.9), in: Capsule()).contentShape(Rectangle())
                 }.disabled(count == 0 || !store.padCanDiscard).accessibilityIdentifier("pad.library.delete")
             } else {
+                let canTrash = MacLibraryActions.canMoveToPadTrash(picked, store: store)
+                Button(role: .destructive) {
+                    let ids = picked.map(\.id)
+                    let movedCount = picked.count
+                    Task {
+                        if await MacLibraryActions.shared.moveToPadTrash(picked, store: store) {
+                            selecting = false
+                            browser.selectNone()
+                            let msg = movedCount == 1 ? L("Moved 1 photo to Trash") : L("Moved \(movedCount.formatted()) photos to Trash")
+                            showToast(msg, undoTrashIDs: ids)
+                        }
+                    }
+                } label: {
+                    Image(systemName: "trash").font(.headline).frame(width: 46, height: 46).contentShape(Rectangle())
+                        .foregroundStyle(canTrash ? .red : Theme.dim)
+                }
+                .disabled(!canTrash)
+                .accessibilityLabel(L("Move to Trash"))
+                .accessibilityIdentifier("pad.library.trash")
                 Menu {
                     if let makePair {
                         Section(L("Combine")) {
                             MacCombineItems(chosen: picked, makeDouble: makeDouble, makePair: makePair)
                         }
                     }
-                    Button {
-                        MacLibraryActions.shared.pasteSettings(onto: picked, store: store, model: model)
-                    } label: {
-                        Label(count > 1 ? L("Paste Settings to \(count)") : L("Paste Settings"), systemImage: "doc.on.clipboard")
+                    if library.clipboard != nil {
+                        Button {
+                            MacLibraryActions.shared.pasteSettings(onto: picked, store: store, model: model)
+                        } label: {
+                            Label(count > 1 ? L("Paste Settings to \(count)") : L("Paste Settings"), systemImage: "doc.on.clipboard")
+                        }
                     }
-                    .disabled(library.clipboard == nil)
                     Divider()
                     MacVariantItems(chosen: picked)
                 } label: {
@@ -432,21 +630,6 @@ struct PadLibraryWorkspace<Grid: View>: View {
                 .disabled(count == 0)
                 .accessibilityLabel(L("More"))
                 .accessibilityIdentifier("pad.library.selectionMore")
-                let canTrash = MacLibraryActions.canMoveToPadTrash(picked, store: store)
-                Button(role: .destructive) {
-                    Task {
-                        if await MacLibraryActions.shared.moveToPadTrash(picked, store: store) {
-                            selecting = false
-                            browser.selectNone()
-                        }
-                    }
-                } label: {
-                    Image(systemName: "trash").font(.headline).frame(width: 46, height: 46).contentShape(Rectangle())
-                        .foregroundStyle(canTrash ? .red : Theme.dim)
-                }
-                .disabled(!canTrash)
-                .accessibilityLabel(L("Move to Still Trash"))
-                .accessibilityIdentifier("pad.library.trash")
                 Button { browser.exportAsked = true } label: {
                     Label(L("Export"), systemImage: "square.and.arrow.up").font(.headline).padding(.horizontal, 14).frame(minWidth: 48, minHeight: 46)
                         .foregroundStyle(Theme.onAccent).background(Theme.accentFill, in: Capsule()).contentShape(Rectangle())
@@ -569,12 +752,16 @@ struct PadLibraryContactSheet<MenuItems: View>: View {
         guard opening == nil else { return }
         browser.click(image.id, command: selecting, shift: false, in: rows)
         guard !selecting else { return }
+        if image.isTrashed || store.tree.find(store.selectedCollectionID)?.kind == .trash { return }
         opening = image.id
         browser.lastOpened = image.id
         Task {
             defer { opening = nil }
             do { try await store.openInDevelop(image.id) }
-            catch { MacLibraryActions.shared.refusal = error.localizedDescription }
+            catch {
+                MacLibraryActions.shared.refusalTitle = L("This picture cannot be opened")
+                MacLibraryActions.shared.refusal = error.localizedDescription
+            }
         }
     }
 }

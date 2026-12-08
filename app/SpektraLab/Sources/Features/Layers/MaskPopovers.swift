@@ -248,13 +248,21 @@ struct MaskCombinePopover: View {
                 Spacer(minLength: 8)
                 if chevron { Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.dim) }
             }
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            .padding(.horizontal, 10).frame(minHeight: 44)
+            #else
             .padding(.horizontal, 8).frame(height: 34)
+            #endif
             .contentShape(Rectangle())
         }
         .buttonStyle(MaskMenuItemStyle())
         .disabled(!enabled)
         .opacity(enabled ? 1 : Theme.disabledOpacity)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        .help(enabled ? word : L("Unavailable"))
+        #else
         .help(enabled ? word : L("not available on this Mac"))
+        #endif
         .accessibilityLabel(word)
         .accessibilityIdentifier(id)
     }

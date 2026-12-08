@@ -32,6 +32,10 @@ struct PadAdjustPanel: View {
                     HStack(spacing: 10) {
                         Image(systemName: tool.symbol).frame(width: 24).foregroundStyle(Theme.secondaryText)
                         Text(tool.title).font(.body.weight(.medium))
+                        if !open && !session.adjustIsAtRest(tool) {
+                            Circle().fill(Theme.accent).frame(width: 6, height: 6)
+                                .accessibilityHidden(true)
+                        }
                         Spacer(minLength: 4)
                         Image(systemName: open ? "chevron.up" : "chevron.down")
                             .font(.caption.weight(.semibold)).foregroundStyle(Theme.secondaryText)
@@ -44,7 +48,7 @@ struct PadAdjustPanel: View {
                 if open && tool == .temperature {
                     NeutralPickButton(session: session, target: .print, diameter: 44)
                 }
-                if !session.adjustIsAtRest(tool) {
+                if open && !session.adjustIsAtRest(tool) {
                     Button {
                         showEdit()
                         session.resetAdjust(tool)

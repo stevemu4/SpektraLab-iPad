@@ -10,9 +10,6 @@ struct PadSettingsDevelop: View {
 
     @ViewBuilder private var rows: some View {
         @Bindable var settings = settings
-        Section(L("New frames")) {
-            LabeledContent(L("Film"), value: L("No Film"))
-        }
         Section(L("Develop")) {
             // Name and choice on one line, its explanation under both, as the switches below lay out: a long
             // label inside the picker pushed the value under the caption, against the left edge.

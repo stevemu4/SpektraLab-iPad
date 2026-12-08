@@ -771,7 +771,7 @@ final class CatalogSourcesStore: MacLibraryData {
         let url = MacLibraryDocuments.sourceURL(picked)
         #if os(iOS) && !targetEnvironment(macCatalyst)
         guard MacCatalogActions.isInDocuments(url) else {
-            throw MacLibraryError.notSupported(L("Move the catalog to On My iPad › SpektraLab, then open it again."))
+            throw MacLibraryError.notSupported(L("Move the catalog to On My iPad › Still, then open it again."))
         }
         #endif
         let path = url.standardizedFileURL.path
@@ -879,12 +879,16 @@ final class CatalogSourcesStore: MacLibraryData {
         handles[id] = nil
         sources.removeAll { $0.id == id }
         if selectedSourceID == id {
-            selectedSourceID = nil
-            tree = .empty
-            images = []
-            keys = [:]
-            total = 0
-            facets = .empty
+            if let fallback = sources.first {
+                Task { await select(source: fallback.id) }
+            } else {
+                selectedSourceID = nil
+                tree = .empty
+                images = []
+                keys = [:]
+                total = 0
+                facets = .empty
+            }
         }
         save()
     }
@@ -1697,7 +1701,17 @@ extension CatalogSourcesStore {
     /// and the import's Recent Imports album chosen in it.
     func showImport(in id: MacSource.ID, album: String?) async {
         if selectedSourceID != id { await select(source: id) } else { await refreshTree() }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        // On iPad, Recent Imports is not a visible navigation destination, and staying inside
+        // Edited Photos (developedOnly) would hide every freshly imported photo. Land in All Photos.
+        if query != MacImageQuery(sort: query.sort, descending: query.descending) {
+            await apply(MacImageQuery(sort: query.sort, descending: query.descending))
+        }
+        let allID = tree.fixed.first(where: { $0.kind == .allImages })?.id ?? tree.defaultSelection
+        if let allID { await select(collection: allID) } else { await reload() }
+        #else
         if let album, tree.find(album) != nil { await select(collection: album) } else { await reload() }
+        #endif
     }
 }
 

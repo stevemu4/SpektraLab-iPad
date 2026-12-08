@@ -38,9 +38,18 @@ enum RemovalWords {
         let copied = frames.filter { $0.source == .copiedIn }.count
         if copied == 0 { return L("Its edit and preview copy go. The original stays where it is.") }
         if copied == frames.count {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            return frames.count == 1 ? L("It was copied into Still, so its original goes with it.")
+                                     : L("They were copied into Still, so their originals go with them.")
+            #else
             return frames.count == 1 ? L("It was copied into SpektraLab, so its original goes with it.")
                                      : L("They were copied into SpektraLab, so their originals go with them.")
+            #endif
         }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        return L("\(copied) of them were copied into Still; their originals go with them. The rest stay where they are.")
+        #else
         return L("\(copied) of them were copied into SpektraLab; their originals go with them. The rest stay where they are.")
+        #endif
     }
 }

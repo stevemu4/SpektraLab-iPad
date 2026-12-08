@@ -116,6 +116,7 @@ final class MacLibraryActions {
             try await store.setTrashed(true, for: images.map(\.id))
             return true
         } catch {
+            refusalTitle = L("Could not move to Trash")
             refusal = error.localizedDescription
             return false
         }
@@ -125,12 +126,14 @@ final class MacLibraryActions {
     /// 放回: out of 回收站, as it was.
     func putBack(_ images: [MacImage], store: any MacLibraryData) {
         Task {
-            do { try await store.setTrashed(false, for: images.map(\.id)) } catch { refusal = error.localizedDescription }
+            do { try await store.setTrashed(false, for: images.map(\.id)) }
+            catch { refusalTitle = L("Could not put photos back"); refusal = error.localizedDescription }
         }
     }
 
     /// 移到废纸篓, from 回收站 only, asked first: the files go to the system's Trash.
     private(set) var discarding: [MacImage.ID] = []
+    private(set) var discardGeneration = 0
     private var discardingStore: (any MacLibraryData)?
     var confirmingDiscard = false
     func askDiscard(_ images: [MacImage], store: any MacLibraryData) {
@@ -161,7 +164,13 @@ final class MacLibraryActions {
         discarding = []
         guard let store else { return }
         Task {
-            do { try await store.moveToSystemTrash(ids) } catch { refusal = error.localizedDescription }
+            do {
+                try await store.moveToSystemTrash(ids)
+                discardGeneration += 1
+            } catch {
+                refusalTitle = L("Could not delete photos")
+                refusal = error.localizedDescription
+            }
         }
     }
 
@@ -525,7 +534,7 @@ struct MacLibraryDialogs: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert(actions.refusalTitle ?? L("This picture cannot be opened"),
+            .alert(actions.refusalTitle ?? L("Action Could Not Be Completed"),
                    isPresented: Binding(get: { actions.refusal != nil },
                                         set: { if !$0 { actions.refusal = nil; actions.refusalTitle = nil } })) {
                 Button(L("OK"), role: .cancel) {}

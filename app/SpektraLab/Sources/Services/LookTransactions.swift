@@ -49,6 +49,28 @@ extension AppServices {
         }
     }
 
+    /// Resets Enlarger and Preflash together as a single undo step.
+    func resetEnlargerAndPreflash(in session: OpenFrameSession) {
+        guard let pair = session.pair else {
+            session.change { $0 = $0.resetting(.enlarger).resetting(.preflash) }
+            return
+        }
+        let layer = session.layer
+        if let side = pair.pickedSide(layer) {
+            changePair(session.frameID) { piece, look in
+                var trim = piece.trim(on: layer, look: look.params)
+                trim.brightnessStops = 0; trim.yFilterShift = 0; trim.mFilterShift = 0; trim.preflashExposure = 0
+                piece[side]?.print = trim
+            }
+        } else {
+            changePair(session.frameID) { piece, look in
+                for field: PrintField in [.brightness, .yellow, .magenta, .preflash] {
+                    piece.print(field, 0, on: .film, look: &look.params)
+                }
+            }
+        }
+    }
+
     /// **Paste Settings onto frames with no page open** (the Mac's grid, ⌘V over a selection): the library's
     /// paste (`FrameCatalog.paste`), and one step of history on each frame it changed (PRD-F §3.3, §8.4).
     /// Returns the frames that must develop again, as `FrameCatalog.paste` does.

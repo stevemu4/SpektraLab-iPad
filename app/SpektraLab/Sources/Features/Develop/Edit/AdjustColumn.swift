@@ -38,7 +38,15 @@ final class AdjustLayout {
         // Leniently: a tool this build does not know is dropped (the vignette's own tile, gone into Lens on
         // 2026-11-11), one the defaults do not name keeps its place at the end.
         order = AdjustTool.order(from: defaults.stringArray(forKey: Self.orderKey) ?? [])
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if let saved = defaults.stringArray(forKey: Self.openKey) {
+            open = Set(saved.compactMap(AdjustTool.init(rawValue:)))
+        } else {
+            open = [.brightness, .tone]
+        }
+        #else
         open = Set((defaults.stringArray(forKey: Self.openKey) ?? []).compactMap(AdjustTool.init(rawValue:)))
+        #endif
     }
 
     /// The open tools, in order.

@@ -84,7 +84,7 @@ struct ValueSlider: View {
             }
             .frame(width: labelWidth, alignment: .trailing)
             .contentShape(Rectangle())
-            .onTapGesture(count: 2) { commit(rest) }
+            .onTapGesture(count: 2) { if showsRest { commit(rest) } }
             .accessibilityHidden(true)
 
             SliderTrack(value: $value, range: range, rest: rest, step: step,

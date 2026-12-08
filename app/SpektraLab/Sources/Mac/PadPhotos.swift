@@ -85,7 +85,7 @@ final class PadImportSource: UITableViewController, UIAdaptivePresentationContro
 final class PadPhotosPicker: NSObject, PHPickerViewControllerDelegate, UIAdaptivePresentationControllerDelegate {
     private var answer: CheckedContinuation<[PHPickerResult], Never>?
 
-    static func pick(multiple: Bool) async -> [URL]? {
+    static func pick(multiple: Bool, onProgress: (@MainActor (Int, Int) -> Void)? = nil) async -> [URL]? {
         guard let presenter = PadPresenter.top() else { return nil }
         var configuration = PHPickerConfiguration(photoLibrary: .shared())
         configuration.filter = .images
@@ -108,10 +108,12 @@ final class PadPhotosPicker: NSObject, PHPickerViewControllerDelegate, UIAdaptiv
         var files: [URL] = []
         do {
             let folder = try PadPhotosImport.freshFolder()
-            for result in results {
+            onProgress?(0, results.count)
+            for (index, result) in results.enumerated() {
                 if let file = await PadPhotosImport.copyOriginal(of: result, into: folder) {
                     files.append(file)
                 }
+                onProgress?(index + 1, results.count)
             }
             if files.isEmpty { try? FileManager.default.removeItem(at: folder) }
         } catch {

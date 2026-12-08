@@ -357,6 +357,9 @@ private struct CropPage: View {
     /// else it is the cover (`AppRouter.show`).
     private func switchCrop(to side: CropTarget) {
         guard side != target else { return }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        applyEdits()
+        #endif
         router.show(side == .source ? .crop(frame.id) : .printCrop(frame.id))
     }
 
@@ -1423,7 +1426,7 @@ private struct CropPage: View {
 
     /// Writes this page's record, and only it, where it changed. Cancel
     /// writes nothing.
-    private func done() {
+    private func applyEdits() {
         var cut = geometry
         cut.quarterTurns = ((cut.quarterTurns % 4) + 4) % 4
         if target == .finished { cut.vertical = 0; cut.horizontal = 0 }
@@ -1444,6 +1447,10 @@ private struct CropPage: View {
         case .finished:
             if cut != frame.edit.printCrop { model.change(frame.id, as: .flow, .printCrop) { $0.printCrop = cut } }
         }
+    }
+
+    private func done() {
+        applyEdits()
         close()
     }
 }

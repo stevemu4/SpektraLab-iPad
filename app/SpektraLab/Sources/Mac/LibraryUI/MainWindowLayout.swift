@@ -59,6 +59,7 @@ struct MacDevelopBar {
     /// Space, down, repeated or up: the original (`DevelopWorkspace.spaceOriginal`). True where the page took it.
     var space: (KeyPress.Phases) -> Bool
     var export: () -> Void
+    var saveToPhotos: () -> Void = {}
     /// Another frame on this page (`switchFrame`): what a browser row asks for in 冲洗/编辑.
     var open: (LibraryFrame.ID) -> Void
 }

@@ -107,8 +107,7 @@ struct EnlargerGroup: View {
                             rule: false, indent: HighDynamicRangeGroup.indent,
                             toggleFold: { prefs.enlargerCollapsed.toggle() }) {
             RoundButton(diameter: 22, label: L("Reset") + " " + L("Enlarger"), action: {
-                model.resetPage(.enlarger, in: session)
-                model.resetPage(.preflash, in: session)
+                model.resetEnlargerAndPreflash(in: session)
             }) {
                 Icon(.reset, size: 13)
             }

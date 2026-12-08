@@ -295,7 +295,10 @@ def main() -> None:
                   'codesign --force --options runtime --timestamp=none --sign \\"${EXPANDED_CODE_SIGN_IDENTITY:--}\\" \\"$h/spkraw-host\\" && '
                   'l=\\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Licenses/LibRaw\\" && mkdir -p \\"$l\\" && '
                   'cp -f \\"$PROJECT_DIR/../../vendor/libraw/LICENSE.LGPL\\" \\"$PROJECT_DIR/../../vendor/libraw/COPYRIGHT\\" '
-                  '\\"$PROJECT_DIR/../../vendor/libraw/SOURCE.md\\" \\"$l/\\"; fi\\n')
+                  '\\"$PROJECT_DIR/../../vendor/libraw/SOURCE.md\\" \\"$l/\\"; else '
+                  'rm -f \\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Supporters.json\\"; '
+                  'if [ \\"$CONFIGURATION\\" = Release ]; then '
+                  'rm -rf \\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/SampleFrames\\"; fi; fi\\n')
         ph_engine = add("phase_engine", "Engine resources",
                         "{\n\t\t\tisa = PBXShellScriptBuildPhase;\n\t\t\talwaysOutOfDate = 1;\n"
                         "\t\t\tbuildActionMask = 2147483647;\n\t\t\tfiles = (\n\t\t\t);\n"
@@ -408,6 +411,7 @@ def main() -> None:
         # Put the privacy keys in the device build's actual plist. PhotoKit reads that file
         # before it can display its permission dialog. Keep the Catalyst plist independent.
         ipad_info = plistlib.loads((HERE / "Info.plist").read_bytes())
+        ipad_info.pop("SPKUpdateFeedURL", None)
         ipad_info.update({
             "UISupportedInterfaceOrientations~ipad": [
                 "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight",
@@ -417,7 +421,7 @@ def main() -> None:
             "UIFileSharingEnabled": True,
             "LSSupportsOpeningDocumentsInPlace": True,
             "NSPhotoLibraryAddUsageDescription": "Save exported images to Photos.",
-            "NSPhotoLibraryUsageDescription": "Place exported images in the SpektraLab album in Photos.",
+            "NSPhotoLibraryUsageDescription": "Place exported images in the Still album in Photos.",
         })
         (HERE / "build" / "Info-iPad.plist").write_bytes(plistlib.dumps(ipad_info, sort_keys=False))
     # Only Catalyst includes the optional uploader. On iPad both configurations keep logs locally.

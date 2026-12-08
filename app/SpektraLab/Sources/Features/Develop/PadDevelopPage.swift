@@ -374,6 +374,17 @@ extension DevelopWorkspace {
                     router.present(.export(exportIDs))
                 }
             },
+            saveToPhotos: {
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                let has: (UUID) -> Bool = { model.library.frame($0) != nil }
+                if LayerRules.refusal(session.layerPiece, has: has) != nil {
+                    let empty = LayerRules.rows(session.layerPiece, has: has).first { $0.isEmpty }?.pick
+                    LayersStage.shared.refused = .init(frame: frame.id, pick: empty ?? .film)
+                } else if router.sheets.isEmpty {
+                    router.present(.saveToPhotos(frame.id))
+                }
+                #endif
+            },
             open: { switchFrame(to: $0) })
     }
 

@@ -98,16 +98,23 @@ extension DevelopWorkspace {
                 await store.loadMore()
             }
         }
+        .onChange(of: session.edit) { _, _ in
+            if original { original = false }
+        }
         .onChange(of: frame.id) { _, _ in
             touchFocused = false
             touchRailHeld = false
             touchStockBrowser = PadStockBrowser()
-            if !frame.edit.appliesFilm {
+            MaskTools.shared.putDown()
+            if !frame.edit.appliesFilm && touchMode == .format {
                 touchMode = .film
                 touchFilmTab = .stocks
             }
         }
-        .onDisappear { touchRailHeld = false }
+        .onDisappear {
+            touchRailHeld = false
+            MaskTools.shared.putDown()
+        }
         .onChange(of: LayersStage.shared.arranging(frame.id)) { _, pick in
             if pick != nil { touchMode = .layers; touchFocused = false }
         }
@@ -115,7 +122,8 @@ extension DevelopWorkspace {
     }
 
     private var padFormatMoved: Bool {
-        Self.wideFormatScopes.contains { changesAnything($0) }
+        guard session.edit.appliesFilm else { return false }
+        return Self.wideFormatScopes.contains { changesAnything($0) }
             || session.edit.filmEdge.active
             || session.edit.dateBack.active
     }
@@ -127,7 +135,7 @@ extension DevelopWorkspace {
                     .font(.headline)
                     .foregroundStyle(Theme.text)
                 Spacer(minLength: 8)
-                if pair == nil {
+                if pair == nil && session.edit.appliesFilm {
                     let canReset = Self.wideFormatScopes.contains { changesAnything($0) }
                     Button {
                         original = false
@@ -136,7 +144,7 @@ extension DevelopWorkspace {
                         Image(systemName: "arrow.counterclockwise")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Theme.text)
-                            .frame(width: 36, height: 36)
+                            .frame(width: 40, height: 40)
                             .background(Theme.card.opacity(0.75), in: Circle())
                             .contentShape(Circle())
                     }
@@ -150,10 +158,37 @@ extension DevelopWorkspace {
             .padding(.top, 10)
             .padding(.bottom, 8)
             Divider().padding(.horizontal, 12)
-            ScrollView(.vertical) {
-                panel.frame(maxWidth: .infinity, alignment: .top)
+            if session.edit.appliesFilm {
+                ScrollView(.vertical) {
+                    panel.frame(maxWidth: .infinity, alignment: .top)
+                }
+                .scrollIndicators(.automatic)
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label(L("No Film"), systemImage: "film")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.text)
+                    Text(L("Choose a film stock to adjust frame format, grain, halation, and film edge."))
+                        .font(.footnote)
+                        .foregroundStyle(Theme.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button {
+                        touchMode = .film
+                        touchFilmTab = .stocks
+                    } label: {
+                        Text(L("Film & Paper"))
+                            .font(.subheadline.weight(.semibold))
+                            .frame(minHeight: 40)
+                            .padding(.horizontal, 14)
+                    }
+                    .padSettingsPrimary()
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.card.opacity(0.65), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(14)
+                Spacer(minLength: 0)
             }
-            .scrollIndicators(.automatic)
         }
     }
 
@@ -161,7 +196,12 @@ extension DevelopWorkspace {
         GeometryReader { geo in
             if let pick = LayersStage.shared.arranging(frame.id) {
                 ScrollView(.vertical) {
-                    ArrangeColumn(session: session, frame: frame, pick: pick)
+                    VStack(spacing: 10) {
+                        LayersPanel(session: session, frame: frame)
+                            .fixedSize(horizontal: false, vertical: true)
+                        ArrangeColumn(session: session, frame: frame, pick: pick)
+                    }
+                    .padding(.vertical, 6)
                 }
             } else {
                 ScrollView(.vertical) {
@@ -201,6 +241,7 @@ extension DevelopWorkspace {
 
     private var touchFocusButton: some View {
         Button {
+            if !touchFocused { MaskTools.shared.putDown() }
             withAnimation(motion) { touchFocused.toggle() }
         } label: {
             Image(systemName: touchFocused ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
@@ -239,12 +280,14 @@ extension DevelopWorkspace {
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
             Button {
+                MaskTools.shared.putDown()
                 original = false; comparing = false
                 cropAction?()
             } label: {
                 dockLabel(L("Crop"), "crop", selected: false)
             }
             .disabled(cropAction == nil)
+            .opacity(cropAction == nil ? Theme.disabledOpacity : 1)
             .accessibilityIdentifier("ipad.editor.crop")
         }
         .buttonStyle(.plain)
@@ -257,6 +300,7 @@ extension DevelopWorkspace {
         let active = opened.wrappedValue && touchMode == tool
         return Button {
             if active {
+                MaskTools.shared.putDown()
                 withAnimation(motion) { opened.wrappedValue = false }
                 return
             }
@@ -264,6 +308,7 @@ extension DevelopWorkspace {
             touchMode = tool
             original = false
             if tool != .layers {
+                MaskTools.shared.putDown()
                 LayersStage.shared.arranging = nil
                 if pair == nil { session.pick(row: .film) }
             }
@@ -322,9 +367,11 @@ private struct PadThumbRail: View {
             Divider().frame(width: vertical ? 30 : 1, height: vertical ? 1 : 30)
             Button { session.undo() } label: { glyph("arrow.uturn.backward") }
                 .disabled(!session.canUndo)
+                .opacity(session.canUndo ? 1 : Theme.disabledOpacity)
                 .accessibilityLabel(L("Undo")).accessibilityIdentifier("ipad.editor.undo")
             Button { session.redo() } label: { glyph("arrow.uturn.forward") }
                 .disabled(!session.canRedo)
+                .opacity(session.canRedo ? 1 : Theme.disabledOpacity)
                 .accessibilityLabel(L("Redo")).accessibilityIdentifier("ipad.editor.redo")
         }
         .padding(4)
@@ -803,6 +850,7 @@ private struct PadStockTray: View {
                 materialButton(.paper, L("Paper"), id: paper,
                                fallback: strip.paperCards.first(where: { $0.stock == paper })?.shownName ?? (paper.isEmpty ? L("No Paper") : paper))
                     .disabled(!session.edit.appliesFilm)
+                    .opacity(session.edit.appliesFilm ? 1 : Theme.disabledOpacity)
                 shelfMenu
             }
             .padding(.horizontal, 12)

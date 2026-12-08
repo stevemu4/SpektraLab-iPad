@@ -8,9 +8,12 @@ struct PadFloatingHistogram: View {
     let close: () -> Void
 
     @State private var holder = "pad.histogram.\(UUID().uuidString)"
-    @State private var location = UnitPoint.topTrailing
+    @AppStorage("ipad.editor.histogram.x") private var savedX = 1.0
+    @AppStorage("ipad.editor.histogram.y") private var savedY = 0.0
     @State private var dragStart: UnitPoint?
     @State private var cardHeight: CGFloat = 0
+
+    private var location: UnitPoint { UnitPoint(x: savedX, y: savedY) }
 
     var body: some View {
         GeometryReader { geo in
@@ -21,14 +24,12 @@ struct PadFloatingHistogram: View {
                 .id(session.frameID)
                 .frame(width: width)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
-                .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global)
+                .gesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
                     .onChanged { value in
                         let start = dragStart ?? location
                         dragStart = start
-                        location = UnitPoint(
-                            x: travelX > 0 ? min(1, max(0, start.x + value.translation.width / travelX)) : start.x,
-                            y: travelY > 0 ? min(1, max(0, start.y + value.translation.height / travelY)) : start.y
-                        )
+                        savedX = travelX > 0 ? min(1, max(0, start.x + value.translation.width / travelX)) : start.x
+                        savedY = travelY > 0 ? min(1, max(0, start.y + value.translation.height / travelY)) : start.y
                     }
                     .onEnded { _ in dragStart = nil })
                 .offset(x: travelX * location.x, y: travelY * location.y)
@@ -37,7 +38,7 @@ struct PadFloatingHistogram: View {
 
     private var card: some View {
         let parts = HistogramPanel.shootingParts(exposure)
-        return VStack(spacing: 6) {
+        return VStack(spacing: 4) {
             HStack(spacing: 6) {
                 Text(L("Histogram"))
                     .font(.caption.weight(.semibold))
@@ -51,18 +52,19 @@ struct PadFloatingHistogram: View {
                 }
                 Button(action: close) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(Theme.secondaryText)
-                        .frame(width: 26, height: 26)
+                        .frame(width: 44, height: 44)
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
+                .highPriorityGesture(TapGesture().onEnded(close))
                 .accessibilityLabel(L("Close"))
                 .accessibilityIdentifier("ipad.editor.histogram.close")
             }
-            .padding(.leading, 10)
-            .padding(.trailing, 4)
-            .padding(.top, 4)
+            .padding(.leading, 12)
+            .padding(.trailing, 2)
+            .padding(.top, 2)
 
             HistogramPlot(h: session.layer2.histogram, zone: session.hdrZone.zone, style: .captureOne, labelSize: 10)
                 .frame(height: 76)

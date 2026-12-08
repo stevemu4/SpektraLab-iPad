@@ -496,13 +496,13 @@ final class MacImportSession {
     private var padDestinationProblem: String? {
         if placement == .inPlace { return L("Copy these pictures so the iPad can reopen them later.") }
         if placement == .copyToFolder, let copyFolder, !MacCatalogActions.isInDocuments(copyFolder) {
-            return L("Choose a folder inside On My iPad › SpektraLab for these copies.")
+            return L("Choose a folder in On My iPad › Still.")
         }
         if destination == .newCatalog {
             let name = newCatalogName.trimmingCharacters(in: .whitespacesAndNewlines)
             if name.contains("/") || name == "." || name == ".." { return L("Choose a catalog name without a path.") }
             if !MacCatalogActions.isInDocuments(newCatalogFolder) {
-                return L("Create the catalog inside On My iPad › SpektraLab.")
+                return L("Create the catalog inside On My iPad › Still.")
             }
         }
         return nil

@@ -106,17 +106,8 @@ struct PadImportPage: View {
                             if checked { omitted.insert(image.id) } else { omitted.remove(image.id) }
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                PadPhotoTile(image: image, side: side, selected: nil)
+                                PadPhotoTile(image: image, side: side, selected: excluded ? nil : checked)
                                     .opacity(duplicate ? 0.5 : 1)
-                                    .overlay(alignment: .bottomTrailing) {
-                                        if checked {
-                                            Image(systemName: "checkmark.circle.fill")
-                                                .font(.title2.weight(.semibold)).symbolRenderingMode(.palette)
-                                                .foregroundStyle(Theme.onAccent, Theme.accentFill)
-                                                .background(Circle().fill(.white).padding(2))
-                                                .padding(6).accessibilityHidden(true)
-                                        }
-                                    }
                                 Text(image.fileName).font(.subheadline).lineLimit(1).truncationMode(.middle)
                                 if duplicate { Text(L("Already Imported")).font(.caption).foregroundStyle(.secondary) }
                             }.contentShape(Rectangle())
@@ -139,19 +130,23 @@ struct PadImportPage: View {
                 Button(L("Stop")) { session.stopAsked = true }
                     .padSettingsSecondary().disabled(session.stopAsked).accessibilityIdentifier("pad.import.stop")
             } else {
-                if !session.scanning, !session.readingHeaders, !session.picked.isEmpty, let reason = issue {
+                if session.scanning || session.readingHeaders || session.loadingExisting {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text(L("Checking photos…")).font(.footnote).foregroundStyle(.secondary)
+                    }
+                } else if !session.picked.isEmpty, let reason = issue {
                     Text(reason).font(.footnote).foregroundStyle(.secondary)
                 }
                 let chosen = selected
-                let targets = chosen.isEmpty ? eligible : chosen
                 Button {
-                    confirm(targets)
+                    confirm(chosen)
                 } label: {
-                    Text(importTitle(selected: chosen.count, available: targets.count))
+                    Text(importTitle(selected: chosen.count))
                         .frame(maxWidth: .infinity)
                 }
                 .padSettingsPrimary().controlSize(.large)
-                .disabled(!session.canImport || session.loadingExisting || targets.isEmpty)
+                .disabled(!session.canImport || session.loadingExisting || chosen.isEmpty)
                 .accessibilityIdentifier("mac.import.go")
             }
         }
@@ -160,9 +155,9 @@ struct PadImportPage: View {
         .padding(.horizontal, 20).padding(.vertical, 10)
     }
 
-    private func importTitle(selected: Int, available: Int) -> String {
+    private func importTitle(selected: Int) -> String {
         switch selected {
-        case 0: L("Import All (\(available.formatted()))")
+        case 0: L("Select photos to import")
         case 1: L("Import 1 photo")
         default: L("Import \(selected.formatted()) photos")
         }

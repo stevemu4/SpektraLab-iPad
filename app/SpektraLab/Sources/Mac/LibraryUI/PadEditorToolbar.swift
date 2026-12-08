@@ -35,9 +35,9 @@ struct PadEditorToolbar: View {
                 if let bar, bar.hasPreviousPhoto || bar.hasNextPhoto {
                     Divider().frame(height: 22)
                     Button(action: bar.previousPhoto) {
-                        Image(systemName: "chevron.up")
+                        Image(systemName: "chevron.left")
                             .font(.footnote.weight(.semibold))
-                            .frame(width: 36, height: 48)
+                            .frame(width: 44, height: 48)
                             .contentShape(Rectangle())
                     }
                     .disabled(!bar.hasPreviousPhoto)
@@ -46,9 +46,9 @@ struct PadEditorToolbar: View {
                     .accessibilityIdentifier("ipad.editor.previousPhoto")
 
                     Button(action: bar.nextPhoto) {
-                        Image(systemName: "chevron.down")
+                        Image(systemName: "chevron.right")
                             .font(.footnote.weight(.semibold))
-                            .frame(width: 36, height: 48)
+                            .frame(width: 44, height: 48)
                             .contentShape(Rectangle())
                     }
                     .disabled(!bar.hasNextPhoto)
@@ -122,9 +122,9 @@ struct PadEditorToolbar: View {
     private var saveCapsule: some View {
         HStack(spacing: 0) {
             Button {
-                guard let id = bar?.frameID, router.sheets.isEmpty else { return }
+                guard let bar else { return }
                 finishInput()
-                router.present(.saveToPhotos(id))
+                bar.saveToPhotos()
             } label: {
                 Label(L("Save to Photos"), systemImage: "square.and.arrow.down")
                     .font(.subheadline.weight(.semibold))

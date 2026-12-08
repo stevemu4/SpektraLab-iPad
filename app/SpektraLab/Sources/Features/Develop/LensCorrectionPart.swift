@@ -64,7 +64,13 @@ struct LensCorrectionPart: View {
         if frame.isPair { return L("Each photograph of a pair is corrected by its own edit") }
         if frame.isDouble { return L("Each photograph of a double exposure is corrected by its own edit") }
         if !frame.developsFromRAW { return L("Lens correction is for RAW files") }
-        if frame.developSource == nil || session.lensResolution == nil { return L("The original file is not on this Mac") }
+        if frame.developSource == nil || session.lensResolution == nil {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            return L("The original file is not on this iPad")
+            #else
+            return L("The original file is not on this Mac")
+            #endif
+        }
         return nil
     }
 
@@ -244,14 +250,34 @@ enum LensWords {
         case .off: return L("Lens correction is off.")
         case .notRAW: return L("Lens correction is for RAW files")
         case .alreadyCorrected: return L("Not corrected: this file's lens is corrected already.")
-        case .coreImage: return L("Corrected by macOS's profile of this lens.")
-        case .coreImageUnresolved: return L("Corrected by macOS where it has a profile of this lens.")
-        case .coreImageChangesNothing: return L("Not corrected: macOS's profile of this lens changes nothing, and no other profile matches it.")
+        case .coreImage:
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            return L("Corrected by iPadOS's profile of this lens.")
+            #else
+            return L("Corrected by macOS's profile of this lens.")
+            #endif
+        case .coreImageUnresolved:
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            return L("Corrected by iPadOS where it has a profile of this lens.")
+            #else
+            return L("Corrected by macOS where it has a profile of this lens.")
+            #endif
+        case .coreImageChangesNothing:
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            return L("Not corrected: iPadOS's profile of this lens changes nothing, and no other profile matches it.")
+            #else
+            return L("Not corrected: macOS's profile of this lens changes nothing, and no other profile matches it.")
+            #endif
         case .embedded: return L("Corrected from the lens parameters in the file.")
         case .exif: return L("Corrected with \(name) from the lens library.")
         case .chosen: return L("Corrected with \(name).")
         case .chosenMissing: return L("Not corrected: the chosen lens is not in the lens library.")
-        case .noProfile: return L("Not corrected: no profile of this lens on this Mac.")
+        case .noProfile:
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            return L("Not corrected: no profile of this lens on this iPad.")
+            #else
+            return L("Not corrected: no profile of this lens on this Mac.")
+            #endif
         case .profileWithoutDistortion: return L("Not corrected: the profile has no distortion model.")
         }
     }
