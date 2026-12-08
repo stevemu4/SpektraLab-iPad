@@ -8,10 +8,11 @@ here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 src="$here/Sources"
 out="$here/build/tools/watermark-base"
 rm -rf "$out"; mkdir -p "$out"
-rev=8e5ce17b
+# 2.4.0's file is kept in this tree (tools/old_releases/README.md): Still's history does not hold 8e5ce17b.
+rev=2.4.0
 extract() { awk '/^enum DevelopStamp/{f=1} f{print} f&&/^}/{exit}'; }
 { echo "import CryptoKit"; echo "import Foundation"
-  git -C "$here" show "$rev:app/SpektraLab/Sources/Engine/DevelopedPicture.swift" | extract | sed 's/^enum DevelopStamp /enum DevelopStamp240 /'
+  extract < "$here/tools/old_releases/$rev/Sources/Engine/DevelopedPicture.swift" | sed 's/^enum DevelopStamp /enum DevelopStamp240 /'
 } > "$out/DevelopStamp240.swift"
 { echo "import CryptoKit"; echo "import Foundation"; extract < "$src/Engine/DevelopedPicture.swift"; } > "$out/DevelopStamp.swift"
 # The cut's word the stamp reads (`Geometry.cutKey`, Engine/EngineWire.swift's first extension), today's, for both.

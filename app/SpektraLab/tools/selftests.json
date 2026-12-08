@@ -1125,11 +1125,18 @@
   {
    "id": "layers_keep_check",
    "run": "bash \"$here/tools/layers_keep_check.sh\" | tail -1",
+   "reads": [
+    "tools/old_releases/2.3.1/",
+    "tools/old_releases/layers-base/"
+   ],
    "weight": 20
   },
   {
    "id": "found_mask_selftest",
    "run": "bash \"$here/tools/found_mask_selftest.sh\" | grep -E \"^(FAIL|ok    mutant|ok    2\\.3\\.2|[0-9]+ passed)\"",
+   "reads": [
+    "tools/old_releases/2.3.2/"
+   ],
    "weight": 30
   },
   {
@@ -1311,6 +1318,9 @@
   {
    "id": "watermark_base_selftest",
    "run": "bash \"$here/tools/watermark_base_selftest.sh\" | tail -2",
+   "reads": [
+    "tools/old_releases/2.4.0/"
+   ],
    "weight": 25,
    "component": "layers"
   }

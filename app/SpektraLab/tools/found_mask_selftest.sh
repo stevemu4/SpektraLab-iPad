@@ -33,7 +33,8 @@ status=0
 # 2.3.2's own tidy over a library with found masks (tools/found_masks_old_tidy.swift).
 old="$out/found-masks-2.3.2"
 rm -rf "$old"; mkdir -p "$old"
-for f in WorkingCopies StorageTidy; do git -C "$here" show "88685135:app/SpektraLab/Sources/Services/$f.swift" > "$old/$f.swift"; done
+# 2.3.2's own files, kept in this tree (tools/old_releases/README.md): Still's history does not hold 88685135.
+for f in WorkingCopies StorageTidy; do cp "$here/tools/old_releases/2.3.2/Sources/Services/$f.swift" "$old/$f.swift"; done
 swiftc -O -parse-as-library "$old/WorkingCopies.swift" "$old/StorageTidy.swift" "$here/tools/found_masks_old_tidy.swift" -o "$old/old_tidy" \
   2> "$old/build.log" || { grep -E "error" "$old/build.log" | head -20; exit 1; }
 "$old/old_tidy" || status=1

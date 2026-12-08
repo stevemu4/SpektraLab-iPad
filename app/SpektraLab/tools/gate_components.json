@@ -238,6 +238,7 @@
     "tools/variant_check.sh",
     "tools/variant_keep_old.sh",
     "tools/variant_keep_old.swift",
+    "tools/old_releases/2.3.2/",
     "tools/variant_c1_fixture.py",
     "tools/import_c1_check.sh"
    ],
