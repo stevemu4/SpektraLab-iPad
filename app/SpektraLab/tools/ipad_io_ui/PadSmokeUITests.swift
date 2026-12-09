@@ -217,13 +217,39 @@ final class PadSmokeUITests: XCTestCase {
         if el("pad.library.select").label == "完成" { tap(el("pad.library.select")) }
     }
 
-    private func revealInRail(_ item: XCUIElement, up: Bool = true) {
+    private func revealInRail(_ item: XCUIElement, in listID: String? = nil, up: Bool = true) {
         let rail = app.scrollViews["still.darkroomRail"]
+        func scroll(_ container: XCUIElement, up: Bool) {
+            if up { container.swipeUp() } else { container.swipeDown() }
+        }
+        if let listID {
+            let list = el(listID)
+            for _ in 0..<8 {
+                if item.exists && item.isHittable { return }
+                if list.exists {
+                    let midY = list.frame.midY
+                    if midY >= rail.frame.minY + 40 && midY <= rail.frame.maxY - 40 { break }
+                    scroll(rail, up: midY > rail.frame.maxY - 40)
+                } else {
+                    scroll(rail, up: up)
+                }
+            }
+            if list.exists {
+                for _ in 0..<8 {
+                    if item.exists && item.isHittable { return }
+                    scroll(list, up: up)
+                }
+                for _ in 0..<10 {
+                    if item.exists && item.isHittable { return }
+                    scroll(list, up: !up)
+                }
+            }
+        }
         for _ in 0..<12 {
             if item.exists && item.isHittable { return }
-            if up { rail.swipeUp() } else { rail.swipeDown() }
+            scroll(rail, up: up)
         }
-        XCTAssertTrue(item.exists, app.debugDescription)
+        XCTAssertTrue(item.exists && item.isHittable, app.debugDescription)
     }
 
     private func openStocks(_ photo: XCUIElement) {
@@ -315,31 +341,39 @@ final class PadSmokeUITests: XCTestCase {
         let paper = el("still.stockList.paper").buttons.firstMatch
         let stock = el("still.stockList.film.negative.cinestill_800t")
         // The touch suite may already have edited this frame. Start this round trip at No Film.
-        if !none.isHittable { revealInRail(none, up: false) }
+        if !none.isHittable { revealInRail(none, in: "still.stockList.film", up: false) }
         tap(none)
         XCTAssertTrue(none.isSelected)
         XCTAssertFalse(paper.isEnabled)
         XCTAssertFalse(el("ipad.editor.emulation").exists)
-        if !stock.isHittable { revealInRail(stock) }
+        if !stock.isHittable { revealInRail(stock, in: "still.stockList.film") }
         tap(stock)
         XCTAssertTrue(stock.isSelected)
         XCTAssertTrue(paper.isEnabled)
-        if !none.isHittable { revealInRail(none, up: false) }
+        let selectedPaper = el("still.stockList.paper").buttons.matching(NSPredicate(format: "isSelected == YES")).firstMatch
+        XCTAssertTrue(selectedPaper.waitForExistence(timeout: 5), app.debugDescription)
+        let paperID = selectedPaper.identifier
+        let paperLabel = selectedPaper.label
+        XCTAssertFalse(paperID.isEmpty, app.debugDescription)
+        XCTAssertFalse(paperLabel.isEmpty, app.debugDescription)
+        if !none.isHittable { revealInRail(none, in: "still.stockList.film", up: false) }
         tap(none)
         XCTAssertTrue(none.isSelected)
         tap(el("ipad.editor.undo"))
         XCTAssertTrue(stock.isSelected)
         XCTAssertTrue(paper.isEnabled)
+        XCTAssertTrue(el(paperID).isSelected, "Expected paper \(paperLabel) (\(paperID)) to stay selected after Undo")
         tap(el("ipad.editor.back"))
         openStocks(photo)
         XCTAssertTrue(stock.isSelected)
         XCTAssertTrue(paper.isEnabled)
+        XCTAssertTrue(el(paperID).isSelected, "Expected paper \(paperLabel) (\(paperID)) to stay selected after reopen")
         XCUIDevice.shared.orientation = .portrait
-        if !none.isHittable { revealInRail(none, up: false) }
+        if !none.isHittable { revealInRail(none, in: "still.stockList.film", up: false) }
         tap(none)
         XCTAssertTrue(none.isSelected)
         XCTAssertFalse(paper.isEnabled)
-        XCTAssertTrue(stock.exists)
+        XCTAssertTrue(stock.isHittable)
         shot("no-film-portrait")
     }
 
@@ -421,7 +455,11 @@ final class PadSmokeUITests: XCTestCase {
         }
         shot("mask-tools-landscape")
         let card = el("ipad.editor.histogram.card")
-        if !card.exists { tap(el("ipad.editor.histogram")) }
+        if !card.exists {
+            let hist = el("ipad.editor.histogram")
+            XCTAssertTrue(hist.waitForExistence(timeout: 12), app.debugDescription)
+            hist.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             XCUIDevice.shared.orientation = orientation
             XCTAssertTrue(card.waitForExistence(timeout: 8))
