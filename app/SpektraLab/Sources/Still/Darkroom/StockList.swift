@@ -25,6 +25,10 @@ struct StockList: View {
     let material: StockPreviewCard.Strip
     /// Told after a row's pick has been written: the host clears a held original, notes a recent stock.
     var picked: (StockPreviewCard) -> Void = { _ in }
+    /// The list's own height in a rail, where it scrolls inside it: the catalogue is 29 films, and drawn whole the
+    /// film list alone was two screens of an iPad mini, with Film Exposure and the papers under it (review of
+    /// `ad21d42`). Nil: drawn whole.
+    var maxHeight: CGFloat? = nil
     @Environment(\.railDensity) private var density
 
     private var catalog: StockCatalog { .shared }
@@ -41,18 +45,63 @@ struct StockList: View {
     var body: some View {
         // A star put on or taken off anywhere moves this, so the list is drawn again with it.
         let _ = StockPersonal.shared.revision
+        Group {
+            if let maxHeight {
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical) { rows }
+                        .frame(height: maxHeight)
+                        .scrollIndicators(.visible)
+                        // The chosen row in sight when the list appears and when another frame comes, and never on a
+                        // tap: a row the finger can see is not moved from under it (`StockPreviewRules.reveal`'s rule).
+                        .onAppear { reveal(proxy) }
+                        .onChange(of: frame.id) { _, _ in reveal(proxy) }
+                }
+            } else {
+                rows
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("still.stockList." + material.rawValue)
+    }
+
+    private var rows: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if material == .film && !frame.isComposite { noFilmRow }
+            if material == .film && !frame.isComposite { noFilmRow.id(Self.noFilmRowID) }
             ForEach(groups) { group in
                 if !group.title.isEmpty { groupTitle(group.title) }
                 ForEach(group.cards, id: \.id) { card in
                     row(card, in: group.id)
+                        .id(Self.rowID(card, in: group.id))
                 }
             }
         }
         .padding(.vertical, 4)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("still.stockList." + material.rawValue)
+    }
+
+    // MARK: scrolling to the chosen row
+
+    private static let noFilmRowID = "noFilm"
+
+    /// A row's place: the stock's own id in its shelf; a favourite's copy at the head is told apart, so the list
+    /// scrolls to the stock among its kind.
+    private static func rowID(_ card: StockPreviewCard, in group: String) -> String {
+        group.hasSuffix(".favourites") ? "favourite." + card.stock : card.stock
+    }
+
+    private var chosenRowID: String? {
+        guard applies else { return material == .film ? Self.noFilmRowID : nil }
+        switch material {
+        case .film: return params.filmStock
+        case .paper:
+            let paper = StockPreviewRules.chosenPaper(params, catalog)
+            return paper.isEmpty ? nil : paper
+        }
+    }
+
+    private func reveal(_ proxy: ScrollViewProxy) {
+        guard let id = chosenRowID else { return }
+        // After the rows are laid out: on the first pass the proxy has nothing to scroll to.
+        DispatchQueue.main.async { proxy.scrollTo(id, anchor: .center) }
     }
 
     // MARK: the groups

@@ -84,7 +84,8 @@ struct DarkroomRail: View {
         RailSection(title: L("Film"), id: "film", rule: true) {
             RailReadout(text: filmReadout)
         } content: {
-            StockList(session: session, frame: frame, material: .film, picked: { _ in showEdit() })
+            StockList(session: session, frame: frame, material: .film, picked: { _ in showEdit() },
+                      maxHeight: listHeight)
         }
     }
 
@@ -92,10 +93,15 @@ struct DarkroomRail: View {
         RailSection(title: L("Paper"), id: "paper") {
             RailReadout(text: paperReadout)
         } content: {
-            StockList(session: session, frame: frame, material: .paper, picked: { _ in showEdit() })
+            StockList(session: session, frame: frame, material: .paper, picked: { _ in showEdit() },
+                      maxHeight: listHeight)
         }
         .rowEnabled(applies)
     }
+
+    /// Each list's window in the rail: about seven rows on the iPad, twelve on the Mac, so Film Exposure, the paper
+    /// and the Enlarger stay a short scroll from the film. Each list scrolls inside it and opens on the chosen row.
+    private var listHeight: CGFloat { density == .touch ? 308 : 364 }
 
     private var filmReadout: String {
         guard applies else { return L("No Film") }
