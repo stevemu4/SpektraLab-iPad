@@ -12,11 +12,11 @@ struct DevelopWorkspace: View {
     var stockStrip: StockStrip? = nil
     @State var compact = false
     #if !targetEnvironment(macCatalyst)
-    @State var touchMode: PadEditorTool = .film
+    @State var touchMode: PadEditorTool = .darkroom
     @State var touchFocused = false
-    @State var touchFilmTab: PadFilmSubtab = .stocks
     @AppStorage("ipad.editor.histogramShown") var touchHistogramShown = false
-    @State var touchStockBrowser = PadStockBrowser()
+    /// The filmstrip under the picture (Still, 2026-12): 1.x's, on unless turned off.
+    @AppStorage("still.filmstrip.shown") var touchFilmstripShown = true
     @State var touchRailHeld = false
     #endif
 

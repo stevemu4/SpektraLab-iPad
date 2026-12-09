@@ -4523,6 +4523,28 @@
         }
       }
     },
+    "Adjust Crop" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切り取りを調整"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "调整裁剪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "調整裁切"
+          }
+        }
+      }
+    },
     "Adjust Framing" : {
       "localizations" : {
         "ja" : {
@@ -9717,6 +9739,28 @@
         }
       }
     },
+    "Crop the finished picture" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仕上がりを切り取る"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "裁剪成片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "裁切成片"
+          }
+        }
+      }
+    },
     "Crop, " : {
       "localizations" : {
         "ja" : {
@@ -13793,6 +13837,28 @@
         }
       }
     },
+    "Filmstrip" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "縮小画像の列"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "胶片条"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "底片條"
+          }
+        }
+      }
+    },
     "Filmstrip height" : {
       "localizations" : {
         "ja" : {
@@ -14009,6 +14075,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台 Mac 無法查找主體與人物。"
+          }
+        }
+      }
+    },
+    "Finish" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仕上げ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "后期"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "後期"
           }
         }
       }
