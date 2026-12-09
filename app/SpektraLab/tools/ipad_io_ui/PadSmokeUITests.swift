@@ -94,10 +94,12 @@ final class PadSmokeUITests: XCTestCase {
             return XCTFail("No new fixture photo in the library")
         }
         imported.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
-        let none = el("ipad.editor.noFilm")
+        let none = el("still.stockList.noFilm")
         XCTAssertTrue(none.waitForExistence(timeout: 20), app.debugDescription)
         XCTAssertTrue(none.isSelected)
-        XCTAssertFalse(el("ipad.editor.paper").isEnabled)
+        let paperRow = el("still.stockList.paper").buttons.firstMatch
+        XCTAssertTrue(paperRow.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(paperRow.isEnabled)
         tap(el("ipad.editor.back"))
     }
 
@@ -215,13 +217,22 @@ final class PadSmokeUITests: XCTestCase {
         if el("pad.library.select").label == "完成" { tap(el("pad.library.select")) }
     }
 
+    private func revealInRail(_ item: XCUIElement, up: Bool = true) {
+        let rail = app.scrollViews["still.darkroomRail"]
+        for _ in 0..<12 {
+            if item.exists && item.isHittable { return }
+            if up { rail.swipeUp() } else { rail.swipeDown() }
+        }
+        XCTAssertTrue(item.exists, app.debugDescription)
+    }
+
     private func openStocks(_ photo: XCUIElement) {
         XCTAssertTrue(photo.wait(for: \.isHittable, toEqual: true, timeout: 10), app.debugDescription)
         photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
-        let stocks = el("ipad.editor.film.tab.stocks")
-        XCTAssertTrue(el("ipad.editor.film").waitForExistence(timeout: 20), app.debugDescription)
-        if !stocks.exists { tap(el("ipad.editor.film")) }
-        tap(stocks)
+        let darkroom = el("ipad.editor.darkroom")
+        XCTAssertTrue(darkroom.waitForExistence(timeout: 20), app.debugDescription)
+        if !darkroom.isSelected { tap(darkroom) }
+        XCTAssertTrue(el("still.darkroomRail").waitForExistence(timeout: 10), app.debugDescription)
     }
 
     private var photographs: XCUIElementQuery {
@@ -246,10 +257,11 @@ final class PadSmokeUITests: XCTestCase {
 
     func testPairExposureKeepsItsTarget() {
         let pair = openComposite(suffix: ".spektrapair", menuTitle: "半格组")
-        let exposure = el("ipad.editor.film.exposure")
-        let reset = el("ipad.editor.film.exposure.reset")
+        let exposure = el("still.film.exposure")
+        let reset = el("still.film.exposure.reset")
         let field = exposure.textFields.firstMatch
-        let targets = el("ipad.editor.film.exposure.target").buttons
+        let targets = el("still.film.exposure.target").buttons
+        revealInRail(exposure)
         func pick(_ index: Int) {
             let item = targets.element(boundBy: index)
             tap(item)
@@ -299,38 +311,35 @@ final class PadSmokeUITests: XCTestCase {
         allPhotos()
         let photo = photographs.firstMatch
         openStocks(photo)
-        let none = el("ipad.editor.noFilm")
-        let paper = el("ipad.editor.paper")
-        let film = el("ipad.editor.filmMaterial")
-        let stock = el("stock-preview.film:cinestill_800t")
+        let none = el("still.stockList.noFilm")
+        let paper = el("still.stockList.paper").buttons.firstMatch
+        let stock = el("still.stockList.film.negative.cinestill_800t")
         // The touch suite may already have edited this frame. Start this round trip at No Film.
-        if !none.isHittable {
-            let scroll = app.scrollViews["ipad.editor.stockList"]
-            for _ in 0..<12 where !none.isHittable { scroll.swipeDown() }
-        }
+        if !none.isHittable { revealInRail(none, up: false) }
         tap(none)
         XCTAssertTrue(none.isSelected)
         XCTAssertFalse(paper.isEnabled)
         XCTAssertFalse(el("ipad.editor.emulation").exists)
+        if !stock.isHittable { revealInRail(stock) }
         tap(stock)
-        XCTAssertEqual(film.value as? String, "800T")
+        XCTAssertTrue(stock.isSelected)
         XCTAssertTrue(paper.isEnabled)
-        let paperName = paper.value as? String
-        XCTAssertFalse((paperName ?? "").isEmpty)
+        if !none.isHittable { revealInRail(none, up: false) }
         tap(none)
         XCTAssertTrue(none.isSelected)
         tap(el("ipad.editor.undo"))
-        XCTAssertEqual(film.value as? String, "800T")
-        XCTAssertEqual(paper.value as? String, paperName)
+        XCTAssertTrue(stock.isSelected)
+        XCTAssertTrue(paper.isEnabled)
         tap(el("ipad.editor.back"))
         openStocks(photo)
-        XCTAssertEqual(film.value as? String, "800T")
-        XCTAssertEqual(paper.value as? String, paperName)
+        XCTAssertTrue(stock.isSelected)
+        XCTAssertTrue(paper.isEnabled)
         XCUIDevice.shared.orientation = .portrait
+        if !none.isHittable { revealInRail(none, up: false) }
         tap(none)
         XCTAssertTrue(none.isSelected)
         XCTAssertFalse(paper.isEnabled)
-        XCTAssertTrue(stock.isHittable)
+        XCTAssertTrue(stock.exists)
         shot("no-film-portrait")
     }
 
@@ -345,20 +354,20 @@ final class PadSmokeUITests: XCTestCase {
         shot("library-views")
         tap(all)
         openStocks(photographs.firstMatch)
-        let edit = el("ipad.editor.adjust")
-        XCTAssertEqual(edit.label, "编辑")
-        tap(edit)
-        let brightness = el("ipad.editor.adjust.tool.brightness")
-        let contrast = el("ipad.editor.adjust.tool.contrast")
+        let finish = el("ipad.editor.finish")
+        XCTAssertEqual(finish.label, "后期")
+        tap(finish)
+        let brightness = el("still.finish.tool.brightness")
+        let contrast = el("still.finish.tool.contrast")
         XCTAssertTrue(brightness.isHittable && contrast.isHittable)
-        if !el("ipad.editor.slider.brightness").exists { tap(brightness) }
-        XCTAssertTrue(el("ipad.editor.slider.exposure").isHittable)
-        if !el("ipad.editor.slider.contrast").exists { tap(contrast) }
-        XCTAssertTrue(el("ipad.editor.slider.contrast").isHittable)
+        if !el("still.finish.slider.brightness").exists { tap(brightness) }
+        XCTAssertTrue(el("still.finish.slider.exposure").isHittable)
+        if !el("still.finish.slider.contrast").exists { tap(contrast) }
+        XCTAssertTrue(el("still.finish.slider.contrast").isHittable)
         shot("edit-landscape")
         XCUIDevice.shared.orientation = .portrait
-        if el("ipad.editor.slider.brightness").exists { tap(brightness) }
-        if el("ipad.editor.slider.contrast").exists { tap(contrast) }
+        if el("still.finish.slider.brightness").exists { tap(brightness) }
+        if el("still.finish.slider.contrast").exists { tap(contrast) }
         XCTAssertTrue(brightness.isHittable && contrast.isHittable)
         shot("edit-portrait")
     }
@@ -368,13 +377,14 @@ final class PadSmokeUITests: XCTestCase {
                                       (".spektradouble", "多重曝光", ["bottom", "top"])] {
             _ = openComposite(suffix: suffix, menuTitle: title)
             for key in [keys[0], keys[0], keys[1]] {
-                tap(el("ipad.editor.film.tab.develop"))
-                tap(el("layers.wb." + key))
+                let wb = el("layers.wb." + key)
+                revealInRail(wb)
+                tap(wb)
                 XCTAssertTrue(el("ipad.editor.layers").isSelected)
                 XCTAssertTrue(el("layers.page." + key).exists)
                 XCTAssertTrue(el("layers.page.wb").exists)
                 if key == keys[1] { shot("white-balance-layer-" + key) }
-                tap(el("ipad.editor.film"))
+                tap(el("ipad.editor.darkroom"))
             }
             tap(el("ipad.editor.back"))
         }
@@ -383,8 +393,7 @@ final class PadSmokeUITests: XCTestCase {
     func testTouchMaskToolsAndHistogramBounds() {
         allPhotos()
         openStocks(photographs.firstMatch)
-        let film = el("ipad.editor.filmMaterial")
-        XCTAssertTrue(film.label.contains("·") || film.value as? String == "无胶片", film.debugDescription)
+        XCTAssertTrue(el("still.stockList.film").exists, app.debugDescription)
         tap(el("ipad.editor.layers"))
         for key in ["brush", "linear", "radial", "eraser"] {
             let item = el("layers.tool." + key)

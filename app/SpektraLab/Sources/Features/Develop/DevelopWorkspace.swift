@@ -167,6 +167,9 @@ struct DevelopWorkspace: View {
         comparing = opening.compare
         let decode = session.edit.decode
         if decode.isAsShot { cameraWhiteBalance = (decode.temperature, decode.tint) }
+        #if !targetEnvironment(macCatalyst)
+        standOn(touchMode)
+        #endif
     }
 
     /// Another frame on the kept page: each of the page's own states as a page made for the frame would start it —

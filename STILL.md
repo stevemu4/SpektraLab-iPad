@@ -29,7 +29,7 @@ Claude 负责审查代码、编写任务单、做小幅修改，并将工作分�
 
 ## iPad 实现
 
-iPad 页面使用 iOS 26 原生控件，包括 `NavigationSplitView`、`Form` 和玻璃按钮。文字跟随系统字号，不使用 `MacMetric`。新页面放在 `app/SpektraLab/Sources/Pad/`，不改 Mac 分支。
+iPad 页面使用 iOS 26 原生控件，包括 `NavigationSplitView`、`Form` 和玻璃按钮。文字跟随系统字号，不使用 `MacMetric`。`app/SpektraLab/Sources/Still/` 放 Mac 和 iPad 共用、Still 自己写的代码；`app/SpektraLab/Sources/Pad/` 只放 iPad 专属的壳子，不改 Mac 分支。
 
 ## 日志与网络
 

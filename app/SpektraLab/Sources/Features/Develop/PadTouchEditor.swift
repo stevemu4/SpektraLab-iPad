@@ -128,7 +128,7 @@ extension DevelopWorkspace {
     /// What the page's surface is under each part of the rail. The canvas, Undo's naming and the keys still read the
     /// surface (冲洗 shows the develop, 编辑 the finished picture with Layer 2), so the darkroom stands on Develop and
     /// the finish on Edit › Adjust. Nothing else of the page's navigation is set: no step picks a panel any more.
-    private func standOn(_ mode: PadEditorTool) {
+    func standOn(_ mode: PadEditorTool) {
         original = false
         if mode != .layers {
             MaskTools.shared.putDown()

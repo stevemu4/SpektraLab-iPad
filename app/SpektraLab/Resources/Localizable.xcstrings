@@ -7521,28 +7521,6 @@
         }
       }
     },
-    "Choose a film stock to adjust frame format, grain, halation, and film edge." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フィルムを選ぶと、フォーマット、粒状性、ハレーション、フィルムエッジを調整できます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择一款胶片以调整画幅、颗粒、光晕和片边。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選擇一款底片以調整畫幅、顆粒、光暈與片邊。"
-          }
-        }
-      }
-    },
     "Choose a folder in On My iPad › Still." : {
       "localizations" : {
         "ja" : {
@@ -26755,28 +26733,6 @@
         }
       }
     },
-    "Recent" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近試したもの"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近试过"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近試過"
-          }
-        }
-      }
-    },
     "Recent Captures" : {
       "localizations" : {
         "ja" : {
@@ -34481,6 +34437,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此目錄不是從 Capture One 拷貝來的。"
+          }
+        }
+      }
+    },
+    "This display cannot show HDR" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このディスプレイは HDR 表示に対応していません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此显示屏不支持显示 HDR"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此顯示器不支援顯示 HDR"
           }
         }
       }
