@@ -43,6 +43,24 @@
    ]
   },
   {
+   "id": "pad_photo_import_type",
+   "build": [
+    "-parse-as-library",
+    "$src/Engine/LensProfile.swift",
+    "$src/Engine/LensProfileReader.swift",
+    "$src/Pad/Import/PadPhotoImportType.swift",
+    "$here/tools/pad_photo_import_type_selftest.swift",
+    "-o",
+    "$out/pad_photo_import_type_selftest"
+   ],
+   "run": "\"$out/pad_photo_import_type_selftest\" \"$here/SampleSources/scene_raw_srgb.jpg\"",
+   "component": "shell",
+   "reads": [
+    "Sources/Mac/PadPhotos.swift",
+    "SampleSources/scene_raw_srgb.jpg"
+   ]
+  },
+  {
    "id": "app_name",
    "run": "python3 -B \"$here/tools/app_name_check.py\" \"${SPK_IPAD_APP:-$here/build/DerivedData-iphoneos/Build/Products/Release-iphoneos/SpektraLab.app}\"",
    "reads_only": true,

@@ -128,6 +128,7 @@
 			children = (
 				6973976A19D91ED14433D217 /* PadImportOptions.swift */,
 				FAE078118BFB5960ED768D20 /* PadImportPage.swift */,
+				A674CB8E09F5F56B0EBF1644 /* PadPhotoImportType.swift */,
 			);
 			path = Import;
 			sourceTree = "<group>";
@@ -542,7 +543,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 19;
 				ENABLE_PREVIEWS = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = ("$(PROJECT_DIR)/../../engine/include");
@@ -994,6 +995,7 @@
 				735D85FD1524AC1E2976E516 /* PadExportPage.swift */,
 				BEF931BB9D292BC233420568 /* PadImportOptions.swift */,
 				F831FE9042C536B5495C3571 /* PadImportPage.swift */,
+				71F313D3B36F6A1F35DA052C /* PadPhotoImportType.swift */,
 				DF56B682556A914615447241 /* PadSettingsAppearance.swift */,
 				3C13AFD8273FC79DADCE570B /* PadSettingsCredits.swift */,
 				208FDDD70FB98C9A331EDAED /* PadSettingsDevelop.swift */,
@@ -1217,6 +1219,7 @@
 		7165086F9BFB0E066DEB29BD /* MacWatermarkHandCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWatermarkHandCheck.swift; sourceTree = "<group>"; };
 		718BE959984B4B59D1BB5254 /* StripSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84A85FBE4CB83C62A52F8729 /* StripSource.swift */; };
 		71E63F541F6662197C5D9BB5 /* PadSettingsExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1FE09805305357A5D509451 /* PadSettingsExport.swift */; };
+		71F313D3B36F6A1F35DA052C /* PadPhotoImportType.swift in Sources */ = {isa = PBXBuildFile; fileRef = A674CB8E09F5F56B0EBF1644 /* PadPhotoImportType.swift */; };
 		721634B96286FC5C61BF7A51 /* MacSettingsStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF2A60FA313F19E17F49134A /* MacSettingsStorage.swift */; };
 		73026FC526167298CBF94981 /* PieceAdder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PieceAdder.swift; sourceTree = "<group>"; };
 		735D85FD1524AC1E2976E516 /* PadExportPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AE3020DF63147585B9BB738 /* PadExportPage.swift */; };
@@ -1647,6 +1650,7 @@
 		A5B4441C6C89D05D521F91D4 /* HelperProcess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A41FF721D3AE50188B77B53 /* HelperProcess.swift */; };
 		A6614E213A5C8D14FEAEF766 /* LensDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C6DCAE4B4E050D84BB9A841 /* LensDatabase.swift */; };
 		A671D8956FD4BE6A2CD7FC6E /* MacCatalogActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCatalogActions.swift; sourceTree = "<group>"; };
+		A674CB8E09F5F56B0EBF1644 /* PadPhotoImportType.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadPhotoImportType.swift; sourceTree = "<group>"; };
 		A69BBC1028968E7A9B0A64F3 /* MacLibraryMove.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27E074CEB9973C5386D30499 /* MacLibraryMove.swift */; };
 		A6CB5F773280E9A8A0AA89B6 /* UpdateCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30D38BF4C37498062174B5C /* UpdateCheck.swift */; };
 		A709081BE540FB707E982614 /* HDRRendition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRRendition.swift; sourceTree = "<group>"; };
@@ -1849,7 +1853,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 19;
 				ENABLE_PREVIEWS = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = ("$(PROJECT_DIR)/../../engine/include");

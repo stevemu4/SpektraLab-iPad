@@ -235,6 +235,7 @@ enum PadPhotosImport {
     }
 
     static func destination(for source: URL, suggestedName: String?, type: UTType, in folder: URL) -> URL {
+        let type = PadPhotoImportType.resolve(type, from: source)
         let leaf = ((suggestedName ?? "") as NSString).lastPathComponent.trimmingCharacters(in: .whitespacesAndNewlines)
         let proposed = leaf as NSString
         let sourceExt = source.pathExtension
