@@ -230,7 +230,8 @@ private struct CropPage: View {
             #if targetEnvironment(macCatalyst)
             if let inline { inlinePage(inline) } else { macCoverPage }
             #else
-            touchCoverPage
+            // Still (2026-12): on the iPad too the crop is the editor's, not a page that covers it.
+            if let inline { touchInlinePage(inline) } else { touchCoverPage }
             #endif
         }
         .buttonStyle(.plain)
@@ -905,6 +906,51 @@ private struct CropPage: View {
     #if !targetEnvironment(macCatalyst)
     private var touchCoverPage: some View {
         VStack(spacing: 0) {
+            touchHeader
+                .padding(.horizontal, 14).frame(minHeight: 60)
+            GeometryReader { geo in stage(geo.size) }
+                .background(Theme.canvas)
+            touchControls
+                .frame(maxWidth: 620)
+                .padGlass(in: RoundedRectangle(cornerRadius: 24))
+                .padding(.horizontal, 14).padding(.vertical, 6)
+        }
+    }
+
+    /// Still's iPad crop, in the editor (`InlineCrop`; the Mac's `inlinePage`, 2.x): the crop where the picture was,
+    /// its controls where the rail was — the rail's own glass and width (`CropPlacement.columnWidth`), at the right —
+    /// so nothing pops up and nothing moves but what the crop replaces. The editor's bar stands aside while it is
+    /// open (`PadEditorFocusPreference`): the crop's Cancel and Done are at the top of its controls.
+    private func touchInlinePage(_ p: CropPlacement) -> some View {
+        GeometryReader { geo in
+            let side = p.columnWidth + 16
+            let stageSize = CGSize(width: max(geo.size.width - side, 0), height: max(geo.size.height - p.pictureTop, 0))
+            HStack(alignment: .top, spacing: 0) {
+                stage(stageSize)
+                    .frame(width: stageSize.width, height: stageSize.height)
+                    .padding(.top, p.pictureTop)
+                VStack(spacing: 0) {
+                    touchHeader
+                        .padding(.horizontal, 10).frame(minHeight: 60)
+                    Divider().padding(.horizontal, 12)
+                    touchControls
+                        .padding(.vertical, 6)
+                    Spacer(minLength: 0)
+                }
+                .frame(width: p.columnWidth)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .padGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .padding(.top, p.columnTop)
+                .padding(.horizontal, 8)
+                .padding(.bottom, 8)
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+            .background(Theme.canvas.ignoresSafeArea())
+        }
+    }
+
+    /// Cancel · Crop · Done: the cover's bar, and the top of the inline crop's controls.
+    private var touchHeader: some View {
             HStack(spacing: 4) {
                 Button(action: close) {
                     Text(L("Cancel")).font(.body.weight(.medium))
@@ -914,7 +960,8 @@ private struct CropPage: View {
                 }
                 .accessibilityIdentifier("ipad.crop.cancel")
                 Spacer()
-                Text(L("Crop")).font(.headline)
+                Text(target == .finished ? L("Crop the finished picture") : L("Crop"))
+                    .font(.headline).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer()
                 Button(action: done) {
                     Text(L("Done")).font(.body.weight(.semibold))
@@ -924,9 +971,10 @@ private struct CropPage: View {
                 }
                 .accessibilityIdentifier("crop.done")
             }
-            .padding(.horizontal, 14).frame(minHeight: 60)
-            GeometryReader { geo in stage(geo.size) }
-                .background(Theme.canvas)
+    }
+
+    /// The dial and its slider, then the tools in a row: under the cover's crop, or in the inline crop's controls.
+    private var touchControls: some View {
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
                     if allowsPerspective {
@@ -994,10 +1042,6 @@ private struct CropPage: View {
                 }
                 .scrollIndicators(.hidden)
             }
-            .frame(maxWidth: 620)
-            .padGlass(in: RoundedRectangle(cornerRadius: 24))
-            .padding(.horizontal, 14).padding(.vertical, 6)
-        }
     }
 
     private func touchCropLabel(_ title: String, _ symbol: String) -> some View {

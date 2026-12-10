@@ -21,7 +21,7 @@ extension DevelopWorkspace {
     var columnShown: Bool { !(pad?.columnHidden ?? false) || inlineCrop != nil }
 
     /// the crop open in this page (`InlineCrop`):
-    /// the router's, for this frame. Only a wide window's page is its host (`hostInlineCrop`).
+    /// the router's, for this frame. The Mac's window and, in Still (2026-12), the iPad's editor host it.
     var inlineCrop: InlineCrop? {
         guard let crop = router.inlineCrop, crop.frameID == frame.id, router.inlineCropHost == frame.id else { return nil }
         return crop
@@ -58,9 +58,7 @@ extension DevelopWorkspace {
             TransitionMarks.mark("page.appear")
             #endif
             joinWideWindow(); unfoldInColumn()
-            #if targetEnvironment(macCatalyst)
             router.inlineCropHost = frame.id
-            #endif
         }
         .onDisappear {
             if UndoRedoRecipient.session === session { UndoRedoRecipient.session = nil }
@@ -71,9 +69,7 @@ extension DevelopWorkspace {
         .onChange(of: frame.id) { last, _ in
             if router.inlineCrop?.frameID == last { router.inlineCrop = nil }
             joinWideWindow(); unfoldInColumn()
-            #if targetEnvironment(macCatalyst)
             router.inlineCropHost = frame.id
-            #endif
         }
         .onChange(of: navigation.panelFolded) { _, _ in unfoldInColumn() }
     }

@@ -21,14 +21,18 @@ extension DevelopWorkspace {
     var touchEditor: some View {
         let aspect = CGFloat(DevelopedFrameView.shownAspect(frame: frame, edit: session.edit, model: model,
                                                            developed: session.developed))
-        return PadEditorArrangement(mode: touchMode, focused: touchFocused) {
+        // A crop of this frame is made here (`InlineCrop`): the editor stays under it, unseen and untouched, and the
+        // crop draws its picture where the canvas was and its controls where the rail was (`CropScreen`).
+        let cropping = inlineCrop
+        return ZStack {
+        PadEditorArrangement(mode: touchMode, focused: touchFocused) {
             GeometryReader { geo in
                 let stripRoom: CGFloat = touchFilmstripShown && !touchFocused ? Self.filmstripHeight : 0
                 let fitted = min(geo.size.width, (geo.size.height - stripRoom) * max(aspect, 0.05))
                 let hasGutter = (geo.size.width - fitted) / 2 >= 80
                 let bottomRail = !touchFocused && !hasGutter
                 VStack(spacing: 0) {
-                    OwnReads { canvas(cropping: nil, arranging: LayersStage.shared.arranging(frame.id)) }
+                    OwnReads { canvas(cropping: cropping, arranging: LayersStage.shared.arranging(frame.id)) }
                         .id(frame.id)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .clipped()
@@ -95,8 +99,24 @@ extension DevelopWorkspace {
         } tools: { opened in
             railPicker(opened: opened)
         }
+        .opacity(cropping == nil ? 1 : 0)
+        .allowsHitTesting(cropping == nil)
+        .accessibilityHidden(cropping != nil)
+            if let cropping {
+                GeometryReader { geo in
+                    CropScreen(frameID: frame.id, target: cropping.target,
+                               inline: CropPlacement(columnWidth: padRailWidth(geo.size.width), columnTop: 8, pictureTop: 8),
+                               finishes: cropping.finishes)
+                        // The negative's crop and the finished picture's are two pages: neither keeps the other's state.
+                        .id(cropping.target == .source ? "crop.source" : "crop.finished")
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(motion, value: cropping == nil)
         .background(Theme.canvas.ignoresSafeArea())
-        .preference(key: PadEditorFocusPreference.self, value: touchFocused)
+        // The bar stands aside in full screen and while a crop is open: the crop has its own Cancel and Done.
+        .preference(key: PadEditorFocusPreference.self, value: touchFocused || cropping != nil)
         .task(id: frame.id) {
             let store = MacLibraryUI.store(model)
             if store.hasMore, store.images.last?.develop?.frameID == frame.id {
@@ -439,6 +459,10 @@ private struct PadComparePress: UIViewRepresentable {
     }
 }
 
+/// The rail's width in an editor this wide: a third of it, from 316 to 372 pt. The inline crop's controls take the
+/// same width (`touchEditor`), so the crop replaces the rail where it stood.
+private func padRailWidth(_ width: CGFloat) -> CGFloat { min(372, max(316, width * 0.33)) }
+
 /// The rail keeps its width while folded, so a stock or an exposure can be judged in place. The part picker heads
 /// it (Build 18's dock was at its foot).
 private struct PadEditorArrangement<Canvas: View, Panel: View, Tools: View>: View {
@@ -453,7 +477,7 @@ private struct PadEditorArrangement<Canvas: View, Panel: View, Tools: View>: Vie
     var body: some View {
         GeometryReader { geo in
             let side = geo.size.width >= 680 && geo.size.width > geo.size.height * 1.08
-            let width = min(372, max(316, geo.size.width * 0.33))
+            let width = padRailWidth(geo.size.width)
             let layout = side ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
             layout {
                 canvas().frame(maxWidth: .infinity, maxHeight: .infinity)
