@@ -18,6 +18,10 @@ struct DevelopWorkspace: View {
     /// The filmstrip under the picture (Still, 2026-12): 1.x's, on unless turned off.
     @AppStorage("still.filmstrip.shown") var touchFilmstripShown = true
     @State var touchRailHeld = false
+    #else
+    /// Still's Mac window (2026-12): what the right rail shows beside the darkroom — 后期 or 图层 — and so the page's
+    /// surface (`macStand`).
+    @State var macRightPart: MacRightPart = .finish
     #endif
 
     @Environment(AppServices.self) var model
@@ -169,6 +173,8 @@ struct DevelopWorkspace: View {
         if decode.isAsShot { cameraWhiteBalance = (decode.temperature, decode.tint) }
         #if !targetEnvironment(macCatalyst)
         standOn(touchMode)
+        #else
+        macStand(macRightPart)
         #endif
     }
 

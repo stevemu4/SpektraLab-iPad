@@ -18,7 +18,7 @@ import SwiftUI
 
 extension DevelopWorkspace {
     /// The column is in; always while a crop stands in it.
-    private var columnShown: Bool { !(pad?.columnHidden ?? false) || inlineCrop != nil }
+    var columnShown: Bool { !(pad?.columnHidden ?? false) || inlineCrop != nil }
 
     /// the crop open in this page (`InlineCrop`):
     /// the router's, for this frame. Only a wide window's page is its host (`hostInlineCrop`).
@@ -31,7 +31,10 @@ extension DevelopWorkspace {
     var pageBody: some View {
         Group {
             #if targetEnvironment(macCatalyst)
-            desktopPageLayout
+            // Still (2026-12): 1.x's darkroom on the Mac — the darkroom rail left, the picture and the filmstrip, 后期
+            // and 图层 right (`MacDarkroomLayout`). `desktopPageLayout` (2.x's one column) stays until the Mac checks
+            // that measure it are rewritten.
+            stillDesktopLayout
             #else
             touchEditor
             #endif
@@ -290,6 +293,8 @@ extension DevelopWorkspace {
         var compare: Bool, compareEnabled: Bool, original: Bool
         var histogramShown: Bool
         var hasPrev: Bool, hasNext: Bool
+        var meterEnabled: Bool, metering: Bool
+        var meterHint: String
     }
 
     var macBarSignature: MacBarSignature {
@@ -305,11 +310,19 @@ extension DevelopWorkspace {
         // 摆放 is the page's crop of a pair's frame or a double's exposure: the bar wears it as it wears a crop.
         return MacBarSignature(frame: frame.id, edit: navigation.surface == .edit,
                         inCrop: inlineCrop != nil || LayersStage.shared.arranging(frame.id) != nil,
-                        columnShown: columnShown, cropEnabled: cropAction != nil,
+                        columnShown: columnShown, cropEnabled: barCropAction != nil,
                         canUndo: session.canUndo, canRedo: session.canRedo,
                         resetTitle: resetTitle, resetEnabled: resetTitle != nil && resetChangesAnything,
                         paste: model.library.clipboard?.summary, compare: comparing, compareEnabled: hasOriginal,
-                        original: original, histogramShown: histShown, hasPrev: hasPrev, hasNext: hasNext)
+                        original: original, histogramShown: histShown, hasPrev: hasPrev, hasNext: hasNext,
+                        meterEnabled: session.canSolveLight, metering: metering,
+                        meterHint: session.lightSolveUnavailableReason ?? L("Auto-meter film exposure and apply neutral print filters."))
+    }
+
+    /// 配光 is under way (`LightSolveFlow`).
+    private var metering: Bool {
+        if case .working = session.lightSolveState { return true }
+        return false
     }
 
     /// This page's half of the window's bar (the owner, 2026-10-27): the column's toggle, 裁剪 (this
@@ -327,7 +340,7 @@ extension DevelopWorkspace {
             toggleColumn: { withAnimation(motion) { pad?.columnHidden.toggle() } },
             // 裁剪 pressed while 摆放 is open finishes it, as it finishes a crop.
             crop: {
-                if LayersStage.shared.arranging(frame.id) != nil { LayersStage.shared.arranging = nil } else { cropAction?() }
+                if LayersStage.shared.arranging(frame.id) != nil { LayersStage.shared.arranging = nil } else { barCropAction?() }
             },
             cropEnabled: s.cropEnabled,
             chooseSurface: { mode in
@@ -385,7 +398,19 @@ extension DevelopWorkspace {
                 }
                 #endif
             },
-            open: { switchFrame(to: $0) })
+            open: { switchFrame(to: $0) },
+            meter: { original = false; comparing = false; session.solveLight() },
+            meterEnabled: s.meterEnabled, metering: s.metering, meterHint: s.meterHint)
+    }
+
+    /// 裁剪 on the window's bar and ⌘K. Still's Mac: the negative's crop (the darkroom's), whatever the right rail
+    /// shows — the finished picture's is 后期's own row. Elsewhere the surface's, as before.
+    var barCropAction: (() -> Void)? {
+        #if targetEnvironment(macCatalyst)
+        return negativeCropAction
+        #else
+        return cropAction
+        #endif
     }
 
     /// The page goes: its half of the bar with it — unless the next page has published already.
@@ -444,13 +469,13 @@ extension DevelopWorkspace {
     }
 
     /// The info strip's height on the Mac (`MacInfoStrip`); the filmstrip's place it stands in.
-    private static var infoStripHeight: CGFloat {
+    static var infoStripHeight: CGFloat {
         MacInfoStrip.height
     }
 
     /// The strip under the picture: this frame's library row (its exposure, name, rating and label), the
     /// develop's line, or how many pictures the browser has chosen.
-    private var macInfoStrip: some View {
+    var macInfoStrip: some View {
         OwnReads { macInfoStripContent }
     }
 

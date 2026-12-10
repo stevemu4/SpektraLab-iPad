@@ -31,8 +31,14 @@ extension DevelopWorkspace {
         var decode = decodeSection(openWhiteBalanceLayer: openLayers)
         decode.parts = [.whiteBalance, .curve]
         decode.includesEnlarger = false
+        // The Mac's status is the info strip's, under the picture (`macInfoStrip`): no second one at the rail's foot.
+        #if targetEnvironment(macCatalyst)
+        let foot: DevelopStatus? = nil
+        #else
+        let foot = developStatusFoot
+        #endif
         return DarkroomRail(session: session, frame: frame, format: AnyView(darkroomFormatColumn), decode: decode,
-                            crop: negativeCropAction, status: developStatusFoot, showEdit: { original = false })
+                            crop: negativeCropAction, status: foot, showEdit: { original = false })
     }
 
     /// The finish rail for this page: Layer 2, and the finished picture's crop.

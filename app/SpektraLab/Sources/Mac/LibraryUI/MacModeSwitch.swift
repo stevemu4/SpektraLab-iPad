@@ -7,16 +7,23 @@
 //
 //  Drawn as the develop page's `surfaceSwitch` has been since 2026-10-19: a card capsule, the mode in
 //  front wearing the white selection. Mac only; the window and the reference device keep 冲洗 · 编辑.
+//
+//  Still (2026-12): the row is 图库 · 暗房. The develop page shows the darkroom and what follows the print side by
+//  side (`MacDarkroomLayout`), so there is no 冲洗 / 编辑 to switch between; `.edit` stays a mode the library can
+//  open a page on (`MacDevelopWanted`), drawn by no row.
 
 import SwiftUI
 
 enum WorkspaceMode: String, CaseIterable, Hashable {
     case library, develop, edit
 
+    /// The modes the row draws (Still: 图库 · 暗房).
+    static let shown: [WorkspaceMode] = [.library, .develop]
+
     var title: String {
         switch self {
         case .library: L("Library")
-        case .develop: L("Develop")
+        case .develop: L("Darkroom")
         case .edit: L("Edit")
         }
     }
@@ -34,7 +41,7 @@ struct MacModeSwitch: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(WorkspaceMode.allCases, id: \.self) { mode in
+            ForEach(WorkspaceMode.shown, id: \.self) { mode in
                 let on = current == mode
                 let allowed = enabled(mode)
                 Button { choose(mode) } label: {
