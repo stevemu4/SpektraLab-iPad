@@ -20,7 +20,7 @@ struct RootView: View {
             CoverContent(route: cover)
                 .modifier(SheetHost(level: 0))
                 .appEnvironment(model)
-                .appColorScheme()
+                .modifier(CoverColorScheme(route: cover))
         }
         .background(Theme.background.ignoresSafeArea())
         // window: the room the window's controls take, for the top bars to clear (WindowLayout.swift).
@@ -129,5 +129,26 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
 
     public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         viewControllers.count > 1
+    }
+}
+
+/// On iPad, full-screen darkroom covers (`.pairPlace`, `.filmEdge` / Date Back, and any fallback cover-presented
+/// `.crop` / `.printCrop`) always stay dark — matching `MainWindowLayout`'s develop surface and `PadExportPage` —
+/// even when the iPad is in Light Appearance. Settings continues to follow Settings › Appearance.
+private struct CoverColorScheme: ViewModifier {
+    let route: CoverRoute
+
+    func body(content: Content) -> some View {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if route != .settings {
+            content
+                .environment(\.colorScheme, .dark)
+                .preferredColorScheme(.dark)
+        } else {
+            content.appColorScheme()
+        }
+        #else
+        content.appColorScheme()
+        #endif
     }
 }

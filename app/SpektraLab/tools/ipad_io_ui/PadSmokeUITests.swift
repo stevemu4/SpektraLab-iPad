@@ -471,4 +471,110 @@ final class PadSmokeUITests: XCTestCase {
         shot("histogram-in-canvas")
     }
 
+    func testInlineCropInDarkroomAndFinish() {
+        allPhotos()
+        openStocks(photographs.firstMatch)
+
+        let cropOpen = el("still.crop.open")
+        revealInRail(cropOpen)
+        tap(cropOpen)
+
+        let cancel = el("ipad.crop.cancel")
+        let done = el("crop.done")
+        let rotate = el("crop.rotate")
+        let flip = el("crop.flip")
+        XCTAssertTrue(cancel.waitForExistence(timeout: 12), app.debugDescription)
+        XCTAssertTrue(done.isHittable && rotate.isHittable && flip.isHittable, app.debugDescription)
+        XCTAssertGreaterThan(cancel.frame.minX, app.frame.midX, "Inline crop controls should sit in the right rail: \(cancel.frame) vs \(app.frame)")
+        XCTAssertGreaterThan(done.frame.minX, cancel.frame.minX, "Done should sit to the right of Cancel")
+        XCTAssertFalse(el("ipad.editor.back").isHittable, "Editor top bar should stand aside while inline crop is open")
+        XCTAssertTrue(app.staticTexts["裁剪"].exists, app.debugDescription)
+        shot("inline-crop-darkroom")
+
+        // Flip + Undo/Redo inside crop's More menu, then Cancel leaves the photo untouched.
+        func openCropMoreMenu() {
+            let more = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "更多", "ipad.editor.more")).allElementsBoundByIndex
+                .first(where: { $0.frame.minX > app.frame.midX }) ?? app.buttons["更多"]
+            if !more.isHittable || more.frame.maxX > app.frame.maxX - 16 {
+                let row = app.scrollViews.allElementsBoundByIndex.first(where: { $0.frame.minX > app.frame.midX })
+                row?.swipeLeft()
+                wait(0.3)
+            }
+            let target = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "更多", "ipad.editor.more")).allElementsBoundByIndex
+                .first(where: { $0.frame.minX > app.frame.midX && $0.isHittable }) ?? more
+            tap(target)
+        }
+        let flipWasSelected = flip.isSelected
+        tap(flip)
+        XCTAssertEqual(flip.isSelected, !flipWasSelected)
+        openCropMoreMenu()
+        let undo = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "撤销", "ipad.editor.undo")).firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5) && undo.isEnabled, app.debugDescription)
+        tap(undo)
+        XCTAssertEqual(flip.isSelected, flipWasSelected)
+        openCropMoreMenu()
+        let redo = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "重做", "ipad.editor.redo")).firstMatch
+        XCTAssertTrue(redo.waitForExistence(timeout: 5) && redo.isEnabled, app.debugDescription)
+        tap(redo)
+        XCTAssertEqual(flip.isSelected, !flipWasSelected)
+        tap(cancel)
+        XCTAssertTrue(el("ipad.editor.back").waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(el("ipad.editor.darkroom").isSelected)
+        XCTAssertFalse(done.exists)
+
+        // Reopen, straighten + pick 3:2, commit with Done.
+        revealInRail(cropOpen)
+        tap(cropOpen)
+        XCTAssertTrue(done.waitForExistence(timeout: 12), app.debugDescription)
+        let straighten = app.sliders["拉直"]
+        XCTAssertTrue(straighten.waitForExistence(timeout: 5), app.debugDescription)
+        straighten.adjust(toNormalizedSliderPosition: 0.54)
+        let ratioMenu = app.buttons["宽高比"]
+        if ratioMenu.exists && ratioMenu.isEnabled {
+            tap(ratioMenu)
+            let threeTwo = named(app.buttons, ["3:2", "2:3"])
+            if threeTwo.waitForExistence(timeout: 5) {
+                tap(threeTwo)
+            } else {
+                tap(app.buttons["正方形"])
+            }
+        }
+        shot("inline-crop-adjusted")
+        tap(done)
+        XCTAssertTrue(el("ipad.editor.back").waitForExistence(timeout: 12), app.debugDescription)
+        XCTAssertTrue(el("ipad.editor.darkroom").isSelected)
+        XCTAssertTrue(el("still.darkroomRail").isHittable)
+        shot("inline-crop-after-done")
+
+        // Switch to Finish rail and open finished-picture crop inline.
+        tap(el("ipad.editor.finish"))
+        let finishCrop = el("still.finish.crop")
+        for _ in 0..<6 {
+            if finishCrop.exists && finishCrop.isHittable { break }
+            app.scrollViews.firstMatch.swipeUp()
+        }
+        tap(finishCrop)
+        XCTAssertTrue(done.waitForExistence(timeout: 12), app.debugDescription)
+        XCTAssertGreaterThan(cancel.frame.minX, app.frame.midX, "Finish inline crop controls should sit in the right rail")
+        XCTAssertTrue(app.staticTexts["裁剪成片"].exists, app.debugDescription)
+        XCTAssertFalse(app.buttons["拉直"].exists, "Perspective dial menu should not appear in finished-picture crop")
+        shot("inline-crop-finish")
+
+        // Switch target inline via More menu: finished -> source -> finished.
+        openCropMoreMenu()
+        tap(app.buttons["原图"])
+        XCTAssertTrue(app.staticTexts["裁剪"].waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertGreaterThan(cancel.frame.minX, app.frame.midX)
+        openCropMoreMenu()
+        tap(app.buttons["成片"])
+        XCTAssertTrue(app.staticTexts["裁剪成片"].waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertGreaterThan(cancel.frame.minX, app.frame.midX)
+
+        tap(rotate)
+        tap(done)
+        XCTAssertTrue(el("ipad.editor.back").waitForExistence(timeout: 12), app.debugDescription)
+        XCTAssertTrue(el("ipad.editor.finish").isSelected)
+        shot("inline-crop-finish-after-done")
+    }
+
 }
