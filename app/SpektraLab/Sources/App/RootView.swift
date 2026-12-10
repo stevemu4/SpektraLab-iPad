@@ -50,7 +50,6 @@ struct RootView: View {
         .onAppear { MacExportHDRCheck.startIfAsked(model: model) }       // the Mac: `--export-hdr-check <dir>` (Enable HDR's files)
         .onAppear { MacWatermarkCheck.startIfAsked(model: model) }       // the Mac: `--watermark-export-check <dir>` (水印 in the files)
         .onAppear { MacWatermarkCanvasCheck.startIfAsked(model: model) } // the Mac: `--watermark-canvas-check <dir>` (水印 on the canvas)
-        .onAppear { MacStockGridCheck.startIfAsked(model: model) }       // the Mac: `--stock-grid-check <dir>` (the Film and Paper grids)
         .onAppear { MacRenderCheck.startIfAsked(model: model) }          // the Mac: `--render-check <dir>` (Sources/Mac/Render)
         .onAppear { MacMemoryCheck.startIfAsked(model: model) }          // the Mac: `--memory-check <dir>` (Sources/Mac/Render)
         .onAppear { MacSettingsCheck.startIfAsked(model: model) }        // the Mac: `--settings-check <dir>` (Sources/Mac/Settings)

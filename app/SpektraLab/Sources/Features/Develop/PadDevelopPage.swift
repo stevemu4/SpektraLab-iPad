@@ -68,77 +68,11 @@ extension DevelopWorkspace {
         // page made for it did on appearing — and a crop of the last frame goes, unwritten, as it went with its page.
         .onChange(of: frame.id) { last, _ in
             if router.inlineCrop?.frameID == last { router.inlineCrop = nil }
+            LayersStage.shared.arranging = nil
             joinWideWindow(); unfoldInColumn()
             router.inlineCropHost = frame.id
         }
         .onChange(of: navigation.panelFolded) { _, _ in unfoldInColumn() }
-    }
-
-    private var desktopPageLayout: some View {
-        GeometryReader { geo in
-            let cropping = inlineCrop
-            // The pair's 44-unit band under the picture is gone on the Mac: its rows are the 图层 panel's, in the
-            // column (`LayersPanel`, LAYERS-SPEC §3).
-            let layers: CGFloat = 0
-            let arranging = LayersStage.shared.arranging(frame.id)
-            // the column is as wide as it was
-            // dragged, from today's 393 pt ("the current width should be the narrowest width") to as wide as
-            // the picture side (`PaneDividers`).
-            let splits = PaneDividers.shared
-            let columnWidth = splits.column(in: geo.size.width)
-            let wall = WindowLayout.column(width: geo.size.width, hasColumn: columnShown, columnWidth: columnWidth)
-            // The filmstrip too, from today's height up ("its current height is also the narrowest").
-            let stripHeight = Self.infoStripHeight
-            // Mac (the owner, 2026-10-27): the bar is the window's (`WindowToolbar`, full width above the
-            // page, the actions pinned to its trailing edge), so the picture side keeps no top band of its
-            // own — and nothing of it can be clipped by the browser beside it.
-            let topBand: CGFloat = 0
-            DevelopRegions(top: topBand, layers: layers, filmstrip: stripHeight, columnWidth: columnWidth) {
-                // The one canvas, whatever the window: never rebuilt by a resize. Built in a view of its own
-                // (`OwnReads`): the edit, the develop and the status line it is handed change with every layer act and
-                // job, and read in the page's body each re-made the whole page — its column too (2.4.0 A2).
-                // Made again for each frame (2.4.0 A2b): the zoom and the pan, the pictures it has decoded (one
-                // frame's never drawn under the next, `FramePicture`, `HDRImage`), the mask stage and its pointer
-                // are a frame's, as they were when the whole page was made again.
-                OwnReads { canvas(cropping: cropping, arranging: arranging) }.id(frame.id).padPart(.canvas)
-                // Mac (the owner, 2026-10-27): the line under the picture, in the filmstrip's place — the
-                // same strip the library draws under its viewer (`MacInfoStrip`), with the develop's own
-                // line in it, so the column keeps no status row.
-                if cropping == nil {
-                    macInfoStrip.padPart(.filmstrip)
-                }
-                if columnShown {
-                    Rectangle().fill(Theme.wall).padPart(.rule)
-                    Group {
-                        if cropping != nil {
-                            // The column has no header of its own (the mode row is the window's bar's): the
-                            // crop's controls stand in its place (`CropScreen(inline:)`, over the page).
-                            Color.clear.frame(width: wall.columnWidth)
-                        } else {
-                            column(width: wall.columnWidth, height: geo.size.height)
-                        }
-                    }
-                    .background(Theme.background)
-                    .padPart(.controls)
-                }
-                if let cropping {
-                    CropScreen(frameID: frame.id, target: cropping.target,
-                               inline: CropPlacement(columnWidth: wall.columnWidth,
-                                                     columnTop: topBand, pictureTop: topBand),
-                               finishes: cropping.finishes)
-                        // One crop's state is never the other's: Develop's and Edit's are two pages.
-                        .id(cropping.target == .source ? "crop.source" : "crop.finished")
-                        .padPart(.crop)
-                }
-                if columnShown, wall.rule != nil {
-                    // the line between the column and the picture side is dragged.
-                    DividerGrip(way: .sideways, value: wall.columnWidth, range: PaneDividers.columnRange(in: geo.size.width),
-                                   grows: 1, label: L("Column width"),
-                                   set: { splits.columnWidth = $0 }, ended: { splits.save() })
-                        .padPart(.columnGrip)
-                }
-            }
-        }
     }
 
     /// The canvas with what lies over it (`pageBody`'s, read apart).
@@ -418,54 +352,6 @@ extension DevelopWorkspace {
     }
 
     // MARK: the column
-
-    /// The column, `width` wide. Built in a view of its own (`OwnReads`): what it reads — the row picked, the mask
-    /// layers, the tools — re-makes the column, never the page with its canvas and the window's browser (2.4.0 A2).
-    private func column(width: CGFloat, height: CGFloat) -> some View {
-        OwnReads { columnContent(width: width, height: height) }
-    }
-
-    private func columnContent(width: CGFloat, height: CGFloat) -> some View {
-        #if DEBUG && SPK_ENGINE
-        TransitionMarks.mark("column.body")
-        #endif
-        // Edit has no tools band (DevelopInspectorParts.swift).
-        // 图层 under the histogram, pinned, in both modes (`LayersPanel`). A picture's row picked, the column is
-        // that picture's page and has no steps (the owner's decision 3); 摆放 takes the column whole.
-        let piece = session.layerPiece
-        let arranging = LayersStage.shared.arranging(frame.id)
-        let picture = session.layerPick.isPicture
-        // A mask layer's page has no band either (MASKS-SPEC §5).
-        let band = showsNavigationBand && !picture && maskPage == nil && arranging == nil
-        let tabs: CGFloat = !band ? 0 : typeSize.isAccessibilitySize ? 60 : 56
-        let layersHeight = LayersPanel.height(piece, session: session)
-        // The column has no header (the mode row is the window's bar's), no action row (the actions are
-        // on the window's bar) and no status line (it is the info strip's, under the picture): the
-        // histogram first, on Develop and on Edit alike (HistogramPanel.swift).
-        let histogram = HistogramPanel.height()
-        let room = max(height - histogram - layersHeight - tabs, 0)
-        return VStack(spacing: 0) {
-            // The frame's: it holds its session's histogram while it is shown (`HistogramPanel.holder`), so it is made
-            // again with the next frame's session (2.4.0 A2b).
-            histogramPanel.frame(height: histogram, alignment: .top).id(frame.id)
-            LayersPanel(session: session, frame: frame).frame(height: layersHeight, alignment: .top)
-            if band { navigationBand.frame(height: tabs) }
-            Group {
-                if let arranging {
-                    ArrangeColumn(session: session, frame: frame, pick: arranging)
-                } else {
-                    columnPanel(width: width, room: room)
-                }
-            }
-            .frame(height: room, alignment: .top).clipped()
-        }
-        .frame(width: width)
-        .animation(.easeOut(duration: 0.18), value: layersHeight)
-        .layerSheets(session: session, frame: frame)
-        // 摆放 is of this picture and this mode: another frame, or Edit, closes it (Done).
-        .onChange(of: frame.id) { _, _ in LayersStage.shared.arranging = nil }
-        .onChange(of: navigation.surface) { _, _ in LayersStage.shared.arranging = nil }
-    }
 
     /// The info strip's height on the Mac (`MacInfoStrip`); the filmstrip's place it stands in.
     static var infoStripHeight: CGFloat {
