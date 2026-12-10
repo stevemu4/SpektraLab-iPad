@@ -341,6 +341,9 @@ extension DevelopWorkspace {
             cropEnabled: s.cropEnabled,
             chooseSurface: { mode in
                 original = false
+                #if targetEnvironment(macCatalyst)
+                macRightPart = mode == .edit ? .finish : .layers
+                #endif
                 withAnimation(motion) { session.show(mode == .edit ? .edit : .develop) }
             },
             canUndo: s.canUndo, canRedo: s.canRedo,

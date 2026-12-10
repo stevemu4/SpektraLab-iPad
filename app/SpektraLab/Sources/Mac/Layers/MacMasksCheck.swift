@@ -598,6 +598,8 @@ enum MacMasksCheck {
     /// Drawings 01, 02, 03, 11, 12 (and the folded head), 18, in the window, in both languages, on C.
     static func drawings(_ m: AppServices, _ r: Report, a: UUID, c: UUID, out: URL) async {
         guard let s = await develop(m, c) else { return r.check(false, "drawings: C opens in Develop") }
+        MacShellBar.shared.develop?.chooseSurface(.develop)
+        await pause(0.4)
         s.change { $0.layers = nil }
         s.pick(row: .film)
         await settle(m)
@@ -670,8 +672,10 @@ enum MacMasksCheck {
             let size = MaskPageState.shared.noteSize
             let font = UIFont.systemFont(ofSize: 11.5, weight: .regular)
             let widths = [LayerStage.scene, .finished].map { Int((MaskRules.note($0) as NSString).size(withAttributes: [.font: font]).width.rounded(.up)) }
-            r.check(size.height > 0 && size.height < font.lineHeight * 1.5,
-                    "the \(stage.rawValue) note is one line in \(lang.rawValue)",
+            // Still's right rail defaults to 320 pt (vs 2.x's 393 pt column): zh-Hans stays on 1 line; English wraps to ≤ 2 lines.
+            let maxLines: CGFloat = lang == .simplified ? 1.5 : 2.5
+            r.check(size.height > 0 && size.height < font.lineHeight * maxLines,
+                    "the \(stage.rawValue) note fits cleanly in \(lang.rawValue)",
                     String(format: "room %.1f, height %.1f (a line %.1f); UIKit's widths at 11.5 regular: scene %d, finished %d",
                            size.width, size.height, font.lineHeight, widths[0], widths[1]))
         }
