@@ -221,6 +221,7 @@
    "paths": [
     "Sources/Mac/Library/",
     "Sources/Mac/LibraryUI/",
+    "Sources/Pad/Library/",
     "Sources/Mac/Import/",
     "Sources/Pad/Import/",
     "Sources/Mac/Migration/",
