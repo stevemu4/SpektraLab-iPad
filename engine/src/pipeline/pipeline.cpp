@@ -338,7 +338,8 @@ bool Pipeline::build(const Params& params, std::string& error) {
     minilab_table_ = {};
 #ifdef __APPLE__
     if (!std::getenv("SPK_V2_REFERENCE_OPTICAL") && !di_active_ && !params_.io.scan_film &&
-        !film.info.is_positive() && film.info.channel_model != "monochrome") {
+        !film.info.is_positive() && film.info.channel_model != "monochrome" &&
+        !params_.print_render.density_curves_morph.active) {
         MinilabTable table;
         if (!cache_->minilab().load(film.info.stock, print.info.stock, params_.io.output_color_space, table, error)) return false;
         if (table.side) {

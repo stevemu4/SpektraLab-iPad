@@ -887,6 +887,41 @@ struct FilmParams: Codable, Equatable, Sendable {
         sceneCurve = try c.decodeIfPresent(CurveSet.self, forKey: .sceneCurve) ?? CurveSet()
     }
 
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(filmStock, forKey: .filmStock)
+        try c.encode(printStock, forKey: .printStock)
+        try c.encode(exposureCompensationEV, forKey: .exposureCompensationEV)
+        try c.encodeIfPresent(autoExposureMethod, forKey: .autoExposureMethod)
+        try c.encode(autoExposure, forKey: .autoExposure)
+        try c.encode(filmFormatMM, forKey: .filmFormatMM)
+        try c.encode(filmFrame, forKey: .filmFrame)
+        try c.encode(filmSide, forKey: .filmSide)
+        try c.encode(sideLengthMM, forKey: .sideLengthMM)
+        try c.encode(grainActive, forKey: .grainActive)
+        try c.encode(halationActive, forKey: .halationActive)
+        try c.encode(antihalationRemoved, forKey: .antihalationRemoved)
+        try c.encode(printBrightnessStops, forKey: .printBrightnessStops)
+        try c.encode(yFilterShift, forKey: .yFilterShift)
+        try c.encode(mFilterShift, forKey: .mFilterShift)
+        try c.encode(glareActive, forKey: .glareActive)
+        try c.encode(scanFilm, forKey: .scanFilm)
+        try c.encode(digitalIntermediate, forKey: .digitalIntermediate)
+        try c.encode(edrValue, forKey: .edrValue)
+        try c.encodeIfPresent(edrChosenOff, forKey: .edrChosenOff)
+        try c.encode(preflashExposure, forKey: .preflashExposure)
+        try c.encode(contrastMask, forKey: .contrastMask)
+        // Omit at standard so pre-existing 2.1.4 sidecars round-trip unchanged (`persisted_check`).
+        if !printChemistry.isStandard { try c.encode(printChemistry, forKey: .printChemistry) }
+        try c.encode(sceneLatitude, forKey: .sceneLatitude)
+        try c.encode(effects, forKey: .effects)
+        try c.encode(printEffects, forKey: .printEffects)
+        try c.encode(sceneLatitudeOther, forKey: .sceneLatitudeOther)
+        try c.encode(placementIsRight, forKey: .placementIsRight)
+        try c.encode(pairSplit, forKey: .pairSplit)
+        try c.encode(sceneCurve, forKey: .sceneCurve)
+    }
+
     static let `default` = FilmParams()
 
     /// Wire representation of every field. Order is stable for tests.
