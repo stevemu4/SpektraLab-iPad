@@ -15,8 +15,6 @@ struct DevelopWorkspace: View {
     @State var touchMode: PadEditorTool = .darkroom
     @State var touchFocused = false
     @AppStorage("ipad.editor.histogramShown") var touchHistogramShown = false
-    /// The filmstrip under the picture (Still, 2026-12): 1.x's, on unless turned off.
-    @AppStorage("still.filmstrip.shown") var touchFilmstripShown = true
     @State var touchRailHeld = false
     #else
     /// Still's Mac window (2026-12): what the right rail shows beside the darkroom — 后期 or 图层 — and so the page's

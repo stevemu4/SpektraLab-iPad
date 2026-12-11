@@ -153,7 +153,6 @@ private struct PadEditorActions: View {
     let close: () -> Void
     let choose: (@escaping () -> Void) -> Void
     @Environment(AppSettings.self) private var settings
-    @AppStorage("still.filmstrip.shown") private var filmstripShown = true
     @State private var showsGamut = false
 
     var body: some View {
@@ -190,8 +189,6 @@ private struct PadEditorActions: View {
                     } else {
                         row(L("Original", as: "the picture"), icon: "photo", id: "original",
                             selected: bar.originalOn, enabled: bar.compareEnabled) { choose(bar.toggleOriginal) }
-                        row(filmstripShown ? L("Hide the filmstrip") : L("Show the filmstrip"),
-                            icon: "film", id: "filmstrip") { choose { filmstripShown.toggle() } }
                         row(L("Edit History…"), icon: "clock.arrow.circlepath", id: "history") {
                             choose(bar.history)
                         }
@@ -214,7 +211,7 @@ private struct PadEditorActions: View {
         .buttonStyle(.plain)
         .foregroundStyle(Theme.text)
         .frame(minWidth: 250, idealWidth: 300, maxWidth: 320,
-               minHeight: 180, idealHeight: showsGamut ? 250 : 494, maxHeight: showsGamut ? 250 : 494)
+               minHeight: 180, idealHeight: showsGamut ? 250 : 448, maxHeight: showsGamut ? 250 : 448)
     }
 
     private func row(_ title: String, icon: String, id: String, selected: Bool = false,

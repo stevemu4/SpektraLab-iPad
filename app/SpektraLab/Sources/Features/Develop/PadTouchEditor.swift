@@ -27,7 +27,9 @@ extension DevelopWorkspace {
         return ZStack {
         PadEditorArrangement(mode: touchMode, focused: touchFocused) {
             GeometryReader { geo in
-                let stripRoom: CGFloat = touchFilmstripShown && !touchFocused ? Self.filmstripHeight : 0
+                let stripHeight = StockPreviewPanel.filmOnlyHeight(compact: true)
+                let showsFilmStrip = touchMode == .darkroom && !touchFocused && stockStrip != nil
+                let stripRoom: CGFloat = showsFilmStrip ? stripHeight : 0
                 let fitted = min(geo.size.width, (geo.size.height - stripRoom) * max(aspect, 0.05))
                 let hasGutter = (geo.size.width - fitted) / 2 >= 80
                 let bottomRail = !touchFocused && !hasGutter
@@ -81,9 +83,9 @@ extension DevelopWorkspace {
                         }
                         .padding(.horizontal, 10).padding(.vertical, 4)
                     }
-                    if touchFilmstripShown && !touchFocused {
-                        FilmstripHost(frameID: frame.id, open: { id in switchFrame(to: id) })
-                            .frame(height: Self.filmstripHeight)
+                    if touchMode == .darkroom && !touchFocused, let stockStrip {
+                        StockPreviewPanel(session: session, strip: stockStrip, compact: true, crop: nil, filmOnly: true)
+                            .frame(height: stripHeight)
                     }
                 }
             }
@@ -141,9 +143,6 @@ extension DevelopWorkspace {
         }
         .layerSheets(session: session, frame: frame)
     }
-
-    /// The filmstrip's room under the picture: a 50 pt cell and its padding.
-    static var filmstripHeight: CGFloat { 68 }
 
     /// What the page's surface is under each part of the rail. The canvas, Undo's naming and the keys still read the
     /// surface (冲洗 shows the develop, 编辑 the finished picture with Layer 2), so the darkroom stands on Develop and
