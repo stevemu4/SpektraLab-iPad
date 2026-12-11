@@ -111,7 +111,8 @@ struct StockPreviewPanel: View {
     private var rowsColumn: some View {
         VStack(spacing: foldable ? 0 : (compact ? 6 : 10)) {
             // A foldable strip greys its pill and cards itself: its fold still works with the film off.
-            Group { strips }.rowEnabled(appliesFilm || foldable)
+            // A filmOnly strip stays tappable while film emulation is off so picking a greyed card activates film.
+            Group { strips }.rowEnabled(appliesFilm || foldable || filmOnly)
             if !filmOnly { rest }
         }
         .padding(.top, foldable ? 0 : 8)
@@ -289,8 +290,10 @@ struct StockPreviewPanel: View {
     }
     // A new shelf is a new row: it starts at its chosen card, or at its first.
     private var filmRow: some View {
-        StockPreviewRow(session: session, strip: strip, cards: filmCards, selected: session.edit.params.filmStock,
-                        compact: compact, rows: rows, visible: $visible, active: appliesFilm).id(filmShelf)
+        StockPreviewRow(session: session, strip: strip, cards: filmCards,
+                        selected: (filmOnly && !appliesFilm) ? "" : session.edit.params.filmStock,
+                        compact: compact, rows: rows, visible: $visible, active: appliesFilm,
+                        activateFilmOnPick: filmOnly).id(filmShelf)
     }
     // Always there: under a slide, or a film shelf no paper serves, every card greyed.
     private var paperRow: some View {
@@ -491,6 +494,8 @@ struct StockPreviewRow: View {
     /// False with Apply Film Emulation off: every card is still and grey — no picture asked for, no
     /// spinner (the owner, 2026-10-21: "It still says it's rotating and that's causing a lot of confusion").
     var active = true
+    /// When true, tapping a greyed film card while film emulation is off turns film emulation back on.
+    var activateFilmOnPick = false
     @ScaledMetric(relativeTo: .caption) private var labelSize: CGFloat = 11
 
     /// The row's height: its cards', 8 pt between them, and the 3 pt either side the selection frame needs.
@@ -518,7 +523,8 @@ struct StockPreviewRow: View {
                              }) { stock in
             if let card = byStock[stock] {
                 let chosen = card.stock == selected
-                StockCardButton(session: session, strip: strip, card: card, selected: chosen, live: live(card)) { state, starred in
+                StockCardButton(session: session, strip: strip, card: card, selected: chosen, live: live(card),
+                                activateFilmOnPick: activateFilmOnPick) { state, starred in
                     cardView(card, state: state, starred: starred, selected: chosen, live: live(card))
                 }
             }
