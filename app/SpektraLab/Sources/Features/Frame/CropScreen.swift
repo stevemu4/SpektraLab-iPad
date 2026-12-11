@@ -994,12 +994,27 @@ private struct CropPage: View {
                 if !frame.isDouble {
                     Divider()
                     // The other crop, in place (`switchCrop`: this one's edit is kept first).
-                    Picker(L("Crop"), selection: Binding(get: { target }, set: { switchCrop(to: $0) })) {
-                        Text(L("The picture, before the film")).tag(CropTarget.source)
-                        Text(L("The finished picture")).tag(CropTarget.finished)
+                    // SwiftUI buttons rather than UIKit `Picker(.segmented)`: inside `ScrollView` + `.padGlass` on
+                    // iPadOS 27, `UISegmentedControl` swallows direct taps and only responds to drags.
+                    HStack(spacing: 2) {
+                        ForEach([CropTarget.source, .finished], id: \.self) { side in
+                            let active = target == side
+                            Button { switchCrop(to: side) } label: {
+                                Text(side == .source ? L("The picture, before the film") : L("The finished picture"))
+                                    .font(.subheadline.weight(active ? .semibold : .medium))
+                                    .lineLimit(1).minimumScaleFactor(0.85)
+                                    .foregroundStyle(active ? Theme.onSelection : Theme.secondaryText)
+                                    .frame(maxWidth: .infinity, minHeight: 38)
+                                    .background(active ? Theme.selection : Color.clear, in: Capsule())
+                                    .contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(active ? .isSelected : [])
+                        }
                     }
-                    .pickerStyle(.segmented)
-                    .frame(minHeight: 36)
+                    .padding(3)
+                    .background(Theme.card.opacity(0.7), in: Capsule())
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("crop.target")
                 }
                 if allowsPerspective && !heldByFilm {
