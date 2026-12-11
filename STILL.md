@@ -34,3 +34,20 @@ iPad 页面使用 iOS 26 原生控件，包括 `NavigationSplitView`、`Form` �
 ## 日志与网络
 
 日志共享永久关闭。Still 不向原作者的服务器发送任何数据。
+
+## 平台分工
+
+每个任务开头先写明平台：**iPad**、**Mac** 或 **两边**。改动只能落在这个平台的文件里。
+
+| 放在哪 | 归谁 | 规则 |
+|---|---|---|
+| `Sources/Pad/` | 只属于 iPad | 在第一个 `import` 之前，要有一个排除 Mac 的 `#if`（含 `!targetEnvironment(macCatalyst)`）包住整个文件 |
+| `Sources/Still/Mac/` | 只属于 Mac | 在第一个 `import` 之前，要有 `#if targetEnvironment(macCatalyst)` 包住整个文件 |
+| `Sources/Still/` 的其他部分 | 两边共用 | 改了就要两边都编译、都测 |
+| `engine/`、胶片目录 | 两边共用 | 同上 |
+
+- 分支名带平台：`still/ipad-…`、`still/mac-…`、`still/shared-…`。
+- 提交信息开头带平台：`Still on the iPad:`、`Still on the Mac:`、`Still (both):`。
+- **每次推送前，iPad 和 Mac Catalyst 两个版本都要编译通过**，不管这次改的是哪边。
+- 任务写的是「iPad」，却必须改共用文件或 Mac 文件时，先停下来问 Weizai，不要顺手改。
+- 合并前的真机确认：改 iPad 的，在 iPad mini 7 上确认；改 Mac 的，在 Mac 上确认；改共用部分的，两边都确认。
