@@ -491,30 +491,24 @@ final class PadSmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["裁剪"].exists, app.debugDescription)
         shot("inline-crop-darkroom")
 
-        // Flip + Undo/Redo inside crop's More menu, then Cancel leaves the photo untouched.
-        func openCropMoreMenu() {
-            let more = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "更多", "ipad.editor.more")).allElementsBoundByIndex
-                .first(where: { $0.frame.minX > app.frame.midX }) ?? app.buttons["更多"]
-            if !more.isHittable || more.frame.maxX > app.frame.maxX - 16 {
-                let row = app.scrollViews.allElementsBoundByIndex.first(where: { $0.frame.minX > app.frame.midX })
-                row?.swipeLeft()
-                wait(0.3)
-            }
-            let target = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "更多", "ipad.editor.more")).allElementsBoundByIndex
-                .first(where: { $0.frame.minX > app.frame.midX && $0.isHittable }) ?? more
-            tap(target)
+        // Every tool is out in the rail (no More menu in the inline crop): each fully inside the rail.
+        for id in ["crop.ratio", "crop.rotate", "crop.flip", "crop.undo", "crop.redo", "crop.reset"] {
+            let tool = el(id)
+            XCTAssertTrue(tool.exists, "\(id) missing: \(app.debugDescription)")
+            XCTAssertGreaterThanOrEqual(tool.frame.minX, cancel.frame.minX - 12, "\(id) should sit inside the rail: \(tool.frame)")
+            XCTAssertLessThanOrEqual(tool.frame.maxX, app.frame.maxX - 8, "\(id) should not run off the rail: \(tool.frame)")
         }
+
+        // Flip, then the crop's own Undo and Redo; Cancel leaves the photo untouched.
         let flipWasSelected = flip.isSelected
         tap(flip)
         XCTAssertEqual(flip.isSelected, !flipWasSelected)
-        openCropMoreMenu()
-        let undo = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "撤销", "ipad.editor.undo")).firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 5) && undo.isEnabled, app.debugDescription)
+        let undo = el("crop.undo")
+        XCTAssertTrue(undo.isEnabled, app.debugDescription)
         tap(undo)
         XCTAssertEqual(flip.isSelected, flipWasSelected)
-        openCropMoreMenu()
-        let redo = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "重做", "ipad.editor.redo")).firstMatch
-        XCTAssertTrue(redo.waitForExistence(timeout: 5) && redo.isEnabled, app.debugDescription)
+        let redo = el("crop.redo")
+        XCTAssertTrue(redo.isEnabled, app.debugDescription)
         tap(redo)
         XCTAssertEqual(flip.isSelected, !flipWasSelected)
         tap(cancel)
@@ -529,7 +523,7 @@ final class PadSmokeUITests: XCTestCase {
         let straighten = app.sliders["拉直"]
         XCTAssertTrue(straighten.waitForExistence(timeout: 5), app.debugDescription)
         straighten.adjust(toNormalizedSliderPosition: 0.54)
-        let ratioMenu = app.buttons["宽高比"]
+        let ratioMenu = el("crop.ratio")
         if ratioMenu.exists && ratioMenu.isEnabled {
             tap(ratioMenu)
             let threeTwo = named(app.buttons, ["3:2", "2:3"])
@@ -560,12 +554,10 @@ final class PadSmokeUITests: XCTestCase {
         XCTAssertFalse(app.buttons["拉直"].exists, "Perspective dial menu should not appear in finished-picture crop")
         shot("inline-crop-finish")
 
-        // Switch target inline via More menu: finished -> source -> finished.
-        openCropMoreMenu()
+        // Switch target inline with the rail's own switch: finished -> source -> finished.
         tap(app.buttons["原图"])
         XCTAssertTrue(app.staticTexts["裁剪"].waitForExistence(timeout: 8), app.debugDescription)
         XCTAssertGreaterThan(cancel.frame.minX, app.frame.midX)
-        openCropMoreMenu()
         tap(app.buttons["成片"])
         XCTAssertTrue(app.staticTexts["裁剪成片"].waitForExistence(timeout: 8), app.debugDescription)
         XCTAssertGreaterThan(cancel.frame.minX, app.frame.midX)
