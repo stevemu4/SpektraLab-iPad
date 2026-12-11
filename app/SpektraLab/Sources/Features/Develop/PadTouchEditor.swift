@@ -307,6 +307,18 @@ private struct PadThumbRail: View {
                 .disabled(!session.canRedo)
                 .opacity(session.canRedo ? 1 : Theme.disabledOpacity)
                 .accessibilityLabel(L("Redo")).accessibilityIdentifier("ipad.editor.redo")
+            Divider().frame(width: vertical ? 30 : 1, height: vertical ? 1 : 30)
+            // 还原为原图 (2026-12-11): everything undone at once, the film off — one step, so Undo above brings it back.
+            Button {
+                original = false
+                comparing = false
+                session.revertToOriginal()
+            } label: { glyph("arrow.counterclockwise.circle") }
+                .disabled(!session.canRevertToOriginal)
+                .opacity(session.canRevertToOriginal ? 1 : Theme.disabledOpacity)
+                .accessibilityLabel(L("Revert to Original"))
+                .accessibilityHint(L("Undoes every adjustment and turns the film off. Undo brings it back."))
+                .accessibilityIdentifier("ipad.editor.revertToOriginal")
         }
         .padding(4)
         .buttonStyle(.plain)

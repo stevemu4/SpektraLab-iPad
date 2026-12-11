@@ -11,6 +11,7 @@
    "Sources/Engine/EngineWire.swift",
    "Sources/Engine/SceneLayerWire.swift",
    "Sources/Model/FilmParams.swift",
+   "Sources/Model/PrintChemistry.swift",
    "Sources/Model/FrameEdit.swift",
    "Sources/Services/LibraryPersistence.swift",
    "Sources/Agent/AgentTools.swift",
