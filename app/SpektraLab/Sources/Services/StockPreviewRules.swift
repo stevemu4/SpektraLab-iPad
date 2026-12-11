@@ -354,7 +354,7 @@ enum StockShelf: String, CaseIterable, Identifiable, Sendable {
         case .favourites: catalog.isFavourite(stock.id, personal)
         case .negative: stock.isFilm && !stock.isPositive && !stock.isCine && !stock.isMonochrome
         case .positive: stock.isFilm && stock.isPositive
-        case .cine: stock.isFilm && stock.isCine && !stock.isMonochrome
+        case .cine: stock.isFilm && stock.isCine && !stock.isPositive && !stock.isMonochrome
         case .mono: stock.isMonochrome
         case .standard: stock.isPaper && !stock.isMonochrome
         }
