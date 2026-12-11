@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import Foundation
 import UniformTypeIdentifiers
 
@@ -14,3 +15,4 @@ enum PadPhotoImportType {
         return UTType(filenameExtension: "nef") ?? advertised
     }
 }
+#endif
