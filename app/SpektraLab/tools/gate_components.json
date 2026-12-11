@@ -350,6 +350,7 @@
     "Sources/Mac/",
     "Sources/Features/Settings/",
     "Sources/Pad/Settings/",
+    "Sources/Pad/Services/",
     "tools/pad_io_words.py",
     "tools/ipad_io_ui/",
     "tools/pad_settings_words.py",
