@@ -398,9 +398,15 @@ struct DevelopCanvas: View {
                 #endif
                 return
             }
-            let image = await PictureLoading.picture(frame.originalPicture ?? frame.picture, maxPixel: 1600)
+            let image = await PictureLoading.picture(originalSource, maxPixel: 1600)
             guard !Task.isCancelled else { return }
             sourceReady = image != nil; sourceLoading = false
+        }
+        .task(id: startAsk) {
+            guard !startAsk.isEmpty else { return }
+            if !(comparing || requestsOriginal) { try? await Task.sleep(nanoseconds: 1_500_000_000) }
+            guard !Task.isCancelled else { return }
+            model.wantStartingPicture(frame, edit: edit)
         }
         .onChange(of: holdingOriginal) { _, active in if !active { holdCancelled = false } }
         .onChange(of: pinchBase != nil) { _, active in if active { holdCancelled = true } }
@@ -427,7 +433,20 @@ struct DevelopCanvas: View {
             return frame.id.uuidString + PairOriginalPreview.key(pair: pair, frames: model.darkroom.held(by: pair),
                                                                  rects: piece?.rects, aspect: aspect)
         }
-        return "\(frame.id)-\(frame.originalPicture ?? frame.picture)"
+        return "\(frame.id)-\(originalSource)"
+    }
+
+    /// The picture *Original* and Compare draw: a RAW's starting point once made (`StartingPictures`), else the
+    /// frame's own original (`FrameView`).
+    private var originalSource: PictureRef {
+        StartingPictures.shared.picture(of: frame) ?? frame.originalPicture ?? frame.picture
+    }
+
+    /// When the starting point is asked for: at once while Compare or Original is up, else a moment after the page
+    /// settles on the frame (`StartingPictures`); a new key (the lens correction moved) asks again.
+    private var startAsk: String {
+        guard StartingPictures.applies(to: frame) else { return "" }
+        return StartingPictures.key(frame, edit: edit) + (comparing || requestsOriginal ? "|now" : "")
     }
 
     @ViewBuilder private func originalPicture(pointSize: CGFloat) -> some View {

@@ -27751,6 +27751,28 @@
         }
       }
     },
+    "Revert to Original" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オリジナルに戻す"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还原为原图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還原為原圖"
+          }
+        }
+      }
+    },
     "Right frame" : {
       "localizations" : {
         "ja" : {
@@ -36291,6 +36313,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "復原刪除"
+          }
+        }
+      }
+    },
+    "Undoes every adjustment and turns the film off. Undo brings it back." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての調整を取り消し、フィルムをオフにします。「取り消す」で元に戻せます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撤销所有调整并关闭胶片，可用「撤销」恢复。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撤銷所有調整並關閉底片，可用「復原」找回。"
           }
         }
       }

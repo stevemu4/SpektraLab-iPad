@@ -76,6 +76,12 @@ struct DevelopMenuCommands: Commands {
                 guard let id = Self.historyFrame(model), model.router.sheets.last != .history(id) else { return }
                 model.router.present(.history(id))
             }
+            // 还原为原图 (2026-12-11), with no key: the develop page in front's frame, everything undone at once and the
+            // film off, one step of Undo (`OpenFrameSession.revertToOriginal`). Never greyed, as Undo is not (above).
+            Button(L("Revert to Original")) {
+                guard let session = UndoRedoRecipient.session, model.openSession(session.frameID) === session else { return }
+                session.revertToOriginal()
+            }
         }
     }
 
