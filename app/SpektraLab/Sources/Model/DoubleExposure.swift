@@ -545,6 +545,10 @@ struct DoubleExposure: Codable, Equatable, Sendable {
     ///   Back: the bottom's, if it had one"), as the pair keeps its first frame's.
     static func look(from bottom: FrameEdit, catalog: StockCatalog = .shared) -> FrameEdit {
         var e = bottom
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        // The composite has its own film even when its source was imported without one.
+        e.setAppliesFilm(true)
+        #endif
         e.params.load(film: bottom.params.filmStock, catalog: catalog, recommendingPaper: false)
         e.params.autoExposure = false
         e.params.exposureCompensationEV = 0

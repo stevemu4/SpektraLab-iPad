@@ -51,6 +51,12 @@ struct DecodeSection: View {
     let reset: (PageResetScope) -> Void
     /// A wide window's: the three parts one after another under a title line that folds them.
     var stacked = false
+    var openWhiteBalanceLayer: () -> Void = {}
+    /// Still's darkroom rail (`DarkroomRail`): the parts drawn, stacked. The rail keeps Film Exposure under the film
+    /// list (`FilmExposureRow`) and the Enlarger under the paper, so it draws White Balance and Curve here, and no
+    /// Enlarger. Every other host draws all three and the Enlarger, as before.
+    var parts: [DecodeTool] = DecodeTool.allCases
+    var includesEnlarger = true
     @State private var channel = CurveChannel.rgb
     private var prefs: DevelopPanelPrefs { .shared }
 
@@ -98,7 +104,7 @@ struct DecodeSection: View {
             ColumnSectionHeader(title: L("Decode"), folded: prefs.decodeCollapsed, id: "decode",
                                 toggleFold: { prefs.decodeCollapsed.toggle() })
             if !prefs.decodeCollapsed {
-                ForEach(DecodeTool.allCases) { t in
+                ForEach(parts) { t in
                     // On a pair or a double the white balance is each picture's (R3): the whole has none, and
                     // says where it is (`LayerWhiteBalanceLinks`).
                     if t == .whiteBalance, !session.layerPiece.isSingle {
@@ -108,7 +114,7 @@ struct DecodeSection: View {
                         }
                         .padding(.leading, FoldHeader<EmptyView, EmptyView>.titleInset).padding(.trailing, 16)
                         .frame(height: Self.partHeader)
-                        LayerWhiteBalanceLinks(session: session)
+                        LayerWhiteBalanceLinks(session: session, openLayer: openWhiteBalanceLayer)
                     } else {
                     // Each part's name under Decode's own (`FoldHeader.titleInset`), its controls Edit's 22 pt.
                     HStack(spacing: 6) {
@@ -128,7 +134,7 @@ struct DecodeSection: View {
                     part(t).rowEnabled(enabled(t))
                     }
                 }
-                EnlargerGroup(session: session)
+                if includesEnlarger { EnlargerGroup(session: session) }
                 HighDynamicRangeGroup(session: session)
             }
         }

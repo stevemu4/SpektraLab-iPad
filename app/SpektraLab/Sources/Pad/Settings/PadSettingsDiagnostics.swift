@@ -25,6 +25,7 @@ struct PadSettingsDiagnostics: View {
                     guard let url = await diagnostics.makeZip() else { failed = true; return }
                     let shareURL = url.deletingLastPathComponent().appendingPathComponent("Still-diagnostics.zip")
                     do {
+                        try? FileManager.default.removeItem(at: shareURL)
                         try FileManager.default.moveItem(at: url, to: shareURL)
                         archive = Archive(url: shareURL)
                     } catch { failed = true }

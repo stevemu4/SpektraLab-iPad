@@ -469,6 +469,7 @@ struct LayerStandsDown: View {
 /// none — one line, and one way into each picture's own.
 struct LayerWhiteBalanceLinks: View {
     let session: OpenFrameSession
+    let openLayer: () -> Void
     @Environment(FrameCatalog.self) private var library
 
     var body: some View {
@@ -479,7 +480,10 @@ struct LayerWhiteBalanceLinks: View {
             Note(double ? L("White balance belongs to each exposure.") : L("White balance belongs to each frame."))
             HStack(spacing: 8) {
                 ForEach(rows) { row in
-                    Chip(title: row.name, height: 26, size: 12.5, padding: 12) { session.pick(row: row.pick) }
+                    Chip(title: row.name, height: 26, size: 12.5, padding: 12) {
+                        session.pick(row: row.pick)
+                        openLayer()
+                    }
                         .accessibilityIdentifier("layers.wb." + row.pick.key)
                 }
             }

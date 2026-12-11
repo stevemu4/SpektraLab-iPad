@@ -66,7 +66,12 @@ struct InfoSheet: View {
                     }
                 } label: {
                     HStack(spacing: 10) {
-                        Text(copying ? L("Copying into SpektraLab…") : L("Copy into SpektraLab"))
+                        #if os(iOS) && !targetEnvironment(macCatalyst)
+                        let copyLabel = copying ? L("Copying into Still…") : L("Copy into Still")
+                        #else
+                        let copyLabel = copying ? L("Copying into SpektraLab…") : L("Copy into SpektraLab")
+                        #endif
+                        Text(copyLabel)
                             .font(Theme.Font.ui(13.5, .semibold)).foregroundStyle(copying ? Theme.dim : Theme.accent)
                         Spacer(minLength: 0)
                         if copying { ProgressView().controlSize(.small).tint(Theme.dim) }
@@ -80,8 +85,14 @@ struct InfoSheet: View {
                 .disabled(copying)
                 .accessibilityIdentifier("info.copy-into-spek")
             }
-            Text(copyFailed ? L("Photos would not give this photo's original. Try again when it has downloaded.")
-                            : L("Keeps the original in SpektraLab, so the photo can be deleted from Photos."))
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            let copyNote = copyFailed ? L("Photos would not give this photo's original. Try again when it has downloaded.")
+                                      : L("Keeps the original in Still, so the photo can be deleted from Photos.")
+            #else
+            let copyNote = copyFailed ? L("Photos would not give this photo's original. Try again when it has downloaded.")
+                                      : L("Keeps the original in SpektraLab, so the photo can be deleted from Photos.")
+            #endif
+            Text(copyNote)
                 .font(Theme.Font.note).foregroundStyle(copyFailed ? Theme.danger : Theme.dim)
                 .padding(.horizontal, 20)
         }
@@ -127,9 +138,15 @@ struct InfoSheet: View {
         // What Export makes at full size here: the crop, capped at this
         // device's limit, never called full when it is less.
         let full = frame.displaySize.scaled(toMegapixels: DevicePolicy.current.developCapMegapixels)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let fullText = full == frame.displaySize
+            ? L("\(full.text), on export")
+            : L("\(full.text), this iPad's limit")
+        #else
         let fullText = full == frame.displaySize
             ? L("\(full.text), on export")
             : L("\(full.text), this Mac's limit")
+        #endif
         let away = !frame.original.isAvailable && frame.original != .inCloud
         return [
             InfoSection(title: L("Capture"), rows: [

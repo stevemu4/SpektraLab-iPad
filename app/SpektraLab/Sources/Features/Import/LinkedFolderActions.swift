@@ -34,7 +34,12 @@ extension LinkedFolder {
         case .connected: nil
         case .notConnected: L("Connect it, or Reconnect if it moved. Its frames' previews still edit.")
         case .notFound: L("It was moved, renamed or deleted. Reconnect to find it.")
-        case .accessLost: L("SpektraLab may no longer read it. Reconnect to allow it again.")
+        case .accessLost:
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            L("Still may no longer read it. Reconnect to allow it again.")
+            #else
+            L("SpektraLab may no longer read it. Reconnect to allow it again.")
+            #endif
         }
     }
 

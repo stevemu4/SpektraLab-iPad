@@ -97,7 +97,7 @@ struct PadSaveToPhotos: View {
 
     private var message: String {
         if case .failed(let reason) = phase { return reason }
-        return L("Allow SpektraLab to add photos in Settings.")
+        return L("Allow Still to add photos in Settings.")
     }
 
     private func close() {

@@ -85,9 +85,9 @@ final class PadImportSource: UITableViewController, UIAdaptivePresentationContro
 final class PadPhotosPicker: NSObject, PHPickerViewControllerDelegate, UIAdaptivePresentationControllerDelegate {
     private var answer: CheckedContinuation<[PHPickerResult], Never>?
 
-    static func pick(multiple: Bool) async -> [URL]? {
+    static func pick(multiple: Bool, onProgress: (@MainActor (Int, Int) -> Void)? = nil) async -> [URL]? {
         guard let presenter = PadPresenter.top() else { return nil }
-        var configuration = PHPickerConfiguration()
+        var configuration = PHPickerConfiguration(photoLibrary: .shared())
         configuration.filter = .images
         configuration.selectionLimit = multiple ? 0 : 1
         configuration.selection = .ordered
@@ -108,10 +108,12 @@ final class PadPhotosPicker: NSObject, PHPickerViewControllerDelegate, UIAdaptiv
         var files: [URL] = []
         do {
             let folder = try PadPhotosImport.freshFolder()
-            for result in results {
-                if let file = await PadPhotosImport.copyOriginal(of: result.itemProvider, into: folder) {
+            onProgress?(0, results.count)
+            for (index, result) in results.enumerated() {
+                if let file = await PadPhotosImport.copyOriginal(of: result, into: folder) {
                     files.append(file)
                 }
+                onProgress?(index + 1, results.count)
             }
             if files.isEmpty { try? FileManager.default.removeItem(at: folder) }
         } catch {
@@ -184,11 +186,39 @@ enum PadPhotosImport {
         return folder
     }
 
-    /// Ask for RAW when the provider actually advertises it. A Photos asset can also expose only JPEG/HEIF.
-    static func copyOriginal(of provider: NSItemProvider, into folder: URL) async -> URL? {
+    /// Photos can offer a rendered image for a RAW + JPEG pair. When the selected asset is
+    /// already readable, its RAW resource is the original even if the picker only offers JPEG.
+    static func copyOriginal(of result: PHPickerResult, into folder: URL) async -> URL? {
+        let provider = result.itemProvider
         let types = provider.registeredContentTypes
-        guard let type = types.first(where: { $0.conforms(to: .rawImage) })
-                ?? types.first(where: { $0.conforms(to: .image) }) else { return nil }
+        let rawType = types.first { $0.conforms(to: .rawImage) }
+        if let rawType, let url = await copy(provider, as: rawType, into: folder) { return url }
+
+        let access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        if access == .authorized || access == .limited, let id = result.assetIdentifier,
+           let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject,
+           let raw = PHAssetResource.assetResources(for: asset).first(where: {
+               ($0.type == .photo || $0.type == .alternatePhoto)
+                   && UTType($0.uniformTypeIdentifier)?.conforms(to: .rawImage) == true
+           }) {
+            let leaf = raw.originalFilename
+            let url = destination(for: URL(fileURLWithPath: leaf), suggestedName: leaf,
+                                  type: UTType(raw.uniformTypeIdentifier) ?? .rawImage, in: folder)
+            let options = PHAssetResourceRequestOptions()
+            options.isNetworkAccessAllowed = true
+            do {
+                try await PHAssetResourceManager.default().writeData(for: raw, toFile: url, options: options)
+                return url
+            } catch {
+                try? FileManager.default.removeItem(at: url)
+                return nil
+            }
+        }
+        guard rawType == nil, let image = types.first(where: { $0.conforms(to: .image) }) else { return nil }
+        return await copy(provider, as: image, into: folder)
+    }
+
+    private static func copy(_ provider: NSItemProvider, as type: UTType, into folder: URL) async -> URL? {
         let name = provider.suggestedName
         return await withCheckedContinuation { continuation in
             _ = provider.loadFileRepresentation(for: type, openInPlace: false) { url, _, _ in
@@ -205,6 +235,7 @@ enum PadPhotosImport {
     }
 
     static func destination(for source: URL, suggestedName: String?, type: UTType, in folder: URL) -> URL {
+        let type = PadPhotoImportType.resolve(type, from: source)
         let leaf = ((suggestedName ?? "") as NSString).lastPathComponent.trimmingCharacters(in: .whitespacesAndNewlines)
         let proposed = leaf as NSString
         let sourceExt = source.pathExtension

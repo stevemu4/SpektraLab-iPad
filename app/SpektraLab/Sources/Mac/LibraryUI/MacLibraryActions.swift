@@ -103,30 +103,74 @@ final class MacLibraryActions {
         }
     }
 
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    static func canMoveToPadTrash(_ images: [MacImage], store: any MacLibraryData) -> Bool {
+        guard let source = store.selectedSource, source.isHelperBacked, !images.isEmpty else { return false }
+        return images.allSatisfy { $0.id.source == source.id && !source.isCaptureOnes($0) }
+    }
+
+    @discardableResult
+    func moveToPadTrash(_ images: [MacImage], store: any MacLibraryData) async -> Bool {
+        guard Self.canMoveToPadTrash(images, store: store) else { return false }
+        do {
+            try await store.setTrashed(true, for: images.map(\.id))
+            return true
+        } catch {
+            refusalTitle = L("Could not move to Trash")
+            refusal = error.localizedDescription
+            return false
+        }
+    }
+    #endif
+
     /// 放回: out of 回收站, as it was.
     func putBack(_ images: [MacImage], store: any MacLibraryData) {
         Task {
-            do { try await store.setTrashed(false, for: images.map(\.id)) } catch { refusal = error.localizedDescription }
+            do { try await store.setTrashed(false, for: images.map(\.id)) }
+            catch { refusalTitle = L("Could not put photos back"); refusal = error.localizedDescription }
         }
     }
 
     /// 移到废纸篓, from 回收站 only, asked first: the files go to the system's Trash.
     private(set) var discarding: [MacImage.ID] = []
+    private(set) var discardGeneration = 0
     private var discardingStore: (any MacLibraryData)?
     var confirmingDiscard = false
     func askDiscard(_ images: [MacImage], store: any MacLibraryData) {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        askDiscardIDs(images.map(\.id), store: store)
+        #else
         guard !images.isEmpty else { return }
         discarding = images.map(\.id)
         discardingStore = store
         confirmingDiscard = true
+        #endif
     }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    func askDiscardIDs(_ ids: [MacImage.ID], store: any MacLibraryData) {
+        guard store.padCanDiscard, !ids.isEmpty else { return }
+        // Every variant of a photograph shares one original.
+        var seen = Set<MacImage.ID>()
+        discarding = ids.map { MacImage.ID(source: $0.source, image: $0.image) }.filter { seen.insert($0).inserted }
+        discardingStore = store
+        confirmingDiscard = true
+    }
+
+    #endif
 
     func discard() {
         let ids = discarding, store = discardingStore
         discarding = []
         guard let store else { return }
         Task {
-            do { try await store.moveToSystemTrash(ids) } catch { refusal = error.localizedDescription }
+            do {
+                try await store.moveToSystemTrash(ids)
+                discardGeneration += 1
+            } catch {
+                refusalTitle = L("Could not delete photos")
+                refusal = error.localizedDescription
+            }
         }
     }
 
@@ -490,7 +534,7 @@ struct MacLibraryDialogs: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert(actions.refusalTitle ?? L("This picture cannot be opened"),
+            .alert(actions.refusalTitle ?? L("Action Could Not Be Completed"),
                    isPresented: Binding(get: { actions.refusal != nil },
                                         set: { if !$0 { actions.refusal = nil; actions.refusalTitle = nil } })) {
                 Button(L("OK"), role: .cancel) {}
@@ -506,6 +550,14 @@ struct MacLibraryDialogs: ViewModifier {
             } message: {
                 Text(RemovalWords.message(actions.removing, library: library))
             }
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            .alert(L("Delete photos from Still?"), isPresented: Binding(get: { actions.confirmingDiscard }, set: { actions.confirmingDiscard = $0 })) {
+                Button(L("Delete"), role: .destructive) { actions.discard() }
+                Button(L("Cancel"), role: .cancel) {}
+            } message: {
+                Text(L("Photos to delete: \(actions.discarding.count). Their original files and Still edits will be permanently deleted."))
+            }
+            #else
             .confirmationDialog(actions.discarding.count == 1 ? L("Move this picture to the Trash?")
                                                               : L("Move \(actions.discarding.count) pictures to the Trash?"),
                                 isPresented: Binding(get: { actions.confirmingDiscard },
@@ -516,6 +568,7 @@ struct MacLibraryDialogs: ViewModifier {
             } message: {
                 Text(L("The files go to the system's Trash, where Finder can still put them back."))
             }
+            #endif
             // Delete Variant's question (MacVariantActions.swift), on the same pages.
             .modifier(MacVariantDialogs())
     }

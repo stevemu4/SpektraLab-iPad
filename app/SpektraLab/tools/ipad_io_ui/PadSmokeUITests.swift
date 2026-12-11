@@ -45,8 +45,36 @@ final class PadSmokeUITests: XCTestCase {
         XCTAssertTrue(go.waitForExistence(timeout: 30))
         XCTAssertTrue(go.wait(for: \.isEnabled, toEqual: true, timeout: 30), app.debugDescription)
     }
+    func testEditedCollectionSurvivesBothFilterResets() {
+        start()
+        let title = el("pad.library.sources")
+        tap(title)
+        let edited = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "已修改照片")).firstMatch
+        tap(edited)
+        XCTAssertTrue(title.label.contains("已修改照片"))
+
+        tap(named(app.buttons, ["搜索"]))
+        let field = app.textFields.firstMatch
+        func searchForMissingPhoto() {
+            tap(field)
+            field.typeText("StillMissingFixture0000\n")
+            XCTAssertTrue(app.staticTexts["没有符合过滤器的图像。"].waitForExistence(timeout: 10))
+        }
+        searchForMissingPhoto()
+        tap(app.buttons["清除过滤器"])
+        XCTAssertTrue(title.label.contains("已修改照片"))
+        searchForMissingPhoto()
+        tap(named(app.buttons, ["更多"]))
+        tap(named(app.buttons, ["过滤器"]))
+        tap(app.collectionViews.buttons["清除过滤器"].firstMatch)
+        tap(app.navigationBars.buttons["完成"])
+        XCTAssertTrue(title.label.contains("已修改照片"))
+        XCTAssertFalse(app.staticTexts["没有符合过滤器的图像。"].exists)
+    }
+
     func test1Photos() {
         start()
+        let previous = Set(cells.allElementsBoundByIndex.map(\.label))
         let n = cells.count
         photos(); shot("import-photos")
         tap(el("pad.import.options"))
@@ -62,6 +90,17 @@ final class PadSmokeUITests: XCTestCase {
         tap(el("mac.import.go"))
         XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 40), app.debugDescription)
         XCTAssertEqual(cells.count, n + 3, app.debugDescription)
+        guard let imported = cells.allElementsBoundByIndex.first(where: { !previous.contains($0.label) }) else {
+            return XCTFail("No new fixture photo in the library")
+        }
+        imported.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
+        let none = el("still.stockList.noFilm")
+        XCTAssertTrue(none.waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(none.isSelected)
+        let paperRow = el("still.stockList.paper").buttons.firstMatch
+        XCTAssertTrue(paperRow.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(paperRow.isEnabled)
+        tap(el("ipad.editor.back"))
     }
 
     func test2Export() {
@@ -169,6 +208,365 @@ final class PadSmokeUITests: XCTestCase {
         add(progress)
         stop.tap()
         XCTAssertTrue(run.waitForExistence(timeout: 60), app.debugDescription)
+    }
+
+    private func allPhotos() {
+        start()
+        tap(el("pad.library.sources"))
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "全部照片")).firstMatch)
+        if el("pad.library.select").label == "完成" { tap(el("pad.library.select")) }
+    }
+
+    private func revealInRail(_ item: XCUIElement, in listID: String? = nil, up: Bool = true) {
+        let rail = app.scrollViews["still.darkroomRail"]
+        func scroll(_ container: XCUIElement, up: Bool) {
+            if up { container.swipeUp() } else { container.swipeDown() }
+        }
+        if let listID {
+            let list = el(listID)
+            for _ in 0..<8 {
+                if item.exists && item.isHittable { return }
+                if list.exists {
+                    let midY = list.frame.midY
+                    if midY >= rail.frame.minY + 40 && midY <= rail.frame.maxY - 40 { break }
+                    scroll(rail, up: midY > rail.frame.maxY - 40)
+                } else {
+                    scroll(rail, up: up)
+                }
+            }
+            if list.exists {
+                for _ in 0..<8 {
+                    if item.exists && item.isHittable { return }
+                    scroll(list, up: up)
+                }
+                for _ in 0..<10 {
+                    if item.exists && item.isHittable { return }
+                    scroll(list, up: !up)
+                }
+            }
+        }
+        for _ in 0..<12 {
+            if item.exists && item.isHittable { return }
+            scroll(rail, up: up)
+        }
+        XCTAssertTrue(item.exists && item.isHittable, app.debugDescription)
+    }
+
+    private func openStocks(_ photo: XCUIElement) {
+        XCTAssertTrue(photo.wait(for: \.isHittable, toEqual: true, timeout: 10), app.debugDescription)
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
+        let darkroom = el("ipad.editor.darkroom")
+        XCTAssertTrue(darkroom.waitForExistence(timeout: 20), app.debugDescription)
+        if !darkroom.isSelected { tap(darkroom) }
+        XCTAssertTrue(el("still.darkroomRail").waitForExistence(timeout: 10), app.debugDescription)
+    }
+
+    private var photographs: XCUIElementQuery {
+        cells.matching(NSPredicate(format: "NOT (label ENDSWITH[c] %@ OR label ENDSWITH[c] %@)", ".spektrapair", ".spektradouble"))
+    }
+
+    private func openComposite(suffix: String, menuTitle: String) -> XCUIElement {
+        allPhotos()
+        let piece = cells.matching(NSPredicate(format: "label ENDSWITH[c] %@", suffix)).firstMatch
+        if !piece.exists {
+            tap(el("pad.library.select"))
+            tap(photographs.element(boundBy: 0))
+            tap(photographs.element(boundBy: 1))
+            tap(el("pad.library.selectionMore"))
+            tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", menuTitle)).firstMatch)
+            XCTAssertTrue(piece.waitForExistence(timeout: 20))
+            if el("pad.library.select").label == "完成" { tap(el("pad.library.select")) }
+        }
+        openStocks(piece)
+        return piece
+    }
+
+    func testPairExposureKeepsItsTarget() {
+        let pair = openComposite(suffix: ".spektrapair", menuTitle: "半格组")
+        let exposure = el("still.film.exposure")
+        let reset = el("still.film.exposure.reset")
+        let field = exposure.textFields.firstMatch
+        let targets = el("still.film.exposure.target").buttons
+        revealInRail(exposure)
+        func pick(_ index: Int) {
+            let item = targets.element(boundBy: index)
+            tap(item)
+            XCTAssertTrue(item.wait(for: \.isSelected, toEqual: true, timeout: 3), "Tapped \(item.label), slider reads \(exposure.label)")
+            XCTAssertTrue(exposure.label.contains(item.label), exposure.label)
+        }
+        XCTAssertEqual(targets.count, 3)
+        pick(0)
+        let bothEV = field.value as? String
+        pick(2)
+        let otherEV = field.value as? String
+        pick(1)
+        if reset.isEnabled { tap(reset) }
+        let zero = field.value as? String
+        let target = exposure.label
+        XCTAssertTrue(target.contains("左格") || target.contains("上格"), target)
+        let track = exposure.children(matching: .other).firstMatch
+        let centre = track.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        centre.press(forDuration: 0.2, thenDragTo: track.coordinate(withNormalizedOffset: CGVector(dx: 0.73, dy: 0.5)))
+        let moved = field.value as? String
+        XCTAssertNotNil(moved)
+        XCTAssertNotEqual(moved, zero)
+        pick(0)
+        XCTAssertEqual(field.value as? String, bothEV)
+        pick(2)
+        XCTAssertEqual(field.value as? String, otherEV)
+        XCTAssertNotEqual(exposure.label, target)
+        pick(1)
+        XCTAssertEqual(exposure.label, target)
+        XCTAssertEqual(field.value as? String, moved)
+        tap(el("ipad.editor.undo"))
+        XCTAssertEqual(field.value as? String, zero)
+        tap(el("ipad.editor.redo"))
+        XCTAssertEqual(field.value as? String, moved)
+        shot("half-frame-exposure")
+        XCUIDevice.shared.orientation = .portrait
+        pick(2)
+        XCTAssertEqual(field.value as? String, otherEV)
+        shot("half-frame-exposure-portrait")
+        tap(el("ipad.editor.back"))
+        tap(el("pad.library.sources"))
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "已修改照片")).firstMatch)
+        XCTAssertTrue(pair.waitForExistence(timeout: 10), app.debugDescription)
+    }
+
+    func testChooseFilmWithoutSwitch() {
+        allPhotos()
+        let photo = photographs.firstMatch
+        openStocks(photo)
+        let none = el("still.stockList.noFilm")
+        let paper = el("still.stockList.paper").buttons.firstMatch
+        let stock = el("still.stockList.film.negative.cinestill_800t")
+        // The touch suite may already have edited this frame. Start this round trip at No Film.
+        if !none.isHittable { revealInRail(none, in: "still.stockList.film", up: false) }
+        tap(none)
+        XCTAssertTrue(none.isSelected)
+        XCTAssertFalse(paper.isEnabled)
+        XCTAssertFalse(el("ipad.editor.emulation").exists)
+        if !stock.isHittable { revealInRail(stock, in: "still.stockList.film") }
+        tap(stock)
+        XCTAssertTrue(stock.isSelected)
+        XCTAssertTrue(paper.isEnabled)
+        let selectedPaper = el("still.stockList.paper").buttons.matching(NSPredicate(format: "isSelected == YES")).firstMatch
+        XCTAssertTrue(selectedPaper.waitForExistence(timeout: 5), app.debugDescription)
+        let paperID = selectedPaper.identifier
+        let paperLabel = selectedPaper.label
+        XCTAssertFalse(paperID.isEmpty, app.debugDescription)
+        XCTAssertFalse(paperLabel.isEmpty, app.debugDescription)
+        if !none.isHittable { revealInRail(none, in: "still.stockList.film", up: false) }
+        tap(none)
+        XCTAssertTrue(none.isSelected)
+        tap(el("ipad.editor.undo"))
+        XCTAssertTrue(stock.isSelected)
+        XCTAssertTrue(paper.isEnabled)
+        XCTAssertTrue(el(paperID).isSelected, "Expected paper \(paperLabel) (\(paperID)) to stay selected after Undo")
+        tap(el("ipad.editor.back"))
+        openStocks(photo)
+        XCTAssertTrue(stock.isSelected)
+        XCTAssertTrue(paper.isEnabled)
+        XCTAssertTrue(el(paperID).isSelected, "Expected paper \(paperLabel) (\(paperID)) to stay selected after reopen")
+        XCUIDevice.shared.orientation = .portrait
+        if !none.isHittable { revealInRail(none, in: "still.stockList.film", up: false) }
+        tap(none)
+        XCTAssertTrue(none.isSelected)
+        XCTAssertFalse(paper.isEnabled)
+        XCTAssertTrue(stock.isHittable)
+        shot("no-film-portrait")
+    }
+
+    func testLibraryPopoverAndEditTools() {
+        allPhotos()
+        tap(el("pad.library.sources"))
+        let views = app.popovers.firstMatch
+        XCTAssertTrue(views.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(views.frame.width, 300)
+        let all = views.buttons["全部照片"]
+        XCTAssertGreaterThanOrEqual(all.frame.height, 48)
+        shot("library-views")
+        tap(all)
+        openStocks(photographs.firstMatch)
+        let finish = el("ipad.editor.finish")
+        XCTAssertEqual(finish.label, "后期")
+        tap(finish)
+        let brightness = el("still.finish.tool.brightness")
+        let contrast = el("still.finish.tool.contrast")
+        XCTAssertTrue(brightness.isHittable && contrast.isHittable)
+        if !el("still.finish.slider.brightness").exists { tap(brightness) }
+        XCTAssertTrue(el("still.finish.slider.exposure").isHittable)
+        if !el("still.finish.slider.contrast").exists { tap(contrast) }
+        XCTAssertTrue(el("still.finish.slider.contrast").isHittable)
+        shot("edit-landscape")
+        XCUIDevice.shared.orientation = .portrait
+        if el("still.finish.slider.brightness").exists { tap(brightness) }
+        if el("still.finish.slider.contrast").exists { tap(contrast) }
+        XCTAssertTrue(brightness.isHittable && contrast.isHittable)
+        shot("edit-portrait")
+    }
+
+    func testCompositeWhiteBalanceOpensSelectedLayer() {
+        for (suffix, title, keys) in [(".spektrapair", "半格组", ["left", "right"]),
+                                      (".spektradouble", "多重曝光", ["bottom", "top"])] {
+            _ = openComposite(suffix: suffix, menuTitle: title)
+            for key in [keys[0], keys[0], keys[1]] {
+                let wb = el("layers.wb." + key)
+                revealInRail(wb)
+                tap(wb)
+                XCTAssertTrue(el("ipad.editor.layers").isSelected)
+                XCTAssertTrue(el("layers.page." + key).exists)
+                XCTAssertTrue(el("layers.page.wb").exists)
+                if key == keys[1] { shot("white-balance-layer-" + key) }
+                tap(el("ipad.editor.darkroom"))
+            }
+            tap(el("ipad.editor.back"))
+        }
+    }
+
+    func testTouchMaskToolsAndHistogramBounds() {
+        allPhotos()
+        openStocks(photographs.firstMatch)
+        XCTAssertTrue(el("still.stockList.film").exists, app.debugDescription)
+        tap(el("ipad.editor.layers"))
+        for key in ["brush", "linear", "radial", "eraser"] {
+            let item = el("layers.tool." + key)
+            XCTAssertTrue(item.isHittable, item.debugDescription)
+            XCTAssertGreaterThanOrEqual(item.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(item.frame.height, 44)
+        }
+        tap(el("layers.tool.brush"))
+        XCTAssertTrue(el("layers.tool.pill").isHittable)
+        let pill = el("layers.tool.pill")
+        for tool in ["radial", "linear"] {
+            tap(el("layers.tool." + tool))
+            XCTAssertFalse(pill.exists)
+        }
+        let canvas = el("ipad.editor.canvas")
+        let begin = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.45))
+        begin.press(forDuration: 0.2, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.58, dy: 0.58)))
+        for (join, tool) in [("减去", "线性渐变"), ("相交", "径向渐变")] {
+            tap(el("layers.combine"))
+            let menu = app.popovers.firstMatch
+            tap(menu.buttons[join])
+            tap(menu.buttons[tool])
+            XCTAssertTrue(pill.waitForExistence(timeout: 3), "Missing \(join) · \(tool)")
+            XCTAssertTrue(pill.label.contains(join) && pill.label.contains(tool), pill.label)
+        }
+        shot("mask-tools-landscape")
+        let card = el("ipad.editor.histogram.card")
+        if !card.exists {
+            let hist = el("ipad.editor.histogram")
+            XCTAssertTrue(hist.waitForExistence(timeout: 12), app.debugDescription)
+            hist.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            XCTAssertTrue(card.waitForExistence(timeout: 8))
+            let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+            start.press(forDuration: 0.2, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.94)))
+            XCTAssertTrue(canvas.frame.insetBy(dx: -1, dy: -1).contains(card.frame), "card \(card.frame), canvas \(canvas.frame)")
+            XCTAssertTrue(el("ipad.editor.histogram.close").isHittable)
+        }
+        shot("histogram-in-canvas")
+    }
+
+    func testInlineCropInDarkroomAndFinish() {
+        allPhotos()
+        openStocks(photographs.firstMatch)
+
+        let cropOpen = el("still.crop.open")
+        revealInRail(cropOpen)
+        tap(cropOpen)
+
+        let cancel = el("ipad.crop.cancel")
+        let done = el("crop.done")
+        let rotate = el("crop.rotate")
+        let flip = el("crop.flip")
+        XCTAssertTrue(cancel.waitForExistence(timeout: 12), app.debugDescription)
+        XCTAssertTrue(done.isHittable && rotate.isHittable && flip.isHittable, app.debugDescription)
+        XCTAssertGreaterThan(cancel.frame.minX, app.frame.midX, "Inline crop controls should sit in the right rail: \(cancel.frame) vs \(app.frame)")
+        XCTAssertGreaterThan(done.frame.minX, cancel.frame.minX, "Done should sit to the right of Cancel")
+        XCTAssertFalse(el("ipad.editor.back").isHittable, "Editor top bar should stand aside while inline crop is open")
+        XCTAssertTrue(app.staticTexts["裁剪"].exists, app.debugDescription)
+        shot("inline-crop-darkroom")
+
+        // Every tool is out in the rail (no More menu in the inline crop): each fully inside the rail.
+        for id in ["crop.ratio", "crop.rotate", "crop.flip", "crop.undo", "crop.redo", "crop.reset"] {
+            let tool = el(id)
+            XCTAssertTrue(tool.exists, "\(id) missing: \(app.debugDescription)")
+            XCTAssertGreaterThanOrEqual(tool.frame.minX, cancel.frame.minX - 12, "\(id) should sit inside the rail: \(tool.frame)")
+            XCTAssertLessThanOrEqual(tool.frame.maxX, app.frame.maxX - 8, "\(id) should not run off the rail: \(tool.frame)")
+        }
+
+        // Flip, then the crop's own Undo and Redo; Cancel leaves the photo untouched.
+        let flipWasSelected = flip.isSelected
+        tap(flip)
+        XCTAssertEqual(flip.isSelected, !flipWasSelected)
+        let undo = el("crop.undo")
+        XCTAssertTrue(undo.isEnabled, app.debugDescription)
+        tap(undo)
+        XCTAssertEqual(flip.isSelected, flipWasSelected)
+        let redo = el("crop.redo")
+        XCTAssertTrue(redo.isEnabled, app.debugDescription)
+        tap(redo)
+        XCTAssertEqual(flip.isSelected, !flipWasSelected)
+        tap(cancel)
+        XCTAssertTrue(el("ipad.editor.back").waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(el("ipad.editor.darkroom").isSelected)
+        XCTAssertFalse(done.exists)
+
+        // Reopen, straighten + pick 3:2, commit with Done.
+        revealInRail(cropOpen)
+        tap(cropOpen)
+        XCTAssertTrue(done.waitForExistence(timeout: 12), app.debugDescription)
+        let straighten = app.sliders["拉直"]
+        XCTAssertTrue(straighten.waitForExistence(timeout: 5), app.debugDescription)
+        straighten.adjust(toNormalizedSliderPosition: 0.54)
+        let ratioMenu = el("crop.ratio")
+        if ratioMenu.exists && ratioMenu.isEnabled {
+            tap(ratioMenu)
+            let threeTwo = named(app.buttons, ["3:2", "2:3"])
+            if threeTwo.waitForExistence(timeout: 5) {
+                tap(threeTwo)
+            } else {
+                tap(app.buttons["正方形"])
+            }
+        }
+        shot("inline-crop-adjusted")
+        tap(done)
+        XCTAssertTrue(el("ipad.editor.back").waitForExistence(timeout: 12), app.debugDescription)
+        XCTAssertTrue(el("ipad.editor.darkroom").isSelected)
+        XCTAssertTrue(el("still.darkroomRail").isHittable)
+        shot("inline-crop-after-done")
+
+        // Switch to Finish rail and open finished-picture crop inline.
+        tap(el("ipad.editor.finish"))
+        let finishCrop = el("still.finish.crop")
+        for _ in 0..<6 {
+            if finishCrop.exists && finishCrop.isHittable { break }
+            app.scrollViews.firstMatch.swipeUp()
+        }
+        tap(finishCrop)
+        XCTAssertTrue(done.waitForExistence(timeout: 12), app.debugDescription)
+        XCTAssertGreaterThan(cancel.frame.minX, app.frame.midX, "Finish inline crop controls should sit in the right rail")
+        XCTAssertTrue(app.staticTexts["裁剪成片"].exists, app.debugDescription)
+        XCTAssertFalse(app.buttons["拉直"].exists, "Perspective dial menu should not appear in finished-picture crop")
+        shot("inline-crop-finish")
+
+        // Switch target inline with the rail's own switch: finished -> source -> finished.
+        tap(app.buttons["原图"])
+        XCTAssertTrue(app.staticTexts["裁剪"].waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertGreaterThan(cancel.frame.minX, app.frame.midX)
+        tap(app.buttons["成片"])
+        XCTAssertTrue(app.staticTexts["裁剪成片"].waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertGreaterThan(cancel.frame.minX, app.frame.midX)
+
+        tap(rotate)
+        tap(done)
+        XCTAssertTrue(el("ipad.editor.back").waitForExistence(timeout: 12), app.debugDescription)
+        XCTAssertTrue(el("ipad.editor.finish").isSelected)
+        shot("inline-crop-finish-after-done")
     }
 
 }

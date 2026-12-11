@@ -55,10 +55,19 @@ struct MacHistoryPage: View {
         case .loading:
             Spacer(minLength: 0)
         case .newer:
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            message(L("History from a newer version"),
+                    L("This picture's history was written by a newer version of Still. Undo goes back over the edits made since it was opened."))
+            #else
             message(L("History from a newer version"),
                     L("This picture's history was written by a newer SpektraLab. It is kept as it is; Undo goes back over the edits made since it was opened."))
+            #endif
         case .none:
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            message(L("No edits yet"), L("Each change to this picture's edit is kept here, up to 256 steps."))
+            #else
             message(L("No edits yet"), L("Each change to this picture's edit is kept here, up to 256 steps, and stays after SpektraLab quits."))
+            #endif
         case .failed:
             message(L("The history could not be read"), L("The edit itself is kept. Close this page and open it again to try once more."))
         case .listed(let listing):

@@ -26,11 +26,13 @@ enum MacWindow {
     /// the least size grows with the develop page's scale past the old page's (InterfaceScale.swift: 80 %), so
     /// the page has the room it had; never past nine tenths of the display, where a window must still fit.
     @MainActor static func applyMinimumSize() {
+        #if targetEnvironment(macCatalyst)
         let f = max(1, InterfaceScale.current(.padPoints))
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             let screen = scene.screen.bounds.size
             scene.sizeRestrictions?.minimumSize = CGSize(width: min(minimumSize.width * f, screen.width * 0.9),
                                                          height: min(minimumSize.height * f, screen.height * 0.9))
         }
+        #endif
     }
 }

@@ -82,12 +82,12 @@ struct MacLibrarySidebar: View {
 
     private var padFilters: some View {
         List {
-            if store.query.isFiltered {
-                Button { browser.search = ""; change { $0 = $0.cleared } } label: {
+            if !browser.search.isEmpty || store.query != store.clearedPadFilters {
+                Button { browser.search = ""; change { $0 = store.clearedPadFilters } } label: {
                     Text(L("Clear Filters")).frame(minWidth: 48, minHeight: 46).contentShape(Rectangle())
                 }
             }
-            ForEach(facetGroups(), id: \.id) { group in
+            ForEach(facetGroups().filter { $0.id != "developed" }, id: \.id) { group in
                 if !group.rows.isEmpty {
                     Section(group.title) {
                         ForEach(group.rows) { row in
@@ -474,7 +474,12 @@ struct MacLibrarySidebar: View {
                 }
             }))
         }
-        groups.append(("developed", L("SpektraLab"), [
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let developedGroupTitle = L("Develop")
+        #else
+        let developedGroupTitle = L("SpektraLab")
+        #endif
+        groups.append(("developed", developedGroupTitle, [
             FacetRow(id: "developed", title: L("Opened in Develop"), count: f.developed, on: q.developedOnly) {
                 change { $0.developedOnly.toggle() }
             },

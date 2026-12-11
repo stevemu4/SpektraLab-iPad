@@ -86,7 +86,11 @@ struct LocateSheet: View {
         case .photos:
             L("It is no longer in your Photos library: it was deleted, or access to it was taken away.")
         case .copiedIn:
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            L("Its copy in Still is gone: it was removed from the app's storage.")
+            #else
             L("Its copy in SpektraLab is gone: it was removed from the app's storage.")
+            #endif
         }
     }
 

@@ -87,7 +87,11 @@ enum ExportWords {
     /// the device's memory — never "full".
     static func size(_ size: ExportRecipe.Size, capped: Double?, limit: ExportService.Limit? = nil) -> String {
         if let capped, size != .preview {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            return L("\(Int(capped)) MP, this iPad's limit")
+            #else
             return L("\(Int(capped)) MP, this Mac's limit")
+            #endif
         }
         switch size {
         case .full: return L("full size")

@@ -31,6 +31,9 @@ struct MacSharedControls: View {
     var crop: (() -> Void)? = nil
     var cropping = false
     var cropEnabled = true
+    /// Still's darkroom (2026-12) has the filmstrip under its picture and no browser beside it: the viewer's toggle
+    /// is the library's alone.
+    var showsViewerToggle = true
 
     var body: some View {
         HStack(spacing: MacMetric.pt(8)) {
@@ -44,12 +47,14 @@ struct MacSharedControls: View {
             .accessibilityIdentifier("mac.bar.column")
             // The library's viewer and the develop page's browser are the same split: on, the picture has
             // a browser beside it; off, the picture has the window.
-            Button { browser.viewerShown.toggle() } label: { MacViewerGlyph(on: browser.viewerShown) }
-            .buttonStyle(.plain)
-            .help(L("Viewer"))
-            .accessibilityLabel(L("Viewer"))
-            .accessibilityAddTraits(browser.viewerShown ? .isSelected : [])
-            .accessibilityIdentifier("mac.library.viewer")
+            if showsViewerToggle {
+                Button { browser.viewerShown.toggle() } label: { MacViewerGlyph(on: browser.viewerShown) }
+                .buttonStyle(.plain)
+                .help(L("Viewer"))
+                .accessibilityLabel(L("Viewer"))
+                .accessibilityAddTraits(browser.viewerShown ? .isSelected : [])
+                .accessibilityIdentifier("mac.library.viewer")
+            }
             // The grid, whole (G): the viewer steps aside and the browser has the window — 图库's third
             // layout, beside the viewer-with-browser and the browser alone. Lit while it is on.
             Button(action: fullGrid) {

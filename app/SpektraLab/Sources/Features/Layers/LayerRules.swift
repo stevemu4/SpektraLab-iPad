@@ -361,20 +361,31 @@ enum LayerRules {
     }
 
     enum Metric {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        static let head: CGFloat = 48
+        static let row: CGFloat = 44
+        static let selectionRow: CGFloat = 48
+        static let toolRow: CGFloat = 94
+        static let headButton: CGFloat = 44
+        static let selectButton: CGFloat = 44
+        #else
         static let head: CGFloat = 32
         static let row: CGFloat = 30
-        static let underRows: CGFloat = 6
-        /// The rule, `ValueSlider`'s 40 and the 4 under it.
-        static let balance: CGFloat = 44.5
         /// The selection row (主体 · 背景 · 人) and the tool row (MASKS-SPEC §2).
         static let selectionRow: CGFloat = 36
         static let toolRow: CGFloat = 36
+        static let headButton: CGFloat = 22
+        static let selectButton: CGFloat = 28
+        #endif
+        static let underRows: CGFloat = 6
+        /// The rule, `ValueSlider`'s 40 and the 4 under it.
+        static let balance: CGFloat = 44.5
         /// 不透明度: where a double's Balance sits, the same 44.5.
         static let opacity: CGFloat = 44.5
         /// 组合蒙版 · 完善蒙版…: 2, the buttons' 28, 10.
         static let buttons: CGFloat = 40
         /// Past five rows (胶片 and four layers) the list scrolls within this (MASKS-SPEC §2, decision 7).
-        static let listCap: CGFloat = 150
+        static let listCap: CGFloat = row * 5
     }
 
     /// The rows' list: 30 a row, scrolling inside 150 past five rows. `n`: the rows under 胶片 (mask layers and watermarks).

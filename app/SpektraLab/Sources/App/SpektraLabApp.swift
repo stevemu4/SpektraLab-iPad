@@ -58,6 +58,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     }
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        #if DEBUG && targetEnvironment(macCatalyst)
         // `--snapshot <dir>`: draw every page to a PNG and leave, before any
         // window is shown (tools/snapshot.sh).
         if let request = SnapshotRequest(arguments: CommandLine.arguments) {
@@ -65,6 +66,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
             exit(0)
         }
         MacWindowCapture.startIfAsked()      // `--capture-window <dir>` (Sources/Mac)
+        #endif
         return true
     }
 }

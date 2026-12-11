@@ -36,8 +36,16 @@ enum MacCatalogActions {
     }
     #endif
 
+    static var defaultCatalogName: String {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        L("Still catalog")
+        #else
+        "SpektraLab Catalog"
+        #endif
+    }
+
     static func newCatalog(_ store: any MacLibraryData) async -> String? {
-        guard let url = await MacSavePanel.catalogPlace(name: MacImportSession.freeName("SpektraLab Catalog", in: pictures),
+        guard let url = await MacSavePanel.catalogPlace(name: MacImportSession.freeName(defaultCatalogName, in: pictures),
                                                         in: pictures, message: L("Where the new catalog is kept")) else { return nil }
         do { _ = try await store.newCatalog(at: url); return nil } catch { return words(error) }
     }

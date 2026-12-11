@@ -269,9 +269,24 @@ extension CurveTool {
             readoutPair(L("Input:"), p.map { reading($0.x) } ?? "--")
             readoutPair(L("Output:"), p.map { reading($0.y) } ?? "--")
             Spacer(minLength: 0)
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            if mode == .points, let i = selected, curves[channel].isDeletable(i) {
+                Button(role: .destructive) { deleteSelected() } label: {
+                    Label(L("Delete Point"), systemImage: "trash")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.red)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 36)
+                        .background(Color.red.opacity(0.14), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("ipad.curve.deletePoint")
+            }
+            #endif
         }
         .padding(.horizontal, Self.inset)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(target == .adjust ? "adjust.curve.readout" : "decode.curve.readout")
     }
 
@@ -308,28 +323,21 @@ extension CurveTool {
                     } label: { Label(L("Delete Point"), systemImage: "trash") }
                 }
             }
-            .gesture(DragGesture(minimumDistance: 0).onChanged { v in
-                guard mode == .points else { return }
-                var curve = curves[channel]
-                if !pressed {
-                    pressed = true
-                    // A point, the curve, or nothing: a press on empty plot lets the chosen point go.
-                    guard let taken = curve.press(at: unit(v.startLocation, geo.size), in: inner(geo.size)) else {
-                        selected = nil; grabbed = nil
-                        return
-                    }
-                    dragging = true; beginEditing()
-                    grabbed = taken.index; selected = taken.index; grabOffset = taken.offset
-                }
-                guard let i = grabbed else { return }
-                let moved = unit(v.location, geo.size)
-                grabbed = curve.drag(i, to: CGPoint(x: moved.x + grabOffset.x, y: moved.y + grabOffset.y))
-                selected = grabbed
-                if curve != curves[channel] { changeCurves { $0[channel] = curve } }
-            }.onEnded { _ in
-                pressed = false; dragging = false; grabbed = nil
-                endEditing()
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            .dragBesideScroll(beginsOn: { _ in
+                mode == .points
+            }, onChanged: { v in
+                dragPlot(start: v.start, location: v.location, size: geo.size)
+            }, onEnded: {
+                endPlotDrag()
             })
+            #else
+            .gesture(DragGesture(minimumDistance: 0).onChanged { v in
+                dragPlot(start: v.startLocation, location: v.location, size: geo.size)
+            }.onEnded { _ in
+                endPlotDrag()
+            })
+            #endif
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(L("Curve") + " " + channel.wideTab)
             .accessibilityValue(value)
@@ -344,6 +352,30 @@ extension CurveTool {
             .accessibilityAction(named: L("Reset Channel")) { changeCurves { $0.reset(channel) } }
             .accessibilityIdentifier(target == .adjust ? "adjust.curve.plot" : "decode.curve.plot")
         }
+    }
+
+    private func dragPlot(start: CGPoint, location: CGPoint, size: CGSize) {
+        guard mode == .points else { return }
+        var curve = curves[channel]
+        if !pressed {
+            pressed = true
+            guard let taken = curve.press(at: unit(start, size), in: inner(size)) else {
+                selected = nil; grabbed = nil
+                return
+            }
+            dragging = true; beginEditing()
+            grabbed = taken.index; selected = taken.index; grabOffset = taken.offset
+        }
+        guard let i = grabbed else { return }
+        let moved = unit(location, size)
+        grabbed = curve.drag(i, to: CGPoint(x: moved.x + grabOffset.x, y: moved.y + grabOffset.y))
+        selected = grabbed
+        if curve != curves[channel] { changeCurves { $0[channel] = curve } }
+    }
+
+    private func endPlotDrag() {
+        pressed = false; dragging = false; grabbed = nil
+        endEditing()
     }
 
     /// Everything `widePlot` draws, in one function: the plot's ground (Edit's picture histogram, or

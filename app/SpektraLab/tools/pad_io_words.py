@@ -33,9 +33,6 @@ def check(app=APP):
     for area, host in (("Import", "MacImportFlow"), ("Export", "MacExportPage")):
         path = src / "Mac" / area / (host + ".swift")
         host_code = "\n".join(ipad_blocks(path.read_text()))
-        # Direct Save to Photos is a separate editor action, outside the Export page.
-        if area == "Export":
-            host_code = "\n".join(ipad_blocks(path.read_text().split("struct MacExportPage:", 1)[1]))
         pages = [(path.name, host_code)]
         pages.extend((p.name, p.read_text()) for p in sorted((src / "Pad" / area).glob("*.swift")))
         if area == "Export":

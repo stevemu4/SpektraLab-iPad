@@ -20,6 +20,10 @@ import SwiftUI
 
 struct EnlargerGroup: View {
     let session: OpenFrameSession
+    /// Inside Decode it is a step in and has no hairline of its own; Still's darkroom rail (`DarkroomRail`) stands it
+    /// on its own under the paper, flush with the sections round it.
+    var indent: CGFloat = HighDynamicRangeGroup.indent
+    var rule = false
     @Environment(AppServices.self) private var model
     private var prefs: DevelopPanelPrefs { .shared }
 
@@ -104,11 +108,10 @@ struct EnlargerGroup: View {
     /// 高动态范围's.
     private var title: some View {
         ColumnSectionHeader(title: L("Enlarger"), folded: prefs.enlargerCollapsed, id: "enlarger",
-                            rule: false, indent: HighDynamicRangeGroup.indent,
+                            rule: rule, indent: indent,
                             toggleFold: { prefs.enlargerCollapsed.toggle() }) {
             RoundButton(diameter: 22, label: L("Reset") + " " + L("Enlarger"), action: {
-                model.resetPage(.enlarger, in: session)
-                model.resetPage(.preflash, in: session)
+                model.resetEnlargerAndPreflash(in: session)
             }) {
                 Icon(.reset, size: 13)
             }

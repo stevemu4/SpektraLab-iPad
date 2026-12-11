@@ -335,11 +335,11 @@ enum MacTransitionsCheck {
         tools.putDown()
         await MacMasksCheck.settle(m)
 
-        // 5. 冲洗 ↔ 编辑 with the mask layers, one picked.
+        // 5. 图层 ↔ 后期 on the right rail with the mask layers, one picked.
         for _ in 0..<n {
-            await timed("冲洗 → 编辑", shown: { MacShellBar.shared.develop?.surface == .edit }) { MacShellBar.shared.develop?.chooseSurface(.edit) }
+            await timed("图层 → 后期", shown: { MacShellBar.shared.develop?.surface == .edit }) { MacShellBar.shared.develop?.chooseSurface(.edit) }
             await MacMasksCheck.pause(0.4)
-            await timed("编辑 → 冲洗", shown: { MacShellBar.shared.develop?.surface == .develop }) { MacShellBar.shared.develop?.chooseSurface(.develop) }
+            await timed("后期 → 图层", shown: { MacShellBar.shared.develop?.surface == .develop }) { MacShellBar.shared.develop?.chooseSurface(.develop) }
             await MacMasksCheck.pause(0.4)
         }
         // 编辑历史: opened as the menus present it, a row clicked, closed.
@@ -720,12 +720,12 @@ enum MacTransitionsCheck {
                 try? await Task.sleep(for: .milliseconds(400))
             }
         }
-        // Another variant of the same photograph, from the browser: its row's open.
+        // Another variant of the same photograph, from the filmstrip: its row's open.
         for k in 0..<6 where frames.count > 1 {
             let to = frames[k % frames.count] == MacShellBar.shared.develop?.frameID ? frames[(k + 1) % frames.count] : frames[k % frames.count]
             TransitionMarks.begin()
             var t0 = 0.0
-            await timed("another variant from the browser", true, { pageShows(m, to) }, 20) {
+            await timed("another variant from the filmstrip", true, { pageShows(m, to) }, 20) {
                 t0 = CACurrentMediaTime()
                 MacShellBar.shared.develop?.open(to)
             }

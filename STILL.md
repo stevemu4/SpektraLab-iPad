@@ -17,7 +17,7 @@ Claude 负责审查代码、编写任务单、做小幅修改，并将工作分�
 
 ## 名称与界面文案
 
-- App 在所有语言中的显示名称统一为 **Still**。中文名「定格」只出现在灯箱分享图的「Still ｜ 定格」中。保留现有 Bundle ID。
+- App 在所有语言中的显示名称统一为 **Still**。保留现有 Bundle ID。iPad 不提供观片台（Light Table）入口。
 - iPad 界面不显示「Mac」「macOS」「访达」「Capture One」或「SpektraLab」字样。设置页和导入、导出页的文案由 `pad_settings_words` 和 `pad_io_words` 检查。
 - 设置页「版本」下面一行的开源署名必须保留。
 
@@ -29,7 +29,7 @@ Claude 负责审查代码、编写任务单、做小幅修改，并将工作分�
 
 ## iPad 实现
 
-iPad 页面使用 iOS 26 原生控件，包括 `NavigationSplitView`、`Form` 和玻璃按钮。文字跟随系统字号，不使用 `MacMetric`。新页面放在 `app/SpektraLab/Sources/Pad/`，不改 Mac 分支。
+iPad 页面使用 iOS 26 原生控件，包括 `NavigationSplitView`、`Form` 和玻璃按钮。文字跟随系统字号，不使用 `MacMetric`。`app/SpektraLab/Sources/Still/` 放 Mac 和 iPad 共用、Still 自己写的代码；`app/SpektraLab/Sources/Pad/` 只放 iPad 专属的壳子，不改 Mac 分支。
 
 ## 日志与网络
 

@@ -275,7 +275,12 @@ struct DevelopCanvas: View {
             }
             .overlay(alignment: .bottom) {
                 if let session = model.openSession(frame.id), session.neutralPick != nil || session.neutralNote != nil {
-                    Text(session.neutralPick != nil ? L("Click a neutral grey in the picture") : (session.neutralNote ?? ""))
+                    #if os(iOS) && !targetEnvironment(macCatalyst)
+                    let prompt = L("Tap a neutral grey in the picture")
+                    #else
+                    let prompt = L("Click a neutral grey in the picture")
+                    #endif
+                    Text(session.neutralPick != nil ? prompt : (session.neutralNote ?? ""))
                         .font(Theme.Font.ui(12, .medium)).padding(.horizontal, 10).padding(.vertical, 6)
                         .foregroundStyle(Color.white)
                         .background(.black.opacity(0.7), in: Capsule())

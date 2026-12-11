@@ -35,9 +35,14 @@ struct MaskToolPill: View {
                         Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.dim)
                     }
                 }
-                .padding(.horizontal, 10).frame(height: 24)
+                .padding(.horizontal, 10).frame(minHeight: 24)
                 .background(Theme.card, in: Capsule())
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+                #else
                 .contentShape(Capsule())
+                #endif
             }
             .buttonStyle(PressStyle())
             .popover(isPresented: Binding(get: { tools.popover && tool.isBrush }, set: { tools.popover = $0 }), arrowEdge: .bottom) {
@@ -243,13 +248,21 @@ struct MaskCombinePopover: View {
                 Spacer(minLength: 8)
                 if chevron { Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.dim) }
             }
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            .padding(.horizontal, 10).frame(minHeight: 44)
+            #else
             .padding(.horizontal, 8).frame(height: 34)
+            #endif
             .contentShape(Rectangle())
         }
         .buttonStyle(MaskMenuItemStyle())
         .disabled(!enabled)
         .opacity(enabled ? 1 : Theme.disabledOpacity)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        .help(enabled ? word : L("Unavailable"))
+        #else
         .help(enabled ? word : L("not available on this Mac"))
+        #endif
         .accessibilityLabel(word)
         .accessibilityIdentifier(id)
     }

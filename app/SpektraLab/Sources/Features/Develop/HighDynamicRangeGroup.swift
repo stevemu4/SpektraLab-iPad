@@ -49,7 +49,13 @@ struct HighDynamicRangeGroup: View {
     /// Why Enable HDR is greyed, or nil where it can be turned. No sentence for the engine's own refusal (it is in
     /// the log): the row is greyed for it as the 2026-11-06 port greyed it.
     private var hdrReason: String? {
-        if !displays.showsHDR { return L("No screen of this Mac can show HDR") }
+        if !displays.showsHDR {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            return L("This display cannot show HDR")
+            #else
+            return L("No screen of this Mac can show HDR")
+            #endif
+        }
         if params.effectiveExtendedDynamicRange { return L("Off while EDR is on") }
         return nil
     }

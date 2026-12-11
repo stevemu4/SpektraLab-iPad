@@ -97,12 +97,28 @@ struct MaskHeadButtons<Menu: View>: View {
     let menuEnabled: Bool
 
     var body: some View {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        HStack(spacing: 10) {
+            disc("plus", label: L("New Layer"), id: "layers.add", enabled: takesMasks, action: add)
+            SwiftUI.Menu(content: menu) {
+                Image(systemName: "ellipsis").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.text)
+                    .frame(width: LayerRules.Metric.headButton, height: LayerRules.Metric.headButton)
+                    .background(Theme.card, in: Circle()).contentShape(Circle())
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .opacity(menuEnabled ? 1 : Theme.disabledOpacity)
+            .disabled(!menuEnabled)
+            .accessibilityLabel(L("Layer actions"))
+            .accessibilityIdentifier("layers.menu")
+            disc("minus", label: L("Delete Layer"), id: "layers.remove", enabled: takesMasks && picked != nil, action: remove)
+        }
+        #else
         HStack(spacing: 6) {
             disc("plus", label: L("New Layer"), id: "layers.add", enabled: takesMasks, action: add)
             disc("minus", label: L("Delete Layer"), id: "layers.remove", enabled: takesMasks && picked != nil, action: remove)
             SwiftUI.Menu(content: menu) {
                 Image(systemName: "ellipsis").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.text)
-                    .frame(width: 22, height: 22).background(Theme.card, in: Circle()).contentShape(Circle())
+                    .frame(width: LayerRules.Metric.headButton, height: LayerRules.Metric.headButton).background(Theme.card, in: Circle()).contentShape(Circle())
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .opacity(menuEnabled ? 1 : Theme.disabledOpacity)
@@ -110,12 +126,18 @@ struct MaskHeadButtons<Menu: View>: View {
             .accessibilityLabel(L("Layer actions"))
             .accessibilityIdentifier("layers.menu")
         }
+        #endif
     }
 
     private func disc(_ symbol: String, label: String, id: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            Image(systemName: symbol).font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.text)
+                .frame(width: LayerRules.Metric.headButton, height: LayerRules.Metric.headButton).background(Theme.card, in: Circle()).contentShape(Circle())
+            #else
             Image(systemName: symbol).font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.text)
-                .frame(width: 22, height: 22).background(Theme.card, in: Circle()).contentShape(Circle())
+                .frame(width: LayerRules.Metric.headButton, height: LayerRules.Metric.headButton).background(Theme.card, in: Circle()).contentShape(Circle())
+            #endif
         }
         .buttonStyle(PressStyle())
         .opacity(enabled ? 1 : Theme.disabledOpacity)
@@ -135,6 +157,14 @@ struct MaskHeadButtons<Menu: View>: View {
 struct MaskSelectionRow: View {
     let session: OpenFrameSession
     private var finding: MaskFinding { .shared }
+
+    private var unavailableLabel: String {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        L("Unavailable")
+        #else
+        L("not available on this Mac")
+        #endif
+    }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -171,20 +201,32 @@ struct MaskSelectionRow: View {
                         .padding(.trailing, 11)
                 }
             }
-            .frame(height: 28)
+            .frame(height: LayerRules.Metric.selectButton)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .buttonStyle(PressStyle())
         .disabled(why != nil || waits)
         .opacity(why != nil ? Theme.disabledOpacity : 1)
-        .help(why != nil ? L("not available on this Mac") : word)
+        .help(why != nil ? unavailableLabel : word)
         .accessibilityLabel(word)
         .accessibilityValue(looking ? L("Finding") : "")
-        .accessibilityHint(why != nil ? L("not available on this Mac") : menu ? L("Opens a menu") : "")
+        .accessibilityHint(why != nil ? unavailableLabel : menu ? L("Opens a menu") : "")
         .accessibilityIdentifier("layers.select.\(what.rawValue)")
     }
 }
+
+#if os(iOS) && !targetEnvironment(macCatalyst)
+private extension MaskTool {
+    var touchTitle: String {
+        switch self {
+        case .brush, .eraser: title
+        case .linear: L("Linear", as: "mask tool")
+        case .radial: L("Radial", as: "mask tool")
+        }
+    }
+}
+#endif
 
 /// 画笔, 线性渐变, 径向渐变 | 橡皮: slots 30 × 28 laid from the card's right inset, a 0.5 × 20 divider with 6 each side;
 /// a lit slot a 28 × 24 accent ground, radius 6, its glyph `onSelection`. The tool's pill at the row's leading end
@@ -195,6 +237,16 @@ struct MaskToolRow: View {
     private var tools: MaskTools { .shared }
 
     var body: some View {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                ForEach(MaskTool.allCases, id: \.self) { slot($0) }
+            }
+            MaskToolPill(session: session, longEdge: longEdge)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 3)
+        #else
         HStack(spacing: 0) {
             MaskToolPill(session: session, longEdge: longEdge)
             Spacer(minLength: 8)
@@ -206,15 +258,29 @@ struct MaskToolRow: View {
         }
         .padding(.horizontal, 14)
         .frame(height: LayerRules.Metric.toolRow)
+        #endif
     }
 
     private func slot(_ tool: MaskTool) -> some View {
         let lit = tools.lit == tool
         return Button { tools.click(tool) } label: {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            VStack(spacing: 3) {
+                MaskGlyph(symbol: tool.symbol, size: 15, color: lit ? Theme.onSelection : Theme.secondaryText)
+                Text(tool.touchTitle)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(lit ? Theme.onSelection : Theme.text)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .background(lit ? Theme.selection : .clear, in: RoundedRectangle(cornerRadius: 8))
+            .contentShape(Rectangle())
+            #else
             MaskGlyph(symbol: tool.symbol, size: 13, color: lit ? Theme.onAccent : Theme.secondaryText)
                 .frame(width: 28, height: 24)
                 .background { if lit { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.accentFill) } }
                 .frame(width: 30, height: 28).contentShape(Rectangle())
+            #endif
         }
         .buttonStyle(PressStyle())
         .help(tool.title)

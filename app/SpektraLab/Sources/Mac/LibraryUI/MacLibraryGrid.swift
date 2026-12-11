@@ -381,8 +381,28 @@ struct MacLibraryGrid: View {
         let many = browser.selection.contains(image.id) && browser.selection.count > 1
         let chosen = many ? rows.filter { browser.selection.contains($0.id) } : [image]
         let frames = chosen.compactMap { $0.develop?.frameID }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let inTrash = image.isTrashed || store.tree.find(store.selectedCollectionID)?.kind == .trash
+        if inTrash {
+            let actions = MacLibraryActions.shared
+            Button { actions.putBack(chosen, store: store) } label: { Label(L("Put Back"), systemImage: "arrow.uturn.backward") }
+            Button(role: .destructive) { actions.askDiscard(chosen, store: store) } label: {
+                Label(L("Delete"), systemImage: "trash")
+            }
+            .disabled(!store.padCanDiscard)
+        } else {
+            normalMenu(image, many: many, chosen: chosen, frames: frames)
+        }
+        #else
+        normalMenu(image, many: many, chosen: chosen, frames: frames)
+        #endif
+    }
+
+    @ViewBuilder private func normalMenu(_ image: MacImage, many: Bool, chosen: [MacImage], frames: [LibraryFrame.ID]) -> some View {
         Button { open(image) } label: { Label(L("Open in Develop"), systemImage: "slider.horizontal.3") }
+        #if targetEnvironment(macCatalyst)
         Button { lightTable(chosen) } label: { Label(L("Put on Light Table"), systemImage: "rectangle.on.rectangle") }
+        #endif
         // A half-frame pair of the one or two chosen photographs (the owner, 2026-10-25): two fill its holes;
         // one asks for the second, as the window library's Pair does. A pair is not a frame of another pair.
         // Not offered where the page showing the browser does not own the pair's flow and its refusals.
@@ -397,16 +417,29 @@ struct MacLibraryGrid: View {
         if let id = image.develop?.frameID, library.frame(id) != nil {
             Button { router.present(.info(id)) } label: { Label(L("Info"), systemImage: "info.circle") }
             Divider()
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            Button {
+                browser.selection = Set(chosen.map(\.id))
+                browser.exportAsked = true
+            } label: {
+                Label(chosen.count > 1 ? L("Export \(chosen.count)") : L("Export"), systemImage: "square.and.arrow.up")
+            }
+            #else
             Button { router.present(.export(frames)) } label: {
                 Label(frames.count > 1 ? L("Export \(frames.count)") : L("Export"), systemImage: "square.and.arrow.up")
             }
+            #endif
             Button { router.present(.copySettings(id)) } label: { Label(L("Copy Settings"), systemImage: "square.on.square") }
             // 编辑历史 (PRD-F §4): one picture's history; not offered for several, whose histories are each their own.
             if !many {
                 Button { router.present(.history(id)) } label: { Label(L("Edit History…"), systemImage: "clock.arrow.circlepath") }
                     .accessibilityIdentifier("library.menu.history")
             }
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            if library.clipboard != nil { pasteItem(chosen) }
+            #else
             pasteItem(chosen)
+            #endif
             // Previews of an edit they no longer have, made again (a Stop, or the app quit mid-way). Which
             // of them are owed is asked when it is pressed (`developPreviews`): a menu is built with its cell,
             // on every render, and a stamp per chosen frame there was hundreds per render after ⌘A.
@@ -415,16 +448,28 @@ struct MacLibraryGrid: View {
                     Label(frames.count > 1 ? L("Develop Previews") : L("Develop Preview"), systemImage: "arrow.triangle.2.circlepath")
                 }
             }
+            #if targetEnvironment(macCatalyst)
             let favourite = frames.compactMap { library.frame($0) }.allSatisfy(\.isFavourite)
             Button {
                 for f in frames { library.update(f) { $0.isFavourite = !favourite } }
             } label: {
                 Label(favourite ? L("Unfavourite") : L("Favourite"), systemImage: favourite ? "heart.slash" : "heart")
             }
+            #endif
         } else {
             // Never opened: nothing to copy yet, but a paste makes its frame (`MacLibraryActions.pasteSettings`).
             Divider()
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            Button {
+                browser.selection = Set(chosen.map(\.id))
+                browser.exportAsked = true
+            } label: {
+                Label(chosen.count > 1 ? L("Export \(chosen.count)") : L("Export"), systemImage: "square.and.arrow.up")
+            }
+            if library.clipboard != nil { pasteItem(chosen) }
+            #else
             pasteItem(chosen)
+            #endif
         }
         // 新建变体 · 克隆变体, then 删除变体 where the image has more than one (PRD-G §3): on a cell among several chosen,
         // one new variant per chosen image. A pair's or a double's are greyed with the reason (§7.5), not left out.
@@ -439,9 +484,22 @@ struct MacLibraryGrid: View {
             if image.isTrashed || store.tree.find(store.selectedCollectionID)?.kind == .trash {
                 Button { actions.putBack(chosen, store: store) } label: { Label(L("Put Back"), systemImage: "arrow.uturn.backward") }
                 Button(role: .destructive) { actions.askDiscard(chosen, store: store) } label: {
+                    #if os(iOS) && !targetEnvironment(macCatalyst)
+                    Label(L("Delete"), systemImage: "trash")
+                    #else
+                    Label(L("Move to Trash"), systemImage: "trash")
+                    #endif
+                }
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                .disabled(!store.padCanDiscard)
+                #endif
+            } else {
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                Button(role: .destructive) { Task { await actions.moveToPadTrash(chosen, store: store) } } label: {
                     Label(L("Move to Trash"), systemImage: "trash")
                 }
-            } else {
+                .disabled(!MacLibraryActions.canMoveToPadTrash(chosen, store: store))
+                #else
                 // Capture One's own pictures with nothing of SpektraLab's: greyed, the reason under it (2026-11-16).
                 let made = Set(frames.filter { library.frame($0) != nil })
                 let refused = MacLibraryActions.removeRefusal(chosen, frames: made, store: store)
@@ -450,6 +508,7 @@ struct MacLibraryGrid: View {
                 } label: { Label(L("Remove from SpektraLab"), systemImage: "trash") }
                 .disabled(refused != nil)
                 if let refused { Text(refused) }
+                #endif
             }
         }
     }

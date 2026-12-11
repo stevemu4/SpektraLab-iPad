@@ -12,12 +12,16 @@ struct DevelopWorkspace: View {
     var stockStrip: StockStrip? = nil
     @State var compact = false
     #if !targetEnvironment(macCatalyst)
-    @State var touchMode: PadEditorTool = .film
+    @State var touchMode: PadEditorTool = .darkroom
     @State var touchFocused = false
-    @State var touchAdvanced: PadAdvancedTool = .layers
-    @State var touchAdjustment: Layer2Control = .exposure
-    @State var touchStockBrowser = PadStockBrowser()
+    @AppStorage("ipad.editor.histogramShown") var touchHistogramShown = false
+    /// The filmstrip under the picture (Still, 2026-12): 1.x's, on unless turned off.
+    @AppStorage("still.filmstrip.shown") var touchFilmstripShown = true
     @State var touchRailHeld = false
+    #else
+    /// Still's Mac window (2026-12): what the right rail shows beside the darkroom — 后期 or 图层 — and so the page's
+    /// surface (`macStand`).
+    @State var macRightPart: MacRightPart = .finish
     #endif
 
     @Environment(AppServices.self) var model
@@ -167,6 +171,11 @@ struct DevelopWorkspace: View {
         comparing = opening.compare
         let decode = session.edit.decode
         if decode.isAsShot { cameraWhiteBalance = (decode.temperature, decode.tint) }
+        #if !targetEnvironment(macCatalyst)
+        standOn(touchMode)
+        #else
+        macStand(macRightPart)
+        #endif
     }
 
     /// Another frame on the kept page: each of the page's own states as a page made for the frame would start it —
@@ -244,7 +253,7 @@ struct DevelopWorkspace: View {
             case .filmAndPaper:
                 if let stockStrip {
                     StockPreviewPanel(session: session, strip: stockStrip, compact: compact, crop: nil,
-                                      decode: decodeSection, status: developStatusFoot,
+                                      decode: decodeSection(), status: developStatusFoot,
                                       foldable: true)
                 } else {
                     FilmPanel(session: session, pro: false, includesPaper: true, cardsOpenOn: opening.cardsOpenOn)
@@ -287,9 +296,10 @@ struct DevelopWorkspace: View {
     }
 
     /// Film & Paper's Decode, under the strips: its parts' resets are the page's own.
-    var decodeSection: DecodeSection {
+    func decodeSection(openWhiteBalanceLayer: @escaping () -> Void = {}) -> DecodeSection {
         DecodeSection(session: session, frame: frame, cameraWhiteBalance: cameraWhiteBalance, tool: $session.pageNavigation.decodeTool,
-                      moved: { changesAnything($0) }, reset: { resetScopes([$0]) }, stacked: true)
+                      moved: { changesAnything($0) }, reset: { resetScopes([$0]) }, stacked: true,
+                      openWhiteBalanceLayer: openWhiteBalanceLayer)
     }
 
     /// What Film & Paper's ↺ puts back: the whole of Decode — Film Exposure, the white balance, the

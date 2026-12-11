@@ -20,7 +20,7 @@ struct RootView: View {
             CoverContent(route: cover)
                 .modifier(SheetHost(level: 0))
                 .appEnvironment(model)
-                .appColorScheme()
+                .modifier(CoverColorScheme(route: cover))
         }
         .background(Theme.background.ignoresSafeArea())
         // window: the room the window's controls take, for the top bars to clear (WindowLayout.swift).
@@ -30,11 +30,16 @@ struct RootView: View {
         .appColorScheme()
         .tint(Theme.accent)
         .followsWindow(model.window)                                      // window: the window's shape picks the layout (WindowLayout.swift)
+        #if DEBUG && targetEnvironment(macCatalyst)
         // `--tour <dir>`: walk every presentation in this real window (Tour.swift).
         .onAppear { Tour.startIfAsked(model: model) }
+        #endif
         .onAppear { MacWindow.applyMinimumSize() }                       // the Mac: no narrow window (Sources/Mac/MacWindow.swift)
         .onAppear { MacWindow.hideTitle() }                              // …and no "SpektraLab" over it
         .onChange(of: interfaceScale) { _, _ in MacWindow.applyMinimumSize() }   // …for the page's scale (InterfaceScale.swift)
+        #if DEBUG && targetEnvironment(simulator)
+        .onAppear { MacLibraryCheck.startPadTrashCheckIfAsked(model) }
+        #endif
         #if DEBUG && targetEnvironment(macCatalyst)
         .onAppear { MacDriver.startIfAsked(model: model) }               // the Mac: `--mac-drive` (Sources/Mac)
         .onAppear { MacLibraryCheck.startIfAsked(model: model) }         // the Mac: `--library-check <dir>` (Sources/Mac/Library)
@@ -45,7 +50,6 @@ struct RootView: View {
         .onAppear { MacExportHDRCheck.startIfAsked(model: model) }       // the Mac: `--export-hdr-check <dir>` (Enable HDR's files)
         .onAppear { MacWatermarkCheck.startIfAsked(model: model) }       // the Mac: `--watermark-export-check <dir>` (水印 in the files)
         .onAppear { MacWatermarkCanvasCheck.startIfAsked(model: model) } // the Mac: `--watermark-canvas-check <dir>` (水印 on the canvas)
-        .onAppear { MacStockGridCheck.startIfAsked(model: model) }       // the Mac: `--stock-grid-check <dir>` (the Film and Paper grids)
         .onAppear { MacRenderCheck.startIfAsked(model: model) }          // the Mac: `--render-check <dir>` (Sources/Mac/Render)
         .onAppear { MacMemoryCheck.startIfAsked(model: model) }          // the Mac: `--memory-check <dir>` (Sources/Mac/Render)
         .onAppear { MacSettingsCheck.startIfAsked(model: model) }        // the Mac: `--settings-check <dir>` (Sources/Mac/Settings)
@@ -125,5 +129,26 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
 
     public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         viewControllers.count > 1
+    }
+}
+
+/// On iPad, full-screen darkroom covers (`.pairPlace`, `.filmEdge` / Date Back, and any fallback cover-presented
+/// `.crop` / `.printCrop`) always stay dark — matching `MainWindowLayout`'s develop surface and `PadExportPage` —
+/// even when the iPad is in Light Appearance. Settings continues to follow Settings › Appearance.
+private struct CoverColorScheme: ViewModifier {
+    let route: CoverRoute
+
+    func body(content: Content) -> some View {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if route != .settings {
+            content
+                .environment(\.colorScheme, .dark)
+                .preferredColorScheme(.dark)
+        } else {
+            content.appColorScheme()
+        }
+        #else
+        content.appColorScheme()
+        #endif
     }
 }

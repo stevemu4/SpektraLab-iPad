@@ -223,7 +223,11 @@ final class MaskFinding {
         case .dropped: return
         case .unavailable(let why):
             if !Self.broken("unavailable") { unavailable[request] = why }
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            session.maskNote = L("Subject and person detection is unavailable on this iPad.")
+            #else
             session.maskNote = L("Finding subjects and people is not available on this Mac.")
+            #endif
         case .noSource:
             session.maskNote = L("The photograph’s original is not here to find in.")
         case .failed:

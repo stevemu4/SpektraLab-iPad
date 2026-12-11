@@ -18,10 +18,10 @@ import SwiftUI
 
 extension DevelopWorkspace {
     /// The column is in; always while a crop stands in it.
-    private var columnShown: Bool { !(pad?.columnHidden ?? false) || inlineCrop != nil }
+    var columnShown: Bool { !(pad?.columnHidden ?? false) || inlineCrop != nil }
 
     /// the crop open in this page (`InlineCrop`):
-    /// the router's, for this frame. Only a wide window's page is its host (`hostInlineCrop`).
+    /// the router's, for this frame. The Mac's window and, in Still (2026-12), the iPad's editor host it.
     var inlineCrop: InlineCrop? {
         guard let crop = router.inlineCrop, crop.frameID == frame.id, router.inlineCropHost == frame.id else { return nil }
         return crop
@@ -31,7 +31,10 @@ extension DevelopWorkspace {
     var pageBody: some View {
         Group {
             #if targetEnvironment(macCatalyst)
-            desktopPageLayout
+            // Still (2026-12): 1.x's darkroom on the Mac — the darkroom rail left, the picture and the filmstrip, 后期
+            // and 图层 right (`MacDarkroomLayout`). `desktopPageLayout` (2.x's one column) stays until the Mac checks
+            // that measure it are rewritten.
+            stillDesktopLayout
             #else
             touchEditor
             #endif
@@ -55,9 +58,7 @@ extension DevelopWorkspace {
             TransitionMarks.mark("page.appear")
             #endif
             joinWideWindow(); unfoldInColumn()
-            #if targetEnvironment(macCatalyst)
             router.inlineCropHost = frame.id
-            #endif
         }
         .onDisappear {
             if UndoRedoRecipient.session === session { UndoRedoRecipient.session = nil }
@@ -67,79 +68,11 @@ extension DevelopWorkspace {
         // page made for it did on appearing — and a crop of the last frame goes, unwritten, as it went with its page.
         .onChange(of: frame.id) { last, _ in
             if router.inlineCrop?.frameID == last { router.inlineCrop = nil }
+            LayersStage.shared.arranging = nil
             joinWideWindow(); unfoldInColumn()
-            #if targetEnvironment(macCatalyst)
             router.inlineCropHost = frame.id
-            #endif
         }
         .onChange(of: navigation.panelFolded) { _, _ in unfoldInColumn() }
-    }
-
-    private var desktopPageLayout: some View {
-        GeometryReader { geo in
-            let cropping = inlineCrop
-            // The pair's 44-unit band under the picture is gone on the Mac: its rows are the 图层 panel's, in the
-            // column (`LayersPanel`, LAYERS-SPEC §3).
-            let layers: CGFloat = 0
-            let arranging = LayersStage.shared.arranging(frame.id)
-            // the column is as wide as it was
-            // dragged, from today's 393 pt ("the current width should be the narrowest width") to as wide as
-            // the picture side (`PaneDividers`).
-            let splits = PaneDividers.shared
-            let columnWidth = splits.column(in: geo.size.width)
-            let wall = WindowLayout.column(width: geo.size.width, hasColumn: columnShown, columnWidth: columnWidth)
-            // The filmstrip too, from today's height up ("its current height is also the narrowest").
-            let stripHeight = Self.infoStripHeight
-            // Mac (the owner, 2026-10-27): the bar is the window's (`WindowToolbar`, full width above the
-            // page, the actions pinned to its trailing edge), so the picture side keeps no top band of its
-            // own — and nothing of it can be clipped by the browser beside it.
-            let topBand: CGFloat = 0
-            DevelopRegions(top: topBand, layers: layers, filmstrip: stripHeight, columnWidth: columnWidth) {
-                // The one canvas, whatever the window: never rebuilt by a resize. Built in a view of its own
-                // (`OwnReads`): the edit, the develop and the status line it is handed change with every layer act and
-                // job, and read in the page's body each re-made the whole page — its column too (2.4.0 A2).
-                // Made again for each frame (2.4.0 A2b): the zoom and the pan, the pictures it has decoded (one
-                // frame's never drawn under the next, `FramePicture`, `HDRImage`), the mask stage and its pointer
-                // are a frame's, as they were when the whole page was made again.
-                OwnReads { canvas(cropping: cropping, arranging: arranging) }.id(frame.id).padPart(.canvas)
-                // Mac (the owner, 2026-10-27): the line under the picture, in the filmstrip's place — the
-                // same strip the library draws under its viewer (`MacInfoStrip`), with the develop's own
-                // line in it, so the column keeps no status row.
-                if cropping == nil {
-                    macInfoStrip.padPart(.filmstrip)
-                }
-                if columnShown {
-                    Rectangle().fill(Theme.wall).padPart(.rule)
-                    Group {
-                        if cropping != nil {
-                            // The column has no header of its own (the mode row is the window's bar's): the
-                            // crop's controls stand in its place (`CropScreen(inline:)`, over the page).
-                            Color.clear.frame(width: wall.columnWidth)
-                        } else {
-                            column(width: wall.columnWidth, height: geo.size.height)
-                        }
-                    }
-                    .background(Theme.background)
-                    .padPart(.controls)
-                }
-                if let cropping {
-                    CropScreen(frameID: frame.id, target: cropping.target,
-                               inline: CropPlacement(columnWidth: wall.columnWidth,
-                                                     columnTop: topBand, pictureTop: topBand),
-                               finishes: cropping.finishes)
-                        // One crop's state is never the other's: Develop's and Edit's are two pages.
-                        .id(cropping.target == .source ? "crop.source" : "crop.finished")
-                        .padPart(.crop)
-                }
-                if columnShown, wall.rule != nil {
-                    // the line between the column and the picture side is dragged.
-                    DividerGrip(way: .sideways, value: wall.columnWidth, range: PaneDividers.columnRange(in: geo.size.width),
-                                   grows: 1, label: L("Column width"),
-                                   set: { splits.columnWidth = $0 }, ended: { splits.save() })
-                        .padPart(.columnGrip)
-                }
-            }
-        }
     }
 
     /// The canvas with what lies over it (`pageBody`'s, read apart).
@@ -288,17 +221,38 @@ extension DevelopWorkspace {
         var resetTitle: String?, resetEnabled: Bool
         var paste: String?
         var compare: Bool, compareEnabled: Bool, original: Bool
+        var histogramShown: Bool
+        var hasPrev: Bool, hasNext: Bool
+        var meterEnabled: Bool, metering: Bool
+        var meterHint: String
     }
 
     var macBarSignature: MacBarSignature {
+        #if !targetEnvironment(macCatalyst)
+        let histShown = touchHistogramShown
+        let hasPrev = browserNeighbour(-1) != nil
+        let hasNext = browserNeighbour(1) != nil
+        #else
+        let histShown = false
+        let hasPrev = false
+        let hasNext = false
+        #endif
         // 摆放 is the page's crop of a pair's frame or a double's exposure: the bar wears it as it wears a crop.
-        MacBarSignature(frame: frame.id, edit: navigation.surface == .edit,
+        return MacBarSignature(frame: frame.id, edit: navigation.surface == .edit,
                         inCrop: inlineCrop != nil || LayersStage.shared.arranging(frame.id) != nil,
-                        columnShown: columnShown, cropEnabled: cropAction != nil,
+                        columnShown: columnShown, cropEnabled: barCropAction != nil,
                         canUndo: session.canUndo, canRedo: session.canRedo,
                         resetTitle: resetTitle, resetEnabled: resetTitle != nil && resetChangesAnything,
                         paste: model.library.clipboard?.summary, compare: comparing, compareEnabled: hasOriginal,
-                        original: original)
+                        original: original, histogramShown: histShown, hasPrev: hasPrev, hasNext: hasNext,
+                        meterEnabled: session.canSolveLight, metering: metering,
+                        meterHint: session.lightSolveUnavailableReason ?? L("Auto-meter film exposure and apply neutral print filters."))
+    }
+
+    /// 配光 is under way (`LightSolveFlow`).
+    private var metering: Bool {
+        if case .working = session.lightSolveState { return true }
+        return false
     }
 
     /// This page's half of the window's bar (the owner, 2026-10-27): the column's toggle, 裁剪 (this
@@ -316,11 +270,14 @@ extension DevelopWorkspace {
             toggleColumn: { withAnimation(motion) { pad?.columnHidden.toggle() } },
             // 裁剪 pressed while 摆放 is open finishes it, as it finishes a crop.
             crop: {
-                if LayersStage.shared.arranging(frame.id) != nil { LayersStage.shared.arranging = nil } else { cropAction?() }
+                if LayersStage.shared.arranging(frame.id) != nil { LayersStage.shared.arranging = nil } else { barCropAction?() }
             },
             cropEnabled: s.cropEnabled,
             chooseSurface: { mode in
                 original = false
+                #if targetEnvironment(macCatalyst)
+                macRightPart = mode == .edit ? .finish : .layers
+                #endif
                 withAnimation(motion) { session.show(mode == .edit ? .edit : .develop) }
             },
             canUndo: s.canUndo, canRedo: s.canRedo,
@@ -328,6 +285,24 @@ extension DevelopWorkspace {
             resetTitle: s.resetTitle, resetEnabled: s.resetEnabled, reset: { asksReset = true },
             copySettings: { router.present(.copySettings(frame.id)) }, presets: { presets = true },
             settings: { router.show(.settings) },
+            history: { router.present(.history(frame.id)) },
+            histogramShown: s.histogramShown,
+            toggleHistogram: {
+                #if !targetEnvironment(macCatalyst)
+                withAnimation(motion) { touchHistogramShown.toggle() }
+                #endif
+            },
+            hasPreviousPhoto: s.hasPrev, hasNextPhoto: s.hasNext,
+            previousPhoto: {
+                if let row = browserNeighbour(-1) {
+                    MacDevelopOpening.open(row, store: MacLibraryUI.store(model)) { switchFrame(to: $0) }
+                }
+            },
+            nextPhoto: {
+                if let row = browserNeighbour(1) {
+                    MacDevelopOpening.open(row, store: MacLibraryUI.store(model)) { switchFrame(to: $0) }
+                }
+            },
             pasteEnabled: s.paste != nil, pasteHint: s.paste ?? L("Nothing is copied yet"),
             paste: { pasteSettings() },
             compareOn: s.compare, compareEnabled: s.compareEnabled, originalOn: s.original,
@@ -345,7 +320,30 @@ extension DevelopWorkspace {
                     router.present(.export(exportIDs))
                 }
             },
-            open: { switchFrame(to: $0) })
+            saveToPhotos: {
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                let has: (UUID) -> Bool = { model.library.frame($0) != nil }
+                if LayerRules.refusal(session.layerPiece, has: has) != nil {
+                    let empty = LayerRules.rows(session.layerPiece, has: has).first { $0.isEmpty }?.pick
+                    LayersStage.shared.refused = .init(frame: frame.id, pick: empty ?? .film)
+                } else if router.sheets.isEmpty {
+                    router.present(.saveToPhotos(frame.id))
+                }
+                #endif
+            },
+            open: { switchFrame(to: $0) },
+            meter: { original = false; comparing = false; session.solveLight() },
+            meterEnabled: s.meterEnabled, metering: s.metering, meterHint: s.meterHint)
+    }
+
+    /// 裁剪 on the window's bar and ⌘K. Still's Mac: the negative's crop (the darkroom's), whatever the right rail
+    /// shows — the finished picture's is 后期's own row. Elsewhere the surface's, as before.
+    var barCropAction: (() -> Void)? {
+        #if targetEnvironment(macCatalyst)
+        return negativeCropAction
+        #else
+        return cropAction
+        #endif
     }
 
     /// The page goes: its half of the bar with it — unless the next page has published already.
@@ -355,62 +353,14 @@ extension DevelopWorkspace {
 
     // MARK: the column
 
-    /// The column, `width` wide. Built in a view of its own (`OwnReads`): what it reads — the row picked, the mask
-    /// layers, the tools — re-makes the column, never the page with its canvas and the window's browser (2.4.0 A2).
-    private func column(width: CGFloat, height: CGFloat) -> some View {
-        OwnReads { columnContent(width: width, height: height) }
-    }
-
-    private func columnContent(width: CGFloat, height: CGFloat) -> some View {
-        #if DEBUG && SPK_ENGINE
-        TransitionMarks.mark("column.body")
-        #endif
-        // Edit has no tools band (DevelopInspectorParts.swift).
-        // 图层 under the histogram, pinned, in both modes (`LayersPanel`). A picture's row picked, the column is
-        // that picture's page and has no steps (the owner's decision 3); 摆放 takes the column whole.
-        let piece = session.layerPiece
-        let arranging = LayersStage.shared.arranging(frame.id)
-        let picture = session.layerPick.isPicture
-        // A mask layer's page has no band either (MASKS-SPEC §5).
-        let band = showsNavigationBand && !picture && maskPage == nil && arranging == nil
-        let tabs: CGFloat = !band ? 0 : typeSize.isAccessibilitySize ? 60 : 56
-        let layersHeight = LayersPanel.height(piece, session: session)
-        // The column has no header (the mode row is the window's bar's), no action row (the actions are
-        // on the window's bar) and no status line (it is the info strip's, under the picture): the
-        // histogram first, on Develop and on Edit alike (HistogramPanel.swift).
-        let histogram = HistogramPanel.height()
-        let room = max(height - histogram - layersHeight - tabs, 0)
-        return VStack(spacing: 0) {
-            // The frame's: it holds its session's histogram while it is shown (`HistogramPanel.holder`), so it is made
-            // again with the next frame's session (2.4.0 A2b).
-            histogramPanel.frame(height: histogram, alignment: .top).id(frame.id)
-            LayersPanel(session: session, frame: frame).frame(height: layersHeight, alignment: .top)
-            if band { navigationBand.frame(height: tabs) }
-            Group {
-                if let arranging {
-                    ArrangeColumn(session: session, frame: frame, pick: arranging)
-                } else {
-                    columnPanel(width: width, room: room)
-                }
-            }
-            .frame(height: room, alignment: .top).clipped()
-        }
-        .frame(width: width)
-        .animation(.easeOut(duration: 0.18), value: layersHeight)
-        .layerSheets(session: session, frame: frame)
-        // 摆放 is of this picture and this mode: another frame, or Edit, closes it (Done).
-        .onChange(of: frame.id) { _, _ in LayersStage.shared.arranging = nil }
-        .onChange(of: navigation.surface) { _, _ in LayersStage.shared.arranging = nil }
-    }
-
     /// The info strip's height on the Mac (`MacInfoStrip`); the filmstrip's place it stands in.
-    private static var infoStripHeight: CGFloat {
+    static var infoStripHeight: CGFloat {
         MacInfoStrip.height
     }
 
     /// The strip under the picture: this frame's library row (its exposure, name, rating and label), the
     /// develop's line, or how many pictures the browser has chosen.
-    private var macInfoStrip: some View {
+    var macInfoStrip: some View {
         OwnReads { macInfoStripContent }
     }
 
@@ -474,7 +424,7 @@ extension DevelopWorkspace {
             // so at rest both strips and Decode's shortest part are on screen where the room holds them.
             ScrollView(.vertical) {
                 StockPreviewPanel(session: session, strip: stockStrip, compact: compact, crop: nil,
-                                  decode: decodeSection, status: nil, foldable: true, room: room, width: width)
+                                  decode: decodeSection(), status: nil, foldable: true, room: room, width: width)
                     .frame(maxWidth: .infinity, alignment: .top)
             }
             .scrollIndicators(.hidden)

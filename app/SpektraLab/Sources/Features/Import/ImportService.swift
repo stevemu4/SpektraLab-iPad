@@ -190,11 +190,17 @@ struct ImportService {
     /// A frame for a file, starting with the pair new frames develop with.
     private func frame(_ p: Probe, source: FrameOrigin, picture: PictureRef) -> LibraryFrame {
         var edit = FrameEdit.default
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        // The touch editor applies a stock only after the photographer picks one.
+        edit.params.load(film: edit.params.filmStock)
+        edit.setAppliesFilm(false)
+        #else
         let stocks = settings.newFrameStocks
         // The paper, then the film: a slide film is scanned, whatever paper
         // the last frame was printed on (`FilmParams.load`).
         edit.params.printStock = stocks.paper
         edit.params.load(film: stocks.film, recommendingPaper: false)
+        #endif
         // The film's long edge as this photograph makes it: 32 mm on 135 for
         // a host's 4:3, not the defaults' 36.
         edit.params = edit.params.heldToItsPhoto(p.size)

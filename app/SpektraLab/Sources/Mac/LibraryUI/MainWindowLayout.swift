@@ -47,6 +47,11 @@ struct MacDevelopBar {
     var resetTitle: String?, resetEnabled: Bool
     var reset: () -> Void
     var copySettings: () -> Void, presets: () -> Void, settings: () -> Void
+    var history: () -> Void = {}
+    var histogramShown = false
+    var toggleHistogram: () -> Void = {}
+    var hasPreviousPhoto = false, hasNextPhoto = false
+    var previousPhoto: () -> Void = {}, nextPhoto: () -> Void = {}
     var pasteEnabled: Bool, pasteHint: String
     var paste: () -> Void
     var compareOn: Bool, compareEnabled: Bool, originalOn: Bool
@@ -54,8 +59,15 @@ struct MacDevelopBar {
     /// Space, down, repeated or up: the original (`DevelopWorkspace.spaceOriginal`). True where the page took it.
     var space: (KeyPress.Phases) -> Bool
     var export: () -> Void
+    var saveToPhotos: () -> Void = {}
     /// Another frame on this page (`switchFrame`): what a browser row asks for in 冲洗/编辑.
     var open: (LibraryFrame.ID) -> Void
+    /// 配光 on the bar (Still, 2026-12; 1.x's Process): the film's exposure metered and the neutral print filters
+    /// solved (`OpenFrameSession.solveLight`). Its answer is the page's, over the picture (`AutoMeterNotice`).
+    var meter: () -> Void = {}
+    var meterEnabled = false
+    var metering = false
+    var meterHint = ""
 }
 
 /// The bar's share the develop page publishes (`DevelopWorkspace.publishShellBar`); nil in 图库.
@@ -216,7 +228,9 @@ struct MainWindowLayout: View {
                 HStack(spacing: 0) {
                     content(develop)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    if browser.viewerShown {
+                    // Still's darkroom has its own filmstrip under the picture (`MacDarkroomLayout`): the floating browser
+                    // is 图库's alone.
+                    if browser.viewerShown && develop == nil {
                         panel(store, rows, inDevelop: develop != nil, room: geo.size, factor: f)
                             .transition(.move(edge: .trailing).combined(with: .opacity))
                     }
@@ -349,9 +363,11 @@ struct MainWindowLayout: View {
         MacShortcutButton(.crop, enabled: free && (dev?.cropEnabled ?? (browser.primary(rows) != nil))) {
             if let dev { dev.crop() } else if let row = browser.primary(rows) { MacLibraryGo.crop(row, model: model) }
         }
+        #if targetEnvironment(macCatalyst)
         MacShortcutButton(.lightTable, enabled: free) {
             MacLibraryGo.putOnLightTable(rows.filter { browser.selection.contains($0.id) }, model: model)
         }
+        #endif
         MacShortcutButton(.selectAll, enabled: free && !rows.isEmpty) { browser.selectAll(rows) }
         MacShortcutButton(.selectNone, enabled: free && !browser.selection.isEmpty) { browser.selectNone() }
         MacShortcutButton(.invert, enabled: free && !rows.isEmpty) {
@@ -463,7 +479,8 @@ struct MainWindowLayout: View {
                               toggleColumn: dev.toggleColumn,
                               lightTable: { MacLibraryGo.putOnLightTable($0, model: model) },
                               fullGrid: { MacLibraryGo.fullGrid(model: model) },
-                              crop: dev.crop, cropping: dev.inCrop, cropEnabled: dev.cropEnabled)
+                              crop: dev.crop, cropping: dev.inCrop, cropEnabled: dev.cropEnabled,
+                              showsViewerToggle: false)
         } else {
             let picture = browser.primary(rows)
             MacSharedControls(store: store, browser: browser, columnShown: browser.sidebarShown,
@@ -479,7 +496,8 @@ struct MainWindowLayout: View {
 
     @ViewBuilder private func modeSwitch(_ rows: [MacImage], _ dev: MacDevelopBar?, inDevelop: Bool) -> some View {
         if inDevelop {
-            MacModeSwitch(current: dev?.surface ?? .develop) { mode in
+            // Still: the page is the darkroom whatever its surface (`MacDarkroomLayout`).
+            MacModeSwitch(current: .develop) { mode in
                 switch mode {
                 case .library: router.toLibrary()
                 case .develop, .edit:
@@ -588,6 +606,42 @@ struct MacDevelopActions: View {
 
     var body: some View {
         HStack(spacing: MacMetric.pt(6)) {
+            // 配光 and 原图, beside each other as 1.x's bar had them (`65fcb18a`: "Process and Original, which came up
+            // from the Print section").
+            Button(action: bar.meter) {
+                HStack(spacing: MacMetric.pt(4)) {
+                    if bar.metering {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Image(systemName: "scope").font(MacMetric.font(12, .semibold))
+                    }
+                    Text(L("Auto Meter")).font(MacMetric.font(12, .semibold)).lineLimit(1)
+                }
+                .foregroundStyle(Theme.onAccent)
+                .padding(.horizontal, MacMetric.pt(10))
+                .frame(height: disc)
+                .background(Theme.accentFill, in: Capsule())
+                .contentShape(Capsule())
+            }
+            .disabled(!bar.meterEnabled || bar.metering)
+            .opacity(bar.meterEnabled || bar.metering ? 1 : Theme.disabledOpacity)
+            .help(bar.meterHint)
+            .accessibilityLabel(L("Auto Meter"))
+            .accessibilityHint(bar.meterHint)
+            .accessibilityIdentifier("still.mac.bar.autoMeter")
+            Button(action: bar.toggleOriginal) {
+                Text(L("Original", as: "the picture"))
+                    .font(MacMetric.font(12, .medium)).lineLimit(1)
+                    .foregroundStyle(bar.originalOn ? Theme.onSelection : Theme.text)
+                    .padding(.horizontal, MacMetric.pt(10))
+                    .frame(height: disc)
+                    .background(bar.originalOn ? Theme.selection : Theme.card, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .disabled(!bar.compareEnabled)
+            .accessibilityAddTraits(bar.originalOn ? .isSelected : [])
+            .accessibilityIdentifier("still.mac.bar.original")
+            Rectangle().fill(Theme.rule).frame(width: 1, height: disc * 0.6).padding(.horizontal, MacMetric.pt(2))
             Button(action: bar.undo) { round("arrow.uturn.backward") }
                 .disabled(!bar.canUndo).accessibilityLabel(L("Undo"))
             Button(action: bar.redo) { round("arrow.uturn.forward") }

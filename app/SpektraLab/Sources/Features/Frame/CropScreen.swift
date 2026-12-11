@@ -230,7 +230,8 @@ private struct CropPage: View {
             #if targetEnvironment(macCatalyst)
             if let inline { inlinePage(inline) } else { macCoverPage }
             #else
-            touchCoverPage
+            // Still (2026-12): on the iPad too the crop is the editor's, not a page that covers it.
+            if let inline { touchInlinePage(inline) } else { touchCoverPage }
             #endif
         }
         .buttonStyle(.plain)
@@ -357,6 +358,9 @@ private struct CropPage: View {
     /// else it is the cover (`AppRouter.show`).
     private func switchCrop(to side: CropTarget) {
         guard side != target else { return }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        applyEdits()
+        #endif
         router.show(side == .source ? .crop(frame.id) : .printCrop(frame.id))
     }
 
@@ -902,6 +906,173 @@ private struct CropPage: View {
     #if !targetEnvironment(macCatalyst)
     private var touchCoverPage: some View {
         VStack(spacing: 0) {
+            touchHeader
+                .padding(.horizontal, 14).frame(minHeight: 60)
+            GeometryReader { geo in stage(geo.size) }
+                .background(Theme.canvas)
+            touchControls
+                .frame(maxWidth: 620)
+                .padGlass(in: RoundedRectangle(cornerRadius: 24))
+                .padding(.horizontal, 14).padding(.vertical, 6)
+        }
+    }
+
+    /// Still's iPad crop, in the editor (`InlineCrop`; the Mac's `inlinePage`, 2.x): the crop where the picture was,
+    /// its controls where the rail was — the rail's own glass and width (`CropPlacement.columnWidth`), at the right —
+    /// so nothing pops up and nothing moves but what the crop replaces. The editor's bar stands aside while it is
+    /// open (`PadEditorFocusPreference`): the crop's Cancel and Done are at the top of its controls.
+    private func touchInlinePage(_ p: CropPlacement) -> some View {
+        GeometryReader { geo in
+            // The editor's own rule for a rail beside the picture (`PadEditorArrangement`); else the editor's rail is
+            // under the picture, and the crop is laid as its cover is — the bar, the crop, the controls under it.
+            if geo.size.width >= 680 && geo.size.width > geo.size.height * 1.08 {
+                touchInlineSide(p, geo.size)
+            } else {
+                touchCoverPage
+                    .padding(.top, p.pictureTop)
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .background(Theme.canvas.ignoresSafeArea())
+            }
+        }
+    }
+
+    private func touchInlineSide(_ p: CropPlacement, _ size: CGSize) -> some View {
+        let side = p.columnWidth + 16
+        let stageSize = CGSize(width: max(size.width - side, 0), height: max(size.height - p.pictureTop, 0))
+        return HStack(alignment: .top, spacing: 0) {
+                stage(stageSize)
+                    .frame(width: stageSize.width, height: stageSize.height)
+                    .padding(.top, p.pictureTop)
+                VStack(spacing: 0) {
+                    touchHeader
+                        .padding(.horizontal, 10).frame(minHeight: 60)
+                    Divider().padding(.horizontal, 12)
+                    touchRailControls
+                }
+                .frame(width: p.columnWidth)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .padGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .padding(.top, p.columnTop)
+                .padding(.horizontal, 8)
+                .padding(.bottom, 8)
+            }
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .background(Theme.canvas.ignoresSafeArea())
+    }
+
+    /// The inline crop's controls in the rail (Still, review of `e208102`): every tool a row of its own, at the
+    /// rail's width — the cover's row of tools was made for 620 pt and scrolled out of a 372 pt rail, with More (Undo,
+    /// Redo, Reset, the other crop) out of sight. Here More's items are out at once: the rail has the height.
+    private var touchRailControls: some View {
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 8) {
+                touchDialRow
+                Divider()
+                Menu {
+                    touchRatioItems
+                } label: {
+                    touchRailRow(L("Aspect ratio"), symbol: "aspectratio", value: ratioName(geometry.aspect), menu: true)
+                }
+                .disabled(heldByFilm)
+                .opacity(heldByFilm ? Theme.disabledOpacity : 1)
+                .accessibilityLabel(L("Aspect ratio"))
+                .accessibilityValue(ratioName(geometry.aspect))
+                .accessibilityIdentifier("crop.ratio")
+                HStack(spacing: 8) {
+                    touchRailButton(L("Rotate Left"), "rotate.left", id: "crop.rotate") {
+                        withAnimation(glide) { geometry = geometry.turned(by: -1); turns -= 1 }
+                    }
+                    touchRailButton(L("Flip"), "arrow.left.and.right", id: "crop.flip", selected: geometry.flipH) {
+                        withAnimation(glide) { geometry.flipH.toggle() }
+                    }
+                }
+                HStack(spacing: 8) {
+                    touchRailButton(L("Undo"), "arrow.uturn.backward", id: "crop.undo", enabled: macHistory.canUndo, action: macUndo)
+                    touchRailButton(L("Redo"), "arrow.uturn.forward", id: "crop.redo", enabled: macHistory.canRedo, action: macRedo)
+                    touchRailButton(L("Reset"), "arrow.counterclockwise", id: "crop.reset", enabled: changed, action: reset)
+                }
+                if !frame.isDouble {
+                    Divider()
+                    // The other crop, in place (`switchCrop`: this one's edit is kept first).
+                    // SwiftUI buttons rather than UIKit `Picker(.segmented)`: inside `ScrollView` + `.padGlass` on
+                    // iPadOS 27, `UISegmentedControl` swallows direct taps and only responds to drags.
+                    HStack(spacing: 2) {
+                        ForEach([CropTarget.source, .finished], id: \.self) { side in
+                            let active = target == side
+                            Button { switchCrop(to: side) } label: {
+                                Text(side == .source ? L("The picture, before the film") : L("The finished picture"))
+                                    .font(.subheadline.weight(active ? .semibold : .medium))
+                                    .lineLimit(1).minimumScaleFactor(0.85)
+                                    .foregroundStyle(active ? Theme.onSelection : Theme.secondaryText)
+                                    .frame(maxWidth: .infinity, minHeight: 38)
+                                    .background(active ? Theme.selection : Color.clear, in: Capsule())
+                                    .contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(active ? .isSelected : [])
+                        }
+                    }
+                    .padding(3)
+                    .background(Theme.card.opacity(0.7), in: Capsule())
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("crop.target")
+                }
+                if allowsPerspective && !heldByFilm {
+                    Menu {
+                        ForEach(CropGuides.Mode.allCases) { mode in
+                            Button(guideTitle(mode)) { pull(mode) }
+                        }
+                    } label: {
+                        touchRailRow(L("Guides"), symbol: "perspective", value: nil, menu: true)
+                    }
+                    .accessibilityIdentifier("crop.guides")
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+        }
+        .scrollIndicators(.automatic)
+    }
+
+    /// A row that opens a menu: the name at the left, what is chosen and a chevron at the right.
+    private func touchRailRow(_ title: String, symbol: String, value: String?, menu: Bool) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).frame(width: 22)
+            Text(title).font(.subheadline.weight(.semibold))
+            Spacer(minLength: 6)
+            if let value { Text(value).font(.subheadline).foregroundStyle(Theme.secondaryText).lineLimit(1) }
+            if menu { Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold)).foregroundStyle(Theme.secondaryText) }
+        }
+        .foregroundStyle(Theme.text)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, minHeight: 46)
+        .background(Theme.card.opacity(0.7), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(Rectangle())
+    }
+
+    /// A button sharing a row with others: its glyph over its name, the row's width split between them.
+    private func touchRailButton(_ title: String, _ symbol: String, id: String, enabled: Bool = true,
+                                 selected: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: symbol).font(.system(size: 17, weight: .medium))
+                Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(selected ? Theme.onSelection : Theme.text)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(selected ? Theme.selection : Theme.card.opacity(0.7),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : Theme.disabledOpacity)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(id)
+    }
+
+    /// Cancel · Crop · Done: the cover's bar, and the top of the inline crop's controls.
+    private var touchHeader: some View {
             HStack(spacing: 4) {
                 Button(action: close) {
                     Text(L("Cancel")).font(.body.weight(.medium))
@@ -911,7 +1082,8 @@ private struct CropPage: View {
                 }
                 .accessibilityIdentifier("ipad.crop.cancel")
                 Spacer()
-                Text(L("Crop")).font(.headline)
+                Text(target == .finished ? L("Crop the finished picture") : L("Crop"))
+                    .font(.headline).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer()
                 Button(action: done) {
                     Text(L("Done")).font(.body.weight(.semibold))
@@ -921,42 +1093,18 @@ private struct CropPage: View {
                 }
                 .accessibilityIdentifier("crop.done")
             }
-            .padding(.horizontal, 14).frame(minHeight: 60)
-            GeometryReader { geo in stage(geo.size) }
-                .background(Theme.canvas)
+    }
+
+    /// The dial and its slider, then the tools in a row: under the cover's crop, or in the inline crop's controls.
+    private var touchControls: some View {
             VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    if allowsPerspective {
-                        Menu {
-                            ForEach(dials) { item in Button(touchDialName(item)) { dial = item } }
-                        } label: {
-                            Label(touchDialName(dial), systemImage: "chevron.up.chevron.down")
-                                .font(.subheadline.weight(.semibold)).padding(.horizontal, 9)
-                                .frame(minWidth: 48, minHeight: 48)
-                                .contentShape(Rectangle())
-                        }
-                    } else { Text(touchDialName(.straighten)).font(.subheadline.weight(.semibold)) }
-                    let limit = dial == .straighten ? Geometry.maxAngle : Geometry.maxPerspective
-                    Slider(value: Binding(get: { value(dial) }, set: { set(dial, $0) }),
-                           in: -limit...limit, step: 0.1, onEditingChanged: { dialing = $0 })
-                        .frame(minHeight: 50).tint(Theme.text)
-                        .accessibilityLabel(touchDialName(dial))
-                    Text(Fmt.signed(value(dial)) + "°").font(.subheadline.monospacedDigit())
-                        .frame(minWidth: 48, alignment: .trailing)
-                }
+                touchDialRow
                 .padding(.horizontal, 18)
                 Divider()
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
                         Menu {
-                            ForEach(Self.ratios, id: \.self) { ratio in
-                                Button(ratioName(ratio)) { pickRatio(ratio) }
-                            }
-                            if geometry.aspect.hasOrientation {
-                                Divider()
-                                Button(L("Portrait")) { setTouchOrientation(portrait: true) }
-                                Button(L("Landscape")) { setTouchOrientation(portrait: false) }
-                            }
+                            touchRatioItems
                         } label: { touchCropLabel(ratioName(geometry.aspect), "aspectratio") }
                         .disabled(heldByFilm)
                         .accessibilityLabel(L("Aspect ratio"))
@@ -986,15 +1134,47 @@ private struct CropPage: View {
                                 }
                             }
                         } label: { touchCropLabel(L("More"), "ellipsis") }
+                        .accessibilityIdentifier("crop.more")
                     }
                     .padding(.horizontal, 12).padding(.vertical, 6)
                 }
                 .scrollIndicators(.hidden)
             }
-            .frame(maxWidth: 620)
-            .padGlass(in: RoundedRectangle(cornerRadius: 24))
-            .padding(.horizontal, 14).padding(.vertical, 6)
+    }
+
+    /// The ratios and, on one with a side, the orientation: the ratio menu's items.
+    @ViewBuilder private var touchRatioItems: some View {
+        ForEach(Self.ratios, id: \.self) { ratio in
+            Button(ratioName(ratio)) { pickRatio(ratio) }
         }
+        if geometry.aspect.hasOrientation {
+            Divider()
+            Button(L("Portrait")) { setTouchOrientation(portrait: true) }
+            Button(L("Landscape")) { setTouchOrientation(portrait: false) }
+        }
+    }
+
+    /// The dial (Straighten, or on a RAW in Develop's crop the perspective dials too), its slider, its value.
+    private var touchDialRow: some View {
+                HStack(spacing: 12) {
+                    if allowsPerspective {
+                        Menu {
+                            ForEach(dials) { item in Button(touchDialName(item)) { dial = item } }
+                        } label: {
+                            Label(touchDialName(dial), systemImage: "chevron.up.chevron.down")
+                                .font(.subheadline.weight(.semibold)).padding(.horizontal, 9)
+                                .frame(minWidth: 48, minHeight: 48)
+                                .contentShape(Rectangle())
+                        }
+                    } else { Text(touchDialName(.straighten)).font(.subheadline.weight(.semibold)) }
+                    let limit = dial == .straighten ? Geometry.maxAngle : Geometry.maxPerspective
+                    Slider(value: Binding(get: { value(dial) }, set: { set(dial, $0) }),
+                           in: -limit...limit, step: 0.1, onEditingChanged: { dialing = $0 })
+                        .frame(minHeight: 50).tint(Theme.text)
+                        .accessibilityLabel(touchDialName(dial))
+                    Text(Fmt.signed(value(dial)) + "°").font(.subheadline.monospacedDigit())
+                        .frame(minWidth: 48, alignment: .trailing)
+                }
     }
 
     private func touchCropLabel(_ title: String, _ symbol: String) -> some View {
@@ -1423,7 +1603,7 @@ private struct CropPage: View {
 
     /// Writes this page's record, and only it, where it changed. Cancel
     /// writes nothing.
-    private func done() {
+    private func applyEdits() {
         var cut = geometry
         cut.quarterTurns = ((cut.quarterTurns % 4) + 4) % 4
         if target == .finished { cut.vertical = 0; cut.horizontal = 0 }
@@ -1444,6 +1624,10 @@ private struct CropPage: View {
         case .finished:
             if cut != frame.edit.printCrop { model.change(frame.id, as: .flow, .printCrop) { $0.printCrop = cut } }
         }
+    }
+
+    private func done() {
+        applyEdits()
         close()
     }
 }

@@ -2,29 +2,40 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The iPad library is a contact sheet. Collections are chosen on demand, leaving all the space for the photographs.
+/// The iPad library is a quiet contact sheet: views switch in a popover anchored to the library title,
+/// leaving desktop folder trees and catalog management out of the browsing surface.
 struct PadLibraryWorkspace<Grid: View>: View {
     let store: any MacLibraryData
     let browser: MacLibraryBrowser
     let openSettings: (SettingsPage?) -> Void
     let open: (MacImage) -> Void
     let openCollection: (MacCollection) -> Void
+    var makePair: (([MacImage]) -> Void)? = nil
+    var makeDouble: (([MacImage]) -> Void)? = nil
     @ViewBuilder let grid: (Bool) -> Grid
 
     @Environment(AppServices.self) private var model
     @Environment(FrameCatalog.self) private var library
+    @State private var choosingView = false
+    @State private var countingTrash = false
     @State private var selecting = false
     @State private var searching = false
     @FocusState private var searchFocus: Bool
     @State private var panel: Panel?
     @State private var failure: String?
-    @State private var sourceAction: SourceAction?
     @State private var cachedEditedCount: Int?
-    @State private var showCatalogManagement = false
+    @State private var directImporting = false
+    @State private var importProgressText: String?
+    @State private var toast: LibraryToast?
+    @State private var toastDismissTask: Task<Void, Never>?
+    private struct LibraryToast: Equatable {
+        let id = UUID()
+        let text: String
+        let undoTrashIDs: [MacImage.ID]?
+    }
     private enum ImportSource: String { case photos, files }
     @AppStorage("pad.library.lastImport") private var lastImport: ImportSource = .photos
-    private enum SourceAction { case create, open }
-    private enum Panel: String, Identifiable { case sources, filters, info; var id: Self { self } }
+    private enum Panel: String, Identifiable { case filters, info; var id: Self { self } }
     private enum CoreView { case all, edited, trash }
 
     private var allImagesCollection: MacCollection? { store.tree.fixed.first { $0.kind == .allImages } }
@@ -41,11 +52,15 @@ struct PadLibraryWorkspace<Grid: View>: View {
         if isTrashView { return L("Trash") }
         return selectedCollection.map(MacWords.title) ?? L("Library")
     }
+    private var subtitleText: String {
+        let photos = L("\(store.total.formatted()) photos")
+        if store.sources.count > 1, let source = store.selectedSource {
+            return PadSettingsSources.title(source) + " · " + photos
+        }
+        return photos
+    }
     private var hasExtraFilters: Bool {
-        let q = store.query
-        return !browser.search.isEmpty || !q.text.isEmpty || !q.ratings.isEmpty || q.minimumRating != nil
-            || !q.colorLabels.isEmpty || !q.kinds.isEmpty || q.capturedFrom != nil || q.capturedTo != nil
-            || !q.cameras.isEmpty || !q.lenses.isEmpty || !q.keywords.isEmpty
+        !browser.search.isEmpty || store.query != store.clearedPadFilters
     }
 
     var body: some View {
@@ -53,22 +68,35 @@ struct PadLibraryWorkspace<Grid: View>: View {
             if !store.images.isEmpty { grid(selecting) } else { emptyState }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 12) { title; Spacer(minLength: 8); tools }.fixedSize(horizontal: false, vertical: true)
-                    VStack(alignment: .leading, spacing: 4) { title; tools }
+                    HStack(spacing: 12) { titleMenu; Spacer(minLength: 8); tools }.fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 6) { titleMenu; tools }
                 }
                 if searching || !browser.search.isEmpty { searchBar }
             }
-            .padding(.horizontal, 20).padding(.vertical, 8)
+            .padding(.horizontal, 20).padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if selecting { selectionBar }
+            VStack(spacing: 8) {
+                if let banner = activeBanner {
+                    toastCapsule(banner)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                if selecting { selectionBar }
+            }
+            .animation(.easeOut(duration: 0.2), value: activeBanner)
         }
         .foregroundStyle(Theme.text)
         .background(AuroraBackground().ignoresSafeArea())
         .onChange(of: searchFocus) { _, on in browser.typing = on }
+        .onChange(of: MacLibraryActions.shared.discardGeneration) { _, _ in
+            if selecting {
+                selecting = false
+                browser.selectNone()
+            }
+        }
         .onChange(of: store.facets.developed, initial: true) { _, count in
             if isAllPhotosScope { cachedEditedCount = count }
         }
@@ -81,18 +109,20 @@ struct PadLibraryWorkspace<Grid: View>: View {
             cachedEditedCount = nil
         }
         .onChange(of: store.query) { _, _ in if selecting { browser.selectNone() } }
-        .sheet(item: $panel, onDismiss: performSourceAction) { panel in
+        .sheet(item: $panel) { panel in
             NavigationStack {
-                Group { switch panel {
-                case .sources: sources.navigationTitle(L("Library"))
-                case .filters, .info:
-                    MacLibrarySidebar(store: store, browser: browser, rows: store.images, openSettings: openSettings,
-                                      open: { image in self.panel = nil; open(image) },
-                                      openCollection: openCollection, touchDetails: true)
-                        .navigationTitle(panel == .filters ? L("Filters") : L("Info"))
-                } }
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button { self.panel = nil } label: { Text(L("Done")).frame(minWidth: 48, minHeight: 44).contentShape(Rectangle()) } } }
+                MacLibrarySidebar(store: store, browser: browser, rows: store.images, openSettings: openSettings,
+                                  open: { image in self.panel = nil; open(image) },
+                                  openCollection: openCollection, touchDetails: true)
+                    .navigationTitle(panel == .filters ? L("Filters") : L("Info"))
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button { self.panel = nil } label: {
+                                Text(L("Done")).frame(minWidth: 48, minHeight: 44).contentShape(Rectangle())
+                            }
+                        }
+                    }
             }
             .presentationDragIndicator(.visible)
         }
@@ -101,22 +131,114 @@ struct PadLibraryWorkspace<Grid: View>: View {
         } message: { Text(failure ?? "") }
     }
 
-    private var title: some View {
-        Button { panel = .sources } label: {
+    private var titleMenu: some View {
+        Button { choosingView = true } label: {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 7) {
+                HStack(spacing: 6) {
                     Text(currentTitle)
                         .font(.title.bold()).lineLimit(1).truncationMode(.middle)
-                    Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(Theme.onAuroraSecondary)
+                    Image(systemName: "chevron.down.circle.fill")
+                        .symbolRenderingMode(.hierarchical)
+                        .font(.title3)
+                        .foregroundStyle(Theme.onAuroraSecondary)
                 }
-                if let source = store.selectedSource {
-                    Text(source.name + " · " + L("\(store.total.formatted()) photos"))
-                        .font(.subheadline).foregroundStyle(Theme.onAuroraSecondary).lineLimit(1).truncationMode(.middle)
+                HStack(spacing: 6) {
+                    Text(subtitleText)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Theme.onAuroraSecondary)
+                        .lineLimit(1).truncationMode(.middle)
+                    if hasExtraFilters {
+                        Image(systemName: "line.3.horizontal.decrease.circle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.accent)
+                            .accessibilityHidden(true)
+                    }
                 }
             }
-            .frame(minWidth: 48, minHeight: 48, alignment: .leading).contentShape(Rectangle())
+            .frame(minWidth: 48, minHeight: 48, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).accessibilityIdentifier("pad.library.sources")
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("pad.library.sources")
+        .popover(isPresented: $choosingView, arrowEdge: .top) {
+            ViewThatFits(in: .vertical) {
+                collectionRows.fixedSize(horizontal: false, vertical: true)
+                ScrollView { collectionRows }
+            }
+            .frame(width: 328)
+            .frame(maxHeight: 450)
+            .fixedSize(horizontal: false, vertical: true)
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    private var collectionRows: some View {
+        let albums = flatten(store.tree.user)
+        return VStack(alignment: .leading, spacing: 0) {
+            if let all = allImagesCollection {
+                viewRow(L("All Photos"), symbol: "photo.on.rectangle", count: all.imageCount, selected: isAllPhotosView) { selectCore(.all) }
+                viewRow(L("Edited Photos"), symbol: "slider.horizontal.3", count: editedCount, selected: isEditedView) { selectCore(.edited) }
+            }
+            if let trash = trashCollection {
+                viewRow(L("Trash"), symbol: "trash", count: trash.imageCount, selected: isTrashView) { selectCore(.trash) }
+            }
+            if !albums.isEmpty {
+                groupTitle(L("Albums"))
+                ForEach(albums) { album in
+                    viewRow(MacWords.title(album), symbol: MacWords.symbol(album), count: album.imageCount,
+                            selected: store.selectedCollectionID == album.id && !store.query.developedOnly) {
+                        selecting = false
+                        Task {
+                            if store.query.developedOnly {
+                                var q = store.query
+                                q.developedOnly = false
+                                await store.apply(q)
+                            }
+                            await store.select(collection: album.id)
+                        }
+                    }
+                    .disabled(!album.isSupported)
+                }
+            }
+            if store.sources.count > 1 {
+                groupTitle(L("Catalogs"))
+                ForEach(store.sources) { source in
+                    viewRow(PadSettingsSources.title(source), symbol: MacWords.symbol(source.kind), count: nil,
+                            selected: store.selectedSourceID == source.id) { Task { await store.select(source: source.id) } }
+                }
+            }
+        }
+        .padding(10)
+    }
+
+    private func groupTitle(_ title: String) -> some View {
+        Text(title).font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary).padding(.horizontal, 12).padding(.top, 8)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func viewRow(_ title: String, symbol: String, count: Int?, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            choosingView = false
+            action()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).frame(width: 26)
+                Text(title).font(.title3.weight(.medium)).multilineTextAlignment(.leading)
+                Spacer(minLength: 4)
+                if let count { Text(count.formatted()).font(.body.monospacedDigit()).foregroundStyle(.secondary) }
+                Image(systemName: "checkmark").font(.body.bold()).opacity(selected ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(selected ? Color.accentColor.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 12))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(count.map { $0.formatted() } ?? "")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var tools: some View {
@@ -141,7 +263,6 @@ struct PadLibraryWorkspace<Grid: View>: View {
                 Button { browser.navigator = .filters; panel = .filters } label: { Label(L("Filters"), systemImage: "line.3.horizontal.decrease") }
                 Button { browser.navigator = .info; panel = .info } label: { Label(L("Info"), systemImage: "info.circle") }
                     .disabled(browser.primary(store.images) == nil)
-                Button { MacLibraryGo.putOnLightTable(selecting ? browser.picked(in: store.images) : [], model: model) } label: { Label(L("Light Table"), systemImage: "rectangle.on.rectangle") }
                 Divider()
                 Button { openSettings(nil) } label: { Label(L("Settings"), systemImage: "gearshape") }
             } label: { toolIcon("ellipsis") }
@@ -159,20 +280,34 @@ struct PadLibraryWorkspace<Grid: View>: View {
                 .accessibilityIdentifier("pad.library.select")
             }
             if isTrashView {
-                Button(role: .destructive) {
-                    Task {
-                        let collection = store.selectedCollectionID, source = store.selectedSourceID
-                        await store.loadAll()
-                        guard collection == store.selectedCollectionID, source == store.selectedSourceID else { return }
-                        MacLibraryActions.shared.askDiscard(store.images, store: store)
-                    }
-                } label: {
-                    Label(L("Empty Trash"), systemImage: "trash").font(.headline)
+                if (trashCollection?.imageCount ?? 0) > 0 && store.padCanDiscard {
+                    Button(role: .destructive) {
+                        Task {
+                            guard !countingTrash, let source = store.selectedSourceID, let trash = trashCollection else { return }
+                            countingTrash = true
+                            defer { countingTrash = false }
+                            do {
+                                let ids = try await store.padTrashIDs(source: source, collection: trash.id)
+                                guard source == store.selectedSourceID, trash.id == store.selectedCollectionID else { return }
+                                MacLibraryActions.shared.askDiscardIDs(ids, store: store)
+                            } catch { failure = error.localizedDescription }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            if countingTrash {
+                                ProgressView().controlSize(.small).tint(.white)
+                            } else {
+                                Image(systemName: "trash")
+                            }
+                            Text(L("Empty Trash"))
+                        }
+                        .font(.headline)
                         .foregroundStyle(.white).padding(.horizontal, 16).frame(minWidth: 48, minHeight: 44)
-                        .background(Color.red.opacity(store.images.isEmpty ? 0.35 : 0.9), in: Capsule()).contentShape(Rectangle())
+                        .background(Color.red.opacity(0.9), in: Capsule()).contentShape(Rectangle())
+                    }
+                    .disabled(countingTrash)
+                    .accessibilityIdentifier("pad.library.emptyTrash")
                 }
-                .disabled(store.images.isEmpty)
-                .accessibilityIdentifier("pad.library.emptyTrash")
             } else {
                 Menu {
                     if lastImport == .files {
@@ -186,7 +321,7 @@ struct PadLibraryWorkspace<Grid: View>: View {
                         .background(Theme.accentFill, in: Capsule()).contentShape(Rectangle())
                 }
                 .menuOrder(.fixed)
-                .disabled(browser.importFinding || browser.importAsked).accessibilityIdentifier("mac.library.import")
+                .disabled(directImporting || browser.importFinding || browser.importAsked).accessibilityIdentifier("mac.library.import")
             }
         }
         .padding(4)
@@ -195,7 +330,7 @@ struct PadLibraryWorkspace<Grid: View>: View {
     }
 
     private func toolIcon(_ name: String) -> some View {
-        Image(systemName: name).font(.system(size: 20, weight: .medium)).frame(width: 44, height: 44).contentShape(Rectangle())
+        Image(systemName: name).font(.system(size: 19, weight: .medium)).frame(width: 44, height: 44).contentShape(Rectangle())
     }
 
     private func importChoice(_ source: ImportSource) -> some View {
@@ -208,13 +343,159 @@ struct PadLibraryWorkspace<Grid: View>: View {
 
     private func chooseImport(_ source: ImportSource) {
         searchFocus = false
-        browser.askImport(store) {
-            lastImport = source
-            switch source {
-            case .photos: return await PadPhotosPicker.pick(multiple: true)
-            case .files: return await PadDocumentPicker.pick(types: [.image, .rawImage, .folder], multiple: true)
+        lastImport = source
+        switch source {
+        case .photos:
+            directImportFromPhotos()
+        case .files:
+            browser.askImport(store) {
+                await PadDocumentPicker.pick(types: [.image, .rawImage, .folder], multiple: true)
             }
         }
+    }
+
+    /// Direct one-step Photos import: reads copies out of Apple Photos without ever touching system originals,
+    /// copies them straight into Still's catalog, skips duplicates, and shows a quiet summary toast.
+    private func directImportFromPhotos() {
+        guard !directImporting, !browser.importFinding, !browser.importAsked else { return }
+        directImporting = true
+        Task {
+            defer {
+                directImporting = false
+                importProgressText = nil
+            }
+            let urls = await PadPhotosPicker.pick(multiple: true) { done, total in
+                importProgressText = L("Preparing \(done.formatted()) / \(total.formatted())…")
+            }
+            guard let urls, !urls.isEmpty else { return }
+            defer { PadPhotosImport.discard(urls) }
+            do {
+                let target: MacSource
+                switch MacImportSession.defaultDestination(store) {
+                case .source(let id):
+                    guard let existing = store.sources.first(where: { $0.id == id }) else {
+                        throw MacLibraryError.noSource
+                    }
+                    target = existing
+                case .newCatalog:
+                    importProgressText = L("Creating catalog…")
+                    let folder = MacCatalogActions.pictures
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    let name = MacImportSession.freeName(L("Still catalog"), in: folder)
+                    target = try await store.newCatalog(named: name, in: folder)
+                }
+
+                importProgressText = L("Importing \(urls.count.formatted()) photos…")
+                let items: [MacImportFile] = await Task.detached(priority: .userInitiated) {
+                    urls.map { MacImportFile(url: $0, header: MacHeaders.readIfReadable($0)) }
+                }.value
+
+                var added = 0
+                var existingCount = 0
+                var failedCount = 0
+                var done = 0
+                var album: String?
+                for start in stride(from: 0, to: items.count, by: MacImportSession.chunkSize) {
+                    let chunk = Array(items[start..<min(start + MacImportSession.chunkSize, items.count)])
+                    importProgressText = L("Importing \(done.formatted()) / \(items.count.formatted())")
+                    let result = try await store.importChunk(chunk, into: target.id, copyIntoLibrary: true, album: album)
+                    added += result.added
+                    existingCount += result.existing
+                    failedCount += result.failed.count
+                    album = album ?? result.album
+                    done += chunk.count
+                }
+                browser.search = ""
+                await store.showImport(in: target.id, album: album)
+                showToast(directImportSummary(added: added, existing: existingCount, failed: failedCount))
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+    }
+
+    private func directImportSummary(added: Int, existing: Int, failed: Int) -> String {
+        if added > 0 && existing == 0 && failed == 0 {
+            return added == 1 ? L("Imported 1 photo") : L("Imported \(added.formatted()) photos")
+        }
+        var parts: [String] = []
+        if added > 0 {
+            parts.append(added == 1 ? L("Imported 1 photo") : L("Imported \(added.formatted()) photos"))
+        }
+        if existing > 0 {
+            parts.append(existing == 1 ? L("1 already in Still") : L("\(existing.formatted()) already in Still"))
+        }
+        if failed > 0 {
+            parts.append(L("\(failed.formatted()) skipped"))
+        }
+        return parts.isEmpty ? L("No pictures were found.") : parts.joined(separator: " · ")
+    }
+
+    private struct ActiveBanner: Equatable {
+        var text: String
+        var busy: Bool
+        var undoTrashIDs: [MacImage.ID]?
+    }
+
+    private var activeBanner: ActiveBanner? {
+        if let importProgressText {
+            return ActiveBanner(text: importProgressText, busy: true, undoTrashIDs: nil)
+        }
+        if let toast {
+            return ActiveBanner(text: toast.text, busy: false, undoTrashIDs: toast.undoTrashIDs)
+        }
+        if let notice = MacLibraryActions.shared.notice {
+            return ActiveBanner(text: notice.said, busy: false, undoTrashIDs: nil)
+        }
+        return nil
+    }
+
+    private func showToast(_ text: String, undoTrashIDs: [MacImage.ID]? = nil) {
+        toastDismissTask?.cancel()
+        let next = LibraryToast(text: text, undoTrashIDs: undoTrashIDs)
+        toast = next
+        toastDismissTask = Task {
+            try? await Task.sleep(for: .seconds(undoTrashIDs == nil ? 3.5 : 5.0))
+            if !Task.isCancelled && toast?.id == next.id {
+                toast = nil
+            }
+        }
+    }
+
+    private func toastCapsule(_ banner: ActiveBanner) -> some View {
+        HStack(spacing: 10) {
+            if banner.busy {
+                ProgressView().controlSize(.small)
+            }
+            Text(banner.text)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Theme.text)
+                .lineLimit(2)
+            if let undoIDs = banner.undoTrashIDs, !undoIDs.isEmpty {
+                Button {
+                    toast = nil
+                    toastDismissTask?.cancel()
+                    Task {
+                        do { try await store.setTrashed(false, for: undoIDs) }
+                        catch { failure = error.localizedDescription }
+                    }
+                } label: {
+                    Text(L("Undo"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .padding(.horizontal, 8)
+                        .frame(minHeight: 34)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("pad.library.toast.undo")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .padGlass(in: Capsule())
+        .padding(.horizontal, 16)
+        .accessibilityIdentifier("pad.library.toast")
     }
 
     private var searchBar: some View {
@@ -225,7 +506,7 @@ struct PadLibraryWorkspace<Grid: View>: View {
                 .autocorrectionDisabled().focused($searchFocus).submitLabel(.search)
             Button { browser.search = ""; searching = false; searchFocus = false } label: { toolIcon("xmark.circle.fill") }
                 .accessibilityLabel(L("Close"))
-        }.padding(.leading, 14).background(Theme.card, in: Capsule())
+        }.padding(.leading, 14).padGlass(in: Capsule())
     }
 
     @ViewBuilder private var emptyState: some View {
@@ -236,14 +517,13 @@ struct PadLibraryWorkspace<Grid: View>: View {
                 Image(systemName: "exclamationmark.triangle").font(.largeTitle).foregroundStyle(Theme.accent)
                 Text(L("This library cannot be shown")).font(.title2.bold())
                 Text(L(shown: problem)).foregroundStyle(Theme.onAuroraSecondary)
-                Button { panel = .sources } label: { Text(L("Sources")).frame(minWidth: 48, minHeight: 46).contentShape(Rectangle()) }
+                Button { openSettings(.sources) } label: { Text(L("Sources")).frame(minWidth: 48, minHeight: 46).contentShape(Rectangle()) }
             } else if hasExtraFilters {
                 Image(systemName: "magnifyingglass").font(.largeTitle).foregroundStyle(Theme.dim)
                 Text(L("No image matches the filters.")).font(.title3.bold())
                 Button {
-                    let keepDeveloped = isEditedView
                     browser.search = ""
-                    change { $0 = $0.cleared; $0.developedOnly = keepDeveloped }
+                    change { $0 = store.clearedPadFilters }
                 } label: { Text(L("Clear Filters")).foregroundStyle(Theme.text).frame(minWidth: 48, minHeight: 46).contentShape(Rectangle()) }
             } else if isEditedView {
                 Image(systemName: "slider.horizontal.3").font(.system(size: 44, weight: .light)).foregroundStyle(Theme.onAuroraSecondary).accessibilityHidden(true)
@@ -306,111 +586,66 @@ struct PadLibraryWorkspace<Grid: View>: View {
                 } label: {
                     Label(L("Delete"), systemImage: "trash").font(.headline).padding(.horizontal, 12).frame(minWidth: 48, minHeight: 46)
                         .foregroundStyle(.white).background(Color.red.opacity(count == 0 ? 0.35 : 0.9), in: Capsule()).contentShape(Rectangle())
-                }.disabled(count == 0).accessibilityIdentifier("pad.library.delete")
+                }.disabled(count == 0 || !store.padCanDiscard).accessibilityIdentifier("pad.library.delete")
             } else {
-                let made = Set(picked.compactMap(\.develop?.frameID).filter { library.frame($0) != nil })
-                let refused = MacLibraryActions.removeRefusal(picked, frames: made, store: store)
+                let canTrash = MacLibraryActions.canMoveToPadTrash(picked, store: store)
                 Button(role: .destructive) {
-                    MacLibraryActions.shared.removeFromSpektraLab(picked, frames: made, store: store)
-                    if made.isEmpty {
-                        selecting = false
-                        browser.selectNone()
+                    let ids = picked.map(\.id)
+                    let movedCount = picked.count
+                    Task {
+                        if await MacLibraryActions.shared.moveToPadTrash(picked, store: store) {
+                            selecting = false
+                            browser.selectNone()
+                            let msg = movedCount == 1 ? L("Moved 1 photo to Trash") : L("Moved \(movedCount.formatted()) photos to Trash")
+                            showToast(msg, undoTrashIDs: ids)
+                        }
                     }
                 } label: {
                     Image(systemName: "trash").font(.headline).frame(width: 46, height: 46).contentShape(Rectangle())
-                        .foregroundStyle(count == 0 || refused != nil ? Theme.dim : .red)
+                        .foregroundStyle(canTrash ? .red : Theme.dim)
                 }
-                .disabled(count == 0 || refused != nil)
-                .accessibilityLabel(L("Remove from SpektraLab"))
+                .disabled(!canTrash)
+                .accessibilityLabel(L("Move to Trash"))
                 .accessibilityIdentifier("pad.library.trash")
+                Menu {
+                    if let makePair {
+                        Section(L("Combine")) {
+                            MacCombineItems(chosen: picked, makeDouble: makeDouble, makePair: makePair)
+                        }
+                    }
+                    if library.clipboard != nil {
+                        Button {
+                            MacLibraryActions.shared.pasteSettings(onto: picked, store: store, model: model)
+                        } label: {
+                            Label(count > 1 ? L("Paste Settings to \(count)") : L("Paste Settings"), systemImage: "doc.on.clipboard")
+                        }
+                    }
+                    Divider()
+                    MacVariantItems(chosen: picked)
+                } label: {
+                    Image(systemName: "ellipsis.circle").font(.title3.weight(.medium))
+                        .frame(width: 46, height: 46).contentShape(Rectangle())
+                        .foregroundStyle(count == 0 ? Theme.dim : Theme.text)
+                }
+                .disabled(count == 0)
+                .accessibilityLabel(L("More"))
+                .accessibilityIdentifier("pad.library.selectionMore")
                 Button { browser.exportAsked = true } label: {
-                    Label(L("Export"), systemImage: "square.and.arrow.up").font(.headline).padding(.horizontal, 12).frame(minWidth: 48, minHeight: 46)
+                    Label(L("Export"), systemImage: "square.and.arrow.up").font(.headline).padding(.horizontal, 14).frame(minWidth: 48, minHeight: 46)
                         .foregroundStyle(Theme.onAccent).background(Theme.accentFill, in: Capsule()).contentShape(Rectangle())
                 }.disabled(count == 0).accessibilityIdentifier("pad.library.export")
             }
         }
         .padding(.leading, 18).padding(.trailing, 5).padding(.vertical, 5)
-        .frame(maxWidth: 640).padGlass(in: Capsule())
+        .frame(maxWidth: 680).padGlass(in: Capsule())
         .padding(.horizontal, 16).padding(.vertical, 6)
-    }
-
-    private var sources: some View {
-        let userCollections = flatten(store.tree.user)
-        let folderCollections = flatten(store.tree.folders)
-        return List {
-            if allImagesCollection != nil || trashCollection != nil {
-                Section(L("Library")) {
-                    if let all = allImagesCollection {
-                        Button { selectCore(.all) } label: {
-                            sourceRow(title: L("All Photos"), symbol: "photo.on.rectangle", count: all.imageCount, selected: isAllPhotosView)
-                        }
-                        .contextMenu { Button(L("Open in Develop")) { panel = nil; openCollection(all) } }
-                        Button { selectCore(.edited) } label: {
-                            sourceRow(title: L("Edited Photos"), symbol: "slider.horizontal.3", count: editedCount, selected: isEditedView)
-                        }
-                    }
-                    if let trash = trashCollection {
-                        Button { selectCore(.trash) } label: {
-                            sourceRow(title: L("Trash"), symbol: "trash", count: trash.imageCount, selected: isTrashView)
-                        }
-                    }
-                }
-            }
-            if !userCollections.isEmpty {
-                Section(L("Albums")) {
-                    ForEach(userCollections) { collection in
-                        collectionButton(collection)
-                    }
-                }
-            }
-            if !folderCollections.isEmpty {
-                Section(L("Folders")) {
-                    ForEach(folderCollections) { collection in
-                        collectionButton(collection)
-                    }
-                }
-            }
-            Section(L("Catalogs")) {
-                if store.sources.count > 1 {
-                    ForEach(store.sources) { source in
-                        Button { Task { await store.select(source: source.id) } } label: {
-                            sourceRow(title: source.name, symbol: MacWords.symbol(source.kind), count: nil, selected: store.selectedSourceID == source.id)
-                        }
-                    }
-                }
-                DisclosureGroup(L("Manage Catalogs"), isExpanded: $showCatalogManagement) {
-                    Button { sourceAction = .create; panel = nil } label: { Label(L("New Catalog…"), systemImage: "plus").frame(minWidth: 48, minHeight: 44).contentShape(Rectangle()) }
-                    Button { sourceAction = .open; panel = nil } label: { Label(L("Open Catalog or Folder…"), systemImage: "folder").frame(minWidth: 48, minHeight: 44).contentShape(Rectangle()) }
-                }
-            }
-        }
     }
 
     private func flatten(_ items: [MacCollection]) -> [MacCollection] {
         items.flatMap { [$0] + flatten($0.children) }
     }
 
-    private func collectionButton(_ collection: MacCollection) -> some View {
-        Button {
-            panel = nil
-            selecting = false
-            Task {
-                if store.query.developedOnly {
-                    var q = store.query
-                    q.developedOnly = false
-                    await store.apply(q)
-                }
-                await store.select(collection: collection.id)
-            }
-        } label: {
-            sourceRow(title: MacWords.title(collection), symbol: MacWords.symbol(collection), count: collection.imageCount, selected: store.selectedCollectionID == collection.id && !store.query.developedOnly)
-        }
-        .disabled(!collection.isSupported)
-        .contextMenu { Button(L("Open in Develop")) { panel = nil; openCollection(collection) } }
-    }
-
     private func selectCore(_ target: CoreView) {
-        panel = nil
         selecting = false
         Task {
             let wantDeveloped = (target == .edited)
@@ -429,37 +664,6 @@ struct PadLibraryWorkspace<Grid: View>: View {
         }
     }
 
-    private func performSourceAction() {
-        let pending = sourceAction
-        sourceAction = nil
-        switch pending {
-        case .create: Task { failure = await MacCatalogActions.newCatalog(store) }
-        case .open: Task {
-            guard let url = await MacOpenPanel.chooseLibrary() else { return }
-            do { _ = try await store.open(url) } catch { failure = error.localizedDescription }
-        }
-        case nil: break
-        }
-    }
-
-    private func sourceRow(title: String, symbol: String, count: Int?, selected: Bool) -> some View {
-        HStack {
-            Label(title, systemImage: symbol)
-            Spacer()
-            if let count {
-                Text(count.formatted())
-                    .font(.subheadline)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-            if selected {
-                Image(systemName: "checkmark")
-                    .font(.subheadline.weight(.semibold))
-            }
-        }
-        .frame(minHeight: 44).contentShape(Rectangle()).foregroundStyle(Theme.text)
-    }
-
     private func change(_ update: (inout MacImageQuery) -> Void) {
         var query = store.query; update(&query); Task { await store.apply(query) }
     }
@@ -473,12 +677,14 @@ struct PadLibraryContactSheet<MenuItems: View>: View {
     @State private var opening: MacImage.ID?
     @ViewBuilder let menu: (MacImage) -> MenuItems
 
+    private var showsFileNames: Bool { !browser.search.isEmpty || !store.query.text.isEmpty }
+
     var body: some View {
         GeometryReader { geo in
-            let inset: CGFloat = geo.size.width < 600 ? 14 : 20
-            let gap: CGFloat = 12
+            let inset: CGFloat = geo.size.width < 600 ? 16 : 24
+            let gap: CGFloat = 14
             let width = max(1, geo.size.width - 2 * inset)
-            let count = max(1, Int((width + gap) / (152 + gap)))
+            let count = max(1, Int((width + gap) / (164 + gap)))
             let side = max(1, floor((width - CGFloat(count - 1) * gap) / CGFloat(count)))
             ScrollViewReader { reader in
                 ScrollView {
@@ -488,22 +694,14 @@ struct PadLibraryContactSheet<MenuItems: View>: View {
                             Button {
                                 choose(image)
                             } label: {
-                                VStack(alignment: .leading, spacing: 7) {
+                                VStack(alignment: .leading, spacing: 6) {
                                     PadPhotoTile(image: image, side: side, selected: selecting ? selected : nil)
                                         .overlay {
                                             if opening == image.id {
                                                 ProgressView().tint(Theme.text).padding(10).background(Theme.panel, in: Circle())
                                             }
                                         }
-                                    HStack(spacing: 5) {
-                                        Text(image.fileName).font(.subheadline.weight(.medium)).lineLimit(1).truncationMode(.middle)
-                                        Spacer(minLength: 0)
-                                        if image.rating > 0 {
-                                            Image(systemName: "star.fill").font(.caption2).foregroundStyle(Theme.onAuroraSecondary)
-                                            Text(String(image.rating)).font(.caption.monospacedDigit())
-                                        }
-                                        if let tag = image.colorLabel { Circle().fill(MacWords.color(tag.rawValue) ?? Theme.dim).frame(width: 8, height: 8) }
-                                    }
+                                    tileCaption(image)
                                 }.contentShape(Rectangle())
                             }
                             .buttonStyle(.plain).contextMenu { menu(image) }.id(image.id)
@@ -519,19 +717,53 @@ struct PadLibraryContactSheet<MenuItems: View>: View {
         }
     }
 
+    @ViewBuilder private func tileCaption(_ image: MacImage) -> some View {
+        let film = image.develop?.film
+        let hasBadges = showsFileNames || film != nil || image.rating > 0 || image.colorLabel != nil || image.variantCount > 1
+        if hasBadges {
+            HStack(spacing: 5) {
+                if showsFileNames {
+                    Text(image.fileName).font(.caption.weight(.medium)).foregroundStyle(Theme.text).lineLimit(1).truncationMode(.middle)
+                } else if let film {
+                    Image(systemName: "film").font(.caption2).foregroundStyle(Theme.onAuroraSecondary)
+                    Text(film).font(.caption.weight(.medium)).foregroundStyle(Theme.onAuroraSecondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if image.variantCount > 1 {
+                    Text("\(image.variantNumber)/\(image.variantCount)")
+                        .font(.caption2.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(Theme.onAuroraSecondary)
+                }
+                if image.rating > 0 {
+                    Image(systemName: "star.fill").font(.caption2).foregroundStyle(Theme.onAuroraSecondary)
+                    Text(String(image.rating)).font(.caption.monospacedDigit()).foregroundStyle(Theme.onAuroraSecondary)
+                }
+                if let tag = image.colorLabel {
+                    Circle().fill(MacWords.color(tag.rawValue) ?? Theme.dim).frame(width: 8, height: 8)
+                }
+            }
+            .frame(height: 16)
+        } else {
+            Color.clear.frame(height: 16).accessibilityHidden(true)
+        }
+    }
+
     private func choose(_ image: MacImage) {
         guard opening == nil else { return }
         browser.click(image.id, command: selecting, shift: false, in: rows)
         guard !selecting else { return }
+        if image.isTrashed || store.tree.find(store.selectedCollectionID)?.kind == .trash { return }
         opening = image.id
         browser.lastOpened = image.id
         Task {
             defer { opening = nil }
             do { try await store.openInDevelop(image.id) }
-            catch { MacLibraryActions.shared.refusal = error.localizedDescription }
+            catch {
+                MacLibraryActions.shared.refusalTitle = L("This picture cannot be opened")
+                MacLibraryActions.shared.refusal = error.localizedDescription
+            }
         }
     }
-
 }
 
 /// The same thumbnail renderer used by the desktop and the import preview, with the whole shot fitted inside the tile.
@@ -544,8 +776,12 @@ struct PadPhotoTile: View {
         let box = CGSize(width: side, height: side * 0.80)
         MacBrowserThumbnail(image: image, picture: box)
             .frame(width: box.width, height: box.height).background(Theme.pictureBackground)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay { if selected == true { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.selectionFrame, lineWidth: 3) } }
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay {
+                if selected == true {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.selectionFrame, lineWidth: 3)
+                }
+            }
             .overlay(alignment: .topTrailing) {
                 if let selected {
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")

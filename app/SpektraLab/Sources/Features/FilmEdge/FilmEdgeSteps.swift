@@ -231,7 +231,11 @@ struct FilmLedger: View {
     /// A reduced picture is never left to pass for the whole one.
     private var note: String {
         if film.isScaled {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            return L("Scaled from \(Fmt.megapixels(film.cut.megapixels)) to fit this iPad’s \(Int(film.budgetMP)) MP film.")
+            #else
             return L("Scaled from \(Fmt.megapixels(film.cut.megapixels)) to fit this Mac’s \(Int(film.budgetMP)) MP film.")
+            #endif
         }
         return L("The border is added outside the picture: it takes none of its pixels.")
     }
@@ -436,8 +440,13 @@ struct EdgeStepPanel: View {
                 .opacity(0.4)
             DrawnText(L("The light the film’s name, numbers and barcode were printed with."), 11.5, .medium, Theme.dim, fit: true)
                 .spanning(leading: 16, trailing: 16).baseline(106)
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            DrawnText(L("Printed at 1×: as the film was measured."), 11.5, .medium, Theme.dim, fit: true)
+                .spanning(leading: 16, trailing: 16).baseline(122)
+            #else
             DrawnText(L("Printed at 1× on the Mac: as the film was measured."), 11.5, .medium, Theme.dim, fit: true)
                 .spanning(leading: 16, trailing: 16).baseline(122)
+            #endif
         }
     }
 

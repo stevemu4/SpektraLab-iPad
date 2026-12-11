@@ -983,7 +983,7 @@ struct ScenePanel: View {
                          sub: d.temperatureAsShot ? L("As Shot") : nil,
                          value: whiteBalance(\.temperature), range: 2000...10000, step: 125, majorEvery: 4,
                          spacing: 7.5, snap: 50, tint: { Color.lerp(Self.temperatureScale.0, Self.temperatureScale.1, $0) },
-                         onEditingChanged: editing)
+                         home: camera?.temperature, onEditingChanged: editing)
                     .rowEnabled(reaches)
                     .baseline(PanelY.Scene.first - lift)
                 // 色调's own As Shot (2.4.1), said as 色温's is.
@@ -991,7 +991,7 @@ struct ScenePanel: View {
                          sub: d.tintAsShot ? L("As Shot") : nil,
                          value: whiteBalance(\.tint), range: -150...150, step: 5, majorEvery: 4, spacing: 7.5,
                          snap: 1, tint: { Color.lerp(Self.tintScale.0, Self.tintScale.1, $0) },
-                         onEditingChanged: editing)
+                         home: camera?.tint, onEditingChanged: editing)
                     .rowEnabled(reaches)
                     .baseline(PanelY.Scene.second - lift)
                 panelNote(PanelNotes.whiteBalance(reach)).baseline(PanelY.Scene.note - lift)

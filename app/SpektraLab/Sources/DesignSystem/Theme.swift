@@ -13,18 +13,18 @@ enum Theme {
 
     #if os(iOS) && !targetEnvironment(macCatalyst)
     static let background = ground(dark: AppBackground.darkDefault, light: AppBackground.lightDefault)
-    static let panel = ground(dark: 0x1F1C29, light: 0xFFFFFF)
-    static let card = ground(dark: 0x2A2638, light: 0xF0E9FB)
-    static let plot = ground(dark: 0x1B1924, light: 0xFBF8FE)
+    static let panel = ground(dark: 0x1E1E21, light: 0xFFFFFF)
+    static let card = ground(dark: 0x28282C, light: 0xF0E9FB)
+    static let plot = ground(dark: 0x1A1A1D, light: 0xFBF8FE)
     static let sheet = panel
-    static let field = tone(dark: 0x332E44, light: 0xE9E1F7)
-    static let rule = tone(dark: 0x3A3450, light: 0xDCD3EC)
-    static let text = tone(dark: 0xF4F0FA, light: 0x2E2546)
-    static let secondaryText = tone(dark: 0xB9B2CC, light: 0x5E5675)
+    static let field = tone(dark: 0x303035, light: 0xE9E1F7)
+    static let rule = tone(dark: 0x3A3A40, light: 0xDCD3EC)
+    static let text = tone(dark: 0xF5F5F7, light: 0x2E2546)
+    static let secondaryText = tone(dark: 0xBDBDC4, light: 0x5E5675)
     // Captions also appear at body-text sizes on cards and recessed fields.
-    static let dim = tone(dark: 0xA19AB0, light: 0x655D79)
+    static let dim = tone(dark: 0xA4A4AC, light: 0x655D79)
     static let faint = dim
-    static let onAuroraSecondary = tone(dark: 0xB9B2CC, light: 0x49415C)
+    static let onAuroraSecondary = tone(dark: 0xBDBDC4, light: 0x49415C)
     static let accent = Color(uiColor: UIColor { traits in
         let dark = traits.userInterfaceStyle == .dark
         if traits.accessibilityContrast == .high { return UIColor(hex: dark ? 0xB5D0FF : 0x1E3F8F) }
@@ -45,7 +45,7 @@ enum Theme {
     /// Around a thumbnail or proof: achromatic in both appearances. Dark pages (develop, export) resolve
     /// `canvas`'s #1E1E1E; the light library a light grey, so a contact sheet is not a row of black blocks.
     static let pictureBackground = tone(dark: 0x1E1E1E, light: 0xE9E9E9)
-    static let glassFallback = tone(dark: 0x24212F, light: 0xFFFFFF)
+    static let glassFallback = tone(dark: 0x222226, light: 0xFFFFFF)
     #else
     /// `BG` — the page. The host's ground is black, not the desktop's grey
     /// canvas surround: an OLED page under a photograph. A Mac's and a window's

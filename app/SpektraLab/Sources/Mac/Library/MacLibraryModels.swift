@@ -557,6 +557,9 @@ protocol MacLibraryData: AnyObject, Observable {
     /// (the SDK's `meta.set`); Capture One's own file is never written. The app library has none.
     func setRating(_ rating: Int?, for images: [MacImage.ID]) async throws
     func setColorLabel(_ label: MacColorLabel?, for images: [MacImage.ID]) async throws
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    func padTrashIDs(source: MacSource.ID, collection: MacCollection.ID) async throws -> [MacImage.ID]
+    #endif
     /// 从 SpektraLab 中移除 into the source's 回收站, or 放回 out of it; nothing on disk moves.
     func setTrashed(_ trashed: Bool, for images: [MacImage.ID]) async throws
     /// From 回收站 only: the files to the system's Trash and their rows forgotten.
@@ -596,3 +599,18 @@ protocol MacLibraryData: AnyObject, Observable {
     /// SpektraLab's changes winning; its counts said in the activity line; the tree and rows read again.
     func updateFromCaptureOne(_ source: MacSource.ID?) async throws -> MacUpdateReport
 }
+
+#if os(iOS) && !targetEnvironment(macCatalyst)
+extension MacLibraryData {
+    var clearedPadFilters: MacImageQuery {
+        var result = query.cleared
+        result.developedOnly = tree.find(selectedCollectionID)?.kind == .allImages && query.developedOnly
+        return result
+    }
+
+    var padCanDiscard: Bool {
+        guard let kind = selectedSource?.kind else { return false }
+        return kind == .catalog || kind == .session || kind == .folder
+    }
+}
+#endif
