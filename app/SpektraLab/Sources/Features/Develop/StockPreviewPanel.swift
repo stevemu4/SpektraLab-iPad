@@ -8,6 +8,9 @@ struct StockPreviewPanel: View {
     /// too, and the develop is cut before the meter, so every card and the
     /// page's own develop are of the cropped picture); nil shows no button.
     var crop: (() -> Void)? = nil
+    /// Single-row film-only mode (Still on the iPad): draws only the film shelf pill and `filmRow`
+    /// with no paper row, no crop button, and no trailing Decode/exposure/switch controls.
+    var filmOnly = false
     /// The rows each strip is laid in. One is the host's: the two pills on one line over the film
     /// row and the paper row. More is a wide window's column (the owner, 2026-10-21): the film's pill,
     /// its cards in that many rows, then the paper's pill and its cards, so more of each is seen
@@ -64,6 +67,10 @@ struct StockPreviewPanel: View {
     static let stripGap: CGFloat = 8
     /// Apply Film Emulation's row in the foldable column: its hairline and its 32 pt line.
     static var switchHeight: CGFloat { FoldRule.height + FoldHeader<EmptyView, EmptyView>.height }
+    /// Total height of the single-row `filmOnly` panel: top padding, film shelf pill, spacing, and film row.
+    static func filmOnlyHeight(compact: Bool) -> CGFloat {
+        8 + StockShelfPill.regularHeight + (compact ? 6 : 10) + StockPreviewRow.height(compact: compact)
+    }
 
     /// Apply Film Emulation (`FrameEdit.appliesFilm`): off, the film and the paper are greyed and the
     /// frame is Apple's own decode. A half-frame pair is a piece of film: it has no switch.
@@ -105,7 +112,7 @@ struct StockPreviewPanel: View {
         VStack(spacing: foldable ? 0 : (compact ? 6 : 10)) {
             // A foldable strip greys its pill and cards itself: its fold still works with the film off.
             Group { strips }.rowEnabled(appliesFilm || foldable)
-            rest
+            if !filmOnly { rest }
         }
         .padding(.top, foldable ? 0 : 8)
     }
@@ -253,6 +260,12 @@ struct StockPreviewPanel: View {
                     Spacer(minLength: 0)
                 }.padding(.horizontal, 16)
                 paperRow
+            } else if filmOnly {
+                HStack(spacing: 8) {
+                    filmPill
+                    Spacer(minLength: 0)
+                }.padding(.horizontal, 16)
+                filmRow
             } else {
                 // Both pills whole, and Crop in words where they fit beside it; where they do not
                 // (Japanese at an reference device's width: フィルム · すべて, 印画紙 · すべて), Crop is its glyph
@@ -414,6 +427,8 @@ struct StockShelfPill: View {
     /// The Mac column's (2026-11-11): on its strip's folding header, which already names the strip, the shelf alone in
     /// Edit's pill size — 22 pt tall, 11.5 pt type.
     var small = false
+    /// Touch-target height of the regular (non-small) shelf pill.
+    static let regularHeight: CGFloat = 44
 
     var body: some View {
         Menu {
@@ -440,7 +455,7 @@ struct StockShelfPill: View {
                 }
                 .foregroundStyle(Theme.text).padding(.horizontal, 12).frame(height: 30)
                 .background(Theme.card, in: Capsule())
-                .frame(minHeight: 44).contentShape(Rectangle())
+                .frame(minHeight: Self.regularHeight).contentShape(Rectangle())
             }
         }
         .buttonStyle(PressStyle())
