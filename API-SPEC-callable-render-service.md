@@ -1993,3 +1993,30 @@ though with this the blurred edge between canvas and film edge would need extra 
 - Check: `engine/tests/overscan_checks.py` (EDR under a film edge: the rebate and a hole the print without EDR, the
   gate's middle EDR's to the bit, the mix monotone across the gate's edge; byte identity without a film edge and with
   EDR off), on 135, 120 + `ks65`, 645, Super 8 and 16 mm.
+
+## 26. The paper's development — `print_morph_active` and the print gammas (2026-12-11, branch `still/shared-paper-development`)
+
+spektrafilm's print chemistry (`PrintCurvesMorphParams`, `print_render.density_curves_morph`; the reference GUI's
+*Chemistry* group, 2026-05-26) on the wire. The engine has carried the morph since the port
+(`curves.cpp::print_curves_morph`, applied where the print curves are baked in `pipeline.cpp`); until now no wire field
+reached it, so it was always off. Native-only: `parity_schema.py` records the eight rows as a divergence, placed with
+the other native print fields after `contrast_mask_scheme`.
+
+| wire | path | type | default | range | meaning |
+|---|---|---|---|---|---|
+| `print_morph_active` | `print_render.density_curves_morph.active` | bool | `false` | — | the switch; `false` evaluates the paper's fitted curves unchanged (byte-identical to a build without these rows) |
+| `print_gamma_factor` | `….gamma_factor` | float | `1.0` | 0.5–2.0 | the whole curve's gamma: a harder or softer grade |
+| `print_gamma_factor_fast` | `….gamma_factor_fast` | float | `1.0` | 0.5–2.0 | the fast sub-layer: low print exposures, the print's light tones |
+| `print_gamma_factor_slow` | `….gamma_factor_slow` | float | `1.0` | 0.5–2.0 | the mid and slow sub-layers: high print exposures, the print's dark tones |
+| `print_gamma_factor_red` / `_green` / `_blue` | `….gamma_factor_red` … | float | `1.0` | 0.5–2.0 | the same, one colour layer |
+| `print_developer_exhaustion` | `….developer_exhaustion` | float | `0.0` | 0–1 | blends the three sub-layers toward the matched Gumbel shoulder; a common offset keeps D(0) |
+
+- **Layer:** PRINT. A change reprints the cached negative and never re-develops it; not live (the curves are baked at
+  setup, so a change is a rebuild, ~19 ms).
+- **Where it does nothing:** a scanned film (`scan_film`) and the Digital Intermediate, whose paths do not bake print
+  curves.
+- **Measured** on Kodak Supra Endura, green layer (`print_curves_morph` alone): at log E −0.5 / 0 / +0.5 the density is
+  0.030 / 0.561 / 1.719 off; `gamma_factor` 1.3 gives 0.006 / 0.573 / 1.885; `gamma_factor_fast` 1.4 gives
+  0.003 / 0.567 / 1.719 (the light end only); `gamma_factor_slow` 1.4 gives 0.030 / 0.571 / 1.921 (the dark end only).
+  `active` with every factor 1 and no exhaustion equals off.
+- **Client:** Still sends all eight always, `print_morph_active` true only off the standard (`PrintChemistry`).

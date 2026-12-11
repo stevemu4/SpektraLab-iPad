@@ -6487,6 +6487,28 @@
         }
       }
     },
+    "By Channel" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チャンネル別"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分通道"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分通道"
+          }
+        }
+      }
+    },
     "Camera" : {
       "localizations" : {
         "ja" : {
@@ -8595,6 +8617,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "對比度"
+          }
+        }
+      }
+    },
+    "Contrast {the paper's grade}" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コントラスト"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "反差"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "反差"
           }
         }
       }
@@ -10835,6 +10879,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已沖洗"
+          }
+        }
+      }
+    },
+    "Developer Exhaustion" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現像液の疲労"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显影液疲劳"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯影液疲勞"
           }
         }
       }
@@ -16209,6 +16275,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "高光與陰影"
+          }
+        }
+      }
+    },
+    "Highlights {the paper's grade}" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイライト"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "亮部"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "亮部"
           }
         }
       }
@@ -24357,6 +24445,28 @@
         }
       }
     },
+    "Paper Development" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "印画紙の現像"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相纸显影"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相紙顯影"
+          }
+        }
+      }
+    },
     "Paper and the enlarger wait for a negative." : {
       "localizations" : {
         "ja" : {
@@ -29067,6 +29177,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "陰影"
+          }
+        }
+      }
+    },
+    "Shadows {the paper's grade}" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シャドウ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暗部"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暗部"
           }
         }
       }

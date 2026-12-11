@@ -239,6 +239,7 @@ enum HistoryFields {
             HistoryLabel("Remove anti-halation layer", valueKey: on(r.edit.params.antihalationRemoved))
         },
         f("edit.params.printStock", .paper, { $0.edit.params.printStock }) { r in HistoryLabel("Paper", value: stock(r.edit.params.printStock)) },
+        f("edit.params.printChemistry", .paper, { $0.edit.params.printChemistry }) { _ in HistoryLabel("Paper Development") },
         f("edit.params.scanFilm", .paper, { $0.edit.params.scanFilm }) { r in HistoryLabel("Paper", valueKey: r.edit.params.scanFilm ? "Scanned" : "Printed") },
         f("edit.params.digitalIntermediate", .paper, { $0.edit.params.digitalIntermediate }) { r in
             HistoryLabel("Digital Intermediate", valueKey: on(r.edit.params.digitalIntermediate))

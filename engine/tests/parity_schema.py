@@ -119,6 +119,40 @@ NATIVE_ONLY = {
         "path": "print_render.contrast_mask.scheme", "type": "str", "layer": "print",
         "default": "gaussian", "live": False, "range": None,
     },
+    # The paper's development (API-SPEC §26): the reference's print chemistry, which its service schema does not
+    # put on the wire. PRINT layer, not live (the curves are baked at setup).
+    "print_morph_active": {
+        "path": "print_render.density_curves_morph.active", "type": "bool", "layer": "print",
+        "default": False, "live": False, "range": None,
+    },
+    "print_gamma_factor": {
+        "path": "print_render.density_curves_morph.gamma_factor", "type": "float", "layer": "print",
+        "default": 1.0, "live": False, "range": [0.5, 2.0],
+    },
+    "print_gamma_factor_fast": {
+        "path": "print_render.density_curves_morph.gamma_factor_fast", "type": "float", "layer": "print",
+        "default": 1.0, "live": False, "range": [0.5, 2.0],
+    },
+    "print_gamma_factor_slow": {
+        "path": "print_render.density_curves_morph.gamma_factor_slow", "type": "float", "layer": "print",
+        "default": 1.0, "live": False, "range": [0.5, 2.0],
+    },
+    "print_gamma_factor_red": {
+        "path": "print_render.density_curves_morph.gamma_factor_red", "type": "float", "layer": "print",
+        "default": 1.0, "live": False, "range": [0.5, 2.0],
+    },
+    "print_gamma_factor_green": {
+        "path": "print_render.density_curves_morph.gamma_factor_green", "type": "float", "layer": "print",
+        "default": 1.0, "live": False, "range": [0.5, 2.0],
+    },
+    "print_gamma_factor_blue": {
+        "path": "print_render.density_curves_morph.gamma_factor_blue", "type": "float", "layer": "print",
+        "default": 1.0, "live": False, "range": [0.5, 2.0],
+    },
+    "print_developer_exhaustion": {
+        "path": "print_render.density_curves_morph.developer_exhaustion", "type": "float", "layer": "print",
+        "default": 0.0, "live": False, "range": [0.0, 1.0],
+    },
     # RFC-023 Scene Latitude: the resolved curve, SHOOT layer (it sits before the film).
     "scene_latitude_active": {
         "path": "camera.scene_latitude.active", "type": "bool", "layer": "shoot",
