@@ -133,13 +133,11 @@ final class PadSmokeUITests: XCTestCase {
         let onDevice = named(app.descendants(matching: .any), ["On My iPad", "我的 iPad", "我的iPad", "在我的 iPad 上"])
         _ = onDevice.waitForExistence(timeout: 8)
         if onDevice.exists && onDevice.isHittable { onDevice.tap() }
-        func file(_ name: String) -> XCUIElement {
-            app.descendants(matching: .any).matching(NSPredicate(format: "(label == %@ OR label BEGINSWITH %@) AND elementType != %d", name, name + ",", XCUIElement.ElementType.navigationBar.rawValue)).firstMatch
-        }
-        let target = file(name)
-        if !target.exists { tap(file("Still")) }
-        XCTAssertTrue(target.waitForExistence(timeout: 8), app.debugDescription)
-        target.tap()
+        let target = app.collectionViews["File View"].cells.matching(
+            NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ",")
+        ).firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 10), app.debugDescription)
+        target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
         let open = named(app.buttons, ["Open", "打开", "開啟", "Choose", "选取"])
         tap(open)
         XCTAssertTrue(el("mac.import.go").waitForExistence(timeout: 15),app.debugDescription)
@@ -233,9 +231,13 @@ final class PadSmokeUITests: XCTestCase {
                 }
             }
         }
-        for _ in 0..<12 {
+        for _ in 0..<32 {
             if item.exists && item.isHittable { return }
-            scroll(rail, up: up)
+            let towardsEnd = item.exists ? item.frame.midY > rail.frame.midY : up
+            // Drag in the margin so a nested stock list or slider cannot consume the gesture.
+            let start = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: towardsEnd ? 0.85 : 0.15))
+            let end = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: towardsEnd ? 0.15 : 0.85))
+            start.press(forDuration: 0.05, thenDragTo: end)
         }
         XCTAssertTrue(item.exists && item.isHittable, app.debugDescription)
     }
