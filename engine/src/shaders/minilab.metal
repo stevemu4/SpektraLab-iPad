@@ -2,8 +2,9 @@
 //
 // lo: [0..2] the table's lower corner, [3] the toe guard's start above it, [4] 1 / its width
 // (0 = off). meta: pixels, the DI's wavelengths, its curve K, the table's side, the print's
-// wavelengths, the paper curve K. Buffers 13..19 are the optical print's (spk_print_fused's
-// pchd, pbase, pixs, e, and the paper's curves), read only under the guard (core/minilab.hpp).
+// wavelengths, the paper curve K, and the paper chemistry flag. Buffers 13..19 are the optical print's
+// pchd, pbase, pixs, e, and paper curves, used in the toe or for a chemistry edit. Buffer 20
+// holds the standard paper curve for the calibrated pair when chemistry is active.
 #include "spk_common.h"
 kernel void spk_minilab(device const float* cmy [[buffer(0)]],
  device const float* chd [[buffer(1)]], device const float* base [[buffer(2)]],
@@ -15,7 +16,7 @@ kernel void spk_minilab(device const float* cmy [[buffer(0)]],
  device const float* pchd [[buffer(13)]], device const float* pbase [[buffer(14)]],
  device const float* pixs [[buffer(15)]], device const float* pe [[buffer(16)]],
  device const float* pxa [[buffer(17)]], device const float* pinv [[buffer(18)]],
- device const float* py [[buffer(19)]],
+ device const float* py [[buffer(19)]], device const float* standard_y [[buffer(20)]],
  uint3 pos [[thread_position_in_grid]]) {
  uint i=pos.x, gid=i, n=meta[0], nl=meta[1], mode=0u, K=meta[2], S=meta[3];
  if (i>=n) return;
@@ -44,25 +45,34 @@ kernel void spk_minilab(device const float* cmy [[buffer(0)]],
  if (lo[4] > 0.0f) {
     float m = (positive[0] + positive[1] + positive[2]) * (1.0f / 3.0f);
     guard = clamp((m - lo[1] - lo[3]) * lo[4], 0.0f, 1.0f);
-    if (guard < 1.0f) {
-        guard = guard * guard * (3.0f - 2.0f * guard);
-        uint pl = meta[4], PK = meta[5];
-        float b0 = 0.0f, b1 = 0.0f, b2 = 0.0f;
-        for (uint l = 0u; l < pl; ++l) {
-            float d = c0 * pchd[3u * l] + c1 * pchd[3u * l + 1u] + c2 * pchd[3u * l + 2u] + pbase[l];
-            float t = exp2(-d * 3.321928094887362f);
-            b0 += t * pixs[3u * l]; b1 += t * pixs[3u * l + 1u]; b2 += t * pixs[3u * l + 2u];
-        }
-        // spk_print_fused's expressions: the enlarger, the print exposure, the paper's curves.
-        float w0 = log10(max(b0 * pe[0] + pe[3], 0.0f) + 1e-10f);
-        float w1 = log10(max(b1 * pe[1] + pe[4], 0.0f) + 1e-10f);
-        float w2 = log10(max(b2 * pe[2] + pe[5], 0.0f) + 1e-10f);
-        w0 = log10(max(exp2(w0 * 3.321928094887362f) * pe[6], 0.0f) + 1e-10f);
-        w1 = log10(max(exp2(w1 * 3.321928094887362f) * pe[7], 0.0f) + 1e-10f);
-        w2 = log10(max(exp2(w2 * 3.321928094887362f) * pe[8], 0.0f) + 1e-10f);
-        optical[0] = interp_channel(pxa, pinv, py, PK, 0u, w0);
-        optical[1] = interp_channel(pxa, pinv, py, PK, 1u, w1);
-        optical[2] = interp_channel(pxa, pinv, py, PK, 2u, w2);
+ }
+ bool chemistry = meta[6] != 0u;
+ float delta[3] = {0.0f, 0.0f, 0.0f};
+ if (guard < 1.0f || chemistry) {
+    guard = guard * guard * (3.0f - 2.0f * guard);
+    uint pl = meta[4], PK = meta[5];
+    float b0 = 0.0f, b1 = 0.0f, b2 = 0.0f;
+    for (uint l = 0u; l < pl; ++l) {
+        float d = c0 * pchd[3u * l] + c1 * pchd[3u * l + 1u] + c2 * pchd[3u * l + 2u] + pbase[l];
+        float t = exp2(-d * 3.321928094887362f);
+        b0 += t * pixs[3u * l]; b1 += t * pixs[3u * l + 1u]; b2 += t * pixs[3u * l + 2u];
+    }
+    // spk_print_fused's expressions: the enlarger, the print exposure, the paper's curves.
+    float w0 = log10(max(b0 * pe[0] + pe[3], 0.0f) + 1e-10f);
+    float w1 = log10(max(b1 * pe[1] + pe[4], 0.0f) + 1e-10f);
+    float w2 = log10(max(b2 * pe[2] + pe[5], 0.0f) + 1e-10f);
+    w0 = log10(max(exp2(w0 * 3.321928094887362f) * pe[6], 0.0f) + 1e-10f);
+    w1 = log10(max(exp2(w1 * 3.321928094887362f) * pe[7], 0.0f) + 1e-10f);
+    w2 = log10(max(exp2(w2 * 3.321928094887362f) * pe[8], 0.0f) + 1e-10f);
+    optical[0] = interp_channel(pxa, pinv, py, PK, 0u, w0);
+    optical[1] = interp_channel(pxa, pinv, py, PK, 1u, w1);
+    optical[2] = interp_channel(pxa, pinv, py, PK, 2u, w2);
+    // Keep the calibrated table as the baseline. Add only the change in
+    // paper density at the same optical exposures to its three channels.
+    if (chemistry) {
+        delta[0] = optical[0] - interp_channel(pxa, pinv, standard_y, PK, 0u, w0);
+        delta[1] = optical[1] - interp_channel(pxa, pinv, standard_y, PK, 1u, w1);
+        delta[2] = optical[2] - interp_channel(pxa, pinv, standard_y, PK, 2u, w2);
     }
  }
  if (guard <= 0.0f) {
@@ -105,6 +115,7 @@ kernel void spk_minilab(device const float* cmy [[buffer(0)]],
         float c10 = c100 * u0 + c101 * u1;
         float c11 = c110 * u0 + c111 * u1;
         float table = (c00 * v0 + c01 * v1) * w0 + (c10 * v0 + c11 * v1) * w1;
+        if (chemistry) table = max(0.0f, table + delta[ch]);
         out[3*gid + ch] = guard < 1.0f ? optical[ch] + guard * (table - optical[ch]) : table;
     }
  }

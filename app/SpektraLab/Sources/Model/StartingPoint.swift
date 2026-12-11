@@ -36,6 +36,8 @@ extension FrameEdit {
         return e
     }
 
-    /// Whether the edit is its own starting point: nothing to revert.
-    var isStartingPoint: Bool { self == startingPoint() }
+    /// Match the normalization applied by OpenFrameSession.commit to every stored edit.
+    func startingPoint(for photo: PixelSize, catalog: StockCatalog = .shared) -> FrameEdit {
+        startingPoint().held(to: photo, catalog: catalog)
+    }
 }

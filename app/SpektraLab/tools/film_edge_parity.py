@@ -48,7 +48,7 @@ HERE = Path(__file__).resolve().parent.parent
 SRC = HERE / "Sources"
 TOOL = HERE / "build" / "tools" / "film_geometry_dump"
 PORT_SOURCES = [
-    "Model/Format.swift", "Model/Localization.swift", "Model/FilmParams.swift", "Model/Geometry.swift", "Model/FeatureFlags.swift",
+    "Model/Format.swift", "Model/Localization.swift", "Model/FilmParams.swift", "Model/PrintChemistry.swift", "Model/Geometry.swift", "Model/FeatureFlags.swift",
     "Model/FilmEdge.swift", "Model/LensEdge.swift", "Model/FrameEdit.swift", "Model/LocalLayers.swift", "Model/Watermark.swift", "Model/Adjustments.swift", "Model/CurveMath.swift", "Model/Stock.swift",
     # Theme.swift imports UIKit, which a plain macOS swiftc has not: the swatch parse is the shim's
     "../tools/selftest_theme_shim.swift",

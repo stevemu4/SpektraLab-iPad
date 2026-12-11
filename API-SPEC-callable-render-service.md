@@ -2014,9 +2014,9 @@ the other native print fields after `contrast_mask_scheme`.
 - **Layer:** PRINT. A change reprints the cached negative and never re-develops it; not live (the curves are baked at
   setup, so a change is a rebuild, ~19 ms).
 - **Where it does nothing:** a scanned film (`scan_film`) and the Digital Intermediate, whose paths do not bake print
-  curves. When `print_morph_active` is `true`, a catalogued minilab pair (such as Portra 400 on Portra Endura) steps off
-  its fixed 3D table onto the optical print path so the morphed paper curves are evaluated; when `false`, the minilab
-  table runs unchanged.
+  curves. For a calibrated minilab pair, the table receives the difference between the edited and standard optical
+  paper densities at the same exposures. The optical toe uses the edited curves. At standard chemistry the calibrated
+  print and its shadow transition are preserved.
 - **Measured** on Kodak Supra Endura, green layer (`print_curves_morph` alone): at log E −0.5 / 0 / +0.5 the density is
   0.030 / 0.561 / 1.719 off; `gamma_factor` 1.3 gives 0.006 / 0.573 / 1.885; `gamma_factor_fast` 1.4 gives
   0.003 / 0.567 / 1.719 (the light end only); `gamma_factor_slow` 1.4 gives 0.030 / 0.571 / 1.921 (the dark end only).

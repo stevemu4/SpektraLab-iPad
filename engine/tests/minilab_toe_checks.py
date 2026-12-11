@@ -131,6 +131,28 @@ def grade(m: dict, optical: dict, table: dict | None) -> dict:
     return fails
 
 
+def check_contrast(options: dict) -> bool:
+    from bw_checks import PATCHES, QUIET as chart_options, cells, chart
+    from spk_ctypes import Engine
+
+    image = chart()
+    params = {**chart_options, "film_stock": "kodak_portra_400", "print_stock": "kodak_portra_endura"}
+    with Engine(**options) as engine:
+        def render(gamma):
+            with engine.open(image, {**params, "print_morph_active": gamma != 1.0,
+                                     "print_gamma_factor": gamma}) as session:
+                rgba, _ = session.render("full")
+            return cells(rgba[..., :3].astype(float), len(PATCHES))
+
+        reference = render(1.0)
+        epsilon = np.abs(render(1.000001) - reference).max()
+        adjusted = np.abs(render(1.05) - reference).max()
+    ok = epsilon <= 2 and adjusted > 257
+    print(f"{'ok  ' if ok else 'FAIL'}  paper contrast, largest patch change in 16-bit codes: "
+          f"{epsilon:.2f} at +0.0001%, {adjusted:.2f} at +5%")
+    return bool(ok)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--measure", action="store_true", help=argparse.SUPPRESS)
@@ -149,7 +171,7 @@ def main() -> int:
     table = child(options, {"SPK_MINILAB_TOE_GUARD": "0"})
     optical = child(options, {"SPK_V2_REFERENCE_OPTICAL": "1"})
 
-    failures = 0
+    failures = int(not check_contrast(options))
     green = grade(guarded, optical, table)
     red = grade(table, optical, None)
     for bar in ("ramps", "black", "floor", "untouched"):

@@ -122,7 +122,7 @@ def main():
         subprocess.run([*common, "test-without-building", *selectors, "-resultBundlePath", str(work / (name + ".xcresult"))], check=True)
 
     try:
-        test("single", "test1Photos", "test2Export")
+        test("single", "test1Photos", "test2Export", "testGreyFilmCardStartsVisiblePreviews")
         verify_single(args.device, docs)
         test("panels", "test2bBatch", "test3Files")
         test("touch", "testChooseFilmWithoutSwitch", "testLibraryPopoverAndEditTools", "testTouchMaskToolsAndHistogramBounds", "testPairExposureKeepsItsTarget", "testCompositeWhiteBalanceOpensSelectedLayer")

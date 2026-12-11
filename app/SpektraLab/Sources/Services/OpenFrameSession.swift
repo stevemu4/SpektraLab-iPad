@@ -1337,14 +1337,16 @@ final class OpenFrameSession {
     /// the frame's starting point (`FrameEdit.startingPoint`), which Compare's left half is. One step of Undo. A pair
     /// and a double keep their own ↺: their look is shared by frames.
     func revertToOriginal() {
-        guard canRevertToOriginal else { return }
-        change { $0 = $0.startingPoint() }
+        guard let frame, !frame.isComposite else { return }
+        let start = edit.startingPoint(for: frame.originalSize)
+        guard edit != start else { return }
+        change { $0 = start }
     }
 
     /// Whether 还原为原图 has anything to do here.
     var canRevertToOriginal: Bool {
         guard let frame, !frame.isComposite else { return false }
-        return !edit.isStartingPoint
+        return edit != edit.startingPoint(for: frame.originalSize)
     }
 
     // MARK: Edit — Layer 2

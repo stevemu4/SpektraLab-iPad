@@ -38,6 +38,13 @@ final class StartingPictures {
                 decode.pixelsKey + decode.lensRestWord].joined(separator: "|")
     }
 
+    /// The backing images have been released by MemoryRelease. Jobs still in flight
+    /// can publish their result when the scheduler admits them again.
+    func didReleaseImages() {
+        made.removeAll()
+        order.removeAll()
+    }
+
     /// The starting point's picture of `frame` as the library has it, or nil (the original as before).
     func picture(of frame: LibraryFrame) -> PictureRef? {
         guard Self.applies(to: frame), let m = made[frame.id], m.key == Self.key(frame, edit: frame.edit) else { return nil }

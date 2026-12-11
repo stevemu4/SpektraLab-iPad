@@ -310,6 +310,7 @@
     "$src/Model/FeatureFlags.swift",
     "$src/Model/FilmParams.swift",
     "$src/Model/PrintChemistry.swift",
+    "$src/Model/StartingPoint.swift",
     "$src/Model/FrameEdit.swift",
     "$src/Model/Watermark.swift",
     "$src/Model/LocalLayers.swift",

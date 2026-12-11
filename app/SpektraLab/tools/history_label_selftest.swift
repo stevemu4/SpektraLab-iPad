@@ -64,6 +64,7 @@ import Foundation
         e.filmOff = .init(filmEdgeActive: true, dateBackActive: false)
         e.hdrChoice = true
         e.hdrPeakStops = 3
+        e.params.printChemistry.contrast = 1.25
         e.params.edrChoice = false      // the one state that writes `edrOff`
         e.leak.kind = .allCases.last!
         e.leak.seed = 7
