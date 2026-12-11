@@ -226,6 +226,7 @@
 		23027C76F45CA6D51C45862C /* MacTransitionsCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74AACB4B185ECEFDAC0A7F5D /* MacTransitionsCheck.swift */; };
 		2322FC1A503AA87A4B2F00D9 /* Layer2DisplaySizes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Layer2DisplaySizes.swift; sourceTree = "<group>"; };
 		234E694E206D12A16A234AF8 /* DevelopedPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F106739DC8980EECF5DAFD3D /* DevelopedPicture.swift */; };
+		24018970084C5DF66E507847 /* PadSwipeSelect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67F6C94EA1F3005506A907E9 /* PadSwipeSelect.swift */; };
 		2411DB8A1CC539A4DEC62490 /* Planner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Planner.swift; sourceTree = "<group>"; };
 		2577859D50BAF5D589A2AF74 /* LayersPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ADE8EF8E350DD3B4DF05598 /* LayersPanel.swift */; };
 		25A15B83D345B74E6556F9A8 /* Layer2Copies.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE3C578F6D2980FC7CDEDD78 /* Layer2Copies.swift */; };
@@ -1018,6 +1019,7 @@
 				BEF931BB9D292BC233420568 /* PadImportOptions.swift */,
 				F831FE9042C536B5495C3571 /* PadImportPage.swift */,
 				71F313D3B36F6A1F35DA052C /* PadPhotoImportType.swift */,
+				24018970084C5DF66E507847 /* PadSwipeSelect.swift */,
 				DF56B682556A914615447241 /* PadSettingsAppearance.swift */,
 				3C13AFD8273FC79DADCE570B /* PadSettingsCredits.swift */,
 				208FDDD70FB98C9A331EDAED /* PadSettingsDevelop.swift */,
@@ -1172,6 +1174,7 @@
 		67202E6DB48DD39BB5318021 /* MacWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWindow.swift; sourceTree = "<group>"; };
 		6777BB0BDCCC02FA91D822A8 /* LightSolveFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2EAF18EC5538088E8708D6D /* LightSolveFlow.swift */; };
 		67BA0371C085119BC103B8A1 /* CatalogSourcesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogSourcesStore.swift; sourceTree = "<group>"; };
+		67F6C94EA1F3005506A907E9 /* PadSwipeSelect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadSwipeSelect.swift; sourceTree = "<group>"; };
 		68464DABB341A44D7730D274 /* RawExposure.swift in Sources */ = {isa = PBXBuildFile; fileRef = 475AE2475D5A4B3B5A0C5D5F /* RawExposure.swift */; };
 		688A1AED184FD42ABF1ABE60 /* MacLibraryPreviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacLibraryPreviews.swift; sourceTree = "<group>"; };
 		689F7423F291018251FB4022 /* ViewerPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = E91C427AD55C4053CF4488D7 /* ViewerPane.swift */; };
@@ -1867,6 +1870,14 @@
 		BB211ACB77C38A6810755645 /* MaskPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaskPage.swift; sourceTree = "<group>"; };
 		BBA9B4086F546FD4833D8996 /* LibraryPreviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryPreviews.swift; sourceTree = "<group>"; };
 		BC8C4EA7A9BA20175E1752BE /* WatermarkCanvasStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E54F26E0E2CD3E29F8F7B47 /* WatermarkCanvasStage.swift */; };
+		BCAA0E7A07F7160010BC5CD1 /* Library */ = {
+			isa = PBXGroup;
+			children = (
+				67F6C94EA1F3005506A907E9 /* PadSwipeSelect.swift */,
+			);
+			path = Library;
+			sourceTree = "<group>";
+		};
 		BCBD2BC1097BF22838FD7191 /* MaskRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91864D73C262242E78B94CF3 /* MaskRules.swift */; };
 		BCC51678E39E959C3B5B173C /* PadLibraryWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadLibraryWorkspace.swift; sourceTree = "<group>"; };
 		BCD9B74B4A73E19A5A84AF39 /* MacHistoryPageCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FF02992C68D02F18BDCB59C /* MacHistoryPageCheck.swift */; };
@@ -1965,6 +1976,7 @@
 				D7D3C44A322286170DE16623 /* Develop */,
 				D1A39155C9BD02BC005A9595 /* Export */,
 				152220D744154C426F60177D /* Import */,
+				BCAA0E7A07F7160010BC5CD1 /* Library */,
 				1772EDD5B39C2451A488DD09 /* Settings */,
 			);
 			path = Pad;
