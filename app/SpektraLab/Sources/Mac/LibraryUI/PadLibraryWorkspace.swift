@@ -682,19 +682,19 @@ struct PadLibraryContactSheet<MenuItems: View>: View {
     var body: some View {
         GeometryReader { geo in
             let inset: CGFloat = geo.size.width < 600 ? 16 : 24
-            let gap: CGFloat = 14
+            let gap = PadSheetMetrics.columnGap
             let width = max(1, geo.size.width - 2 * inset)
-            let count = max(1, Int((width + gap) / (164 + gap)))
+            let count = max(1, Int((width + gap) / (PadSheetMetrics.minCell + gap)))
             let side = max(1, floor((width - CGFloat(count - 1) * gap) / CGFloat(count)))
             ScrollViewReader { reader in
                 ScrollView {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap), count: count), spacing: 18) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap), count: count), spacing: PadSheetMetrics.rowGap) {
                         ForEach(rows) { image in
                             let selected = selecting && browser.selection.contains(image.id)
                             Button {
                                 choose(image)
                             } label: {
-                                VStack(alignment: .leading, spacing: 6) {
+                                VStack(alignment: .leading, spacing: PadSheetMetrics.captionGap) {
                                     PadPhotoTile(image: image, side: side, selected: selecting ? selected : nil)
                                         .overlay {
                                             if opening == image.id {
@@ -709,7 +709,15 @@ struct PadLibraryContactSheet<MenuItems: View>: View {
                             .accessibilityIdentifier("mac.library.cell")
                             .onAppear { if image.id == rows.last?.id, store.hasMore { Task { await store.loadMore() } } }
                         }
-                    }.padding(inset)
+                    }
+                    // Select mode: a sideways swipe chooses a run of pictures (`PadSwipeSelect.swift`). The whole grid,
+                    // gaps included, takes the swipe; the points it reads are the grid's own, inside the padding.
+                    .contentShape(Rectangle())
+                    .padSwipeSelect(enabled: selecting,
+                                    geometry: PadSheetGeometry(width: width, columns: count,
+                                                               cellHeight: PadSheetMetrics.cellHeight(side: side)),
+                                    rows: rows, browser: browser)
+                    .padding(inset)
                 }
                 .onChange(of: browser.scrollTarget) { _, id in if let id { reader.scrollTo(id); browser.scrollTarget = nil } }
                 .onChange(of: count, initial: true) { _, n in browser.columns = n }
@@ -742,9 +750,9 @@ struct PadLibraryContactSheet<MenuItems: View>: View {
                     Circle().fill(MacWords.color(tag.rawValue) ?? Theme.dim).frame(width: 8, height: 8)
                 }
             }
-            .frame(height: 16)
+            .frame(height: PadSheetMetrics.captionHeight)
         } else {
-            Color.clear.frame(height: 16).accessibilityHidden(true)
+            Color.clear.frame(height: PadSheetMetrics.captionHeight).accessibilityHidden(true)
         }
     }
 
@@ -773,7 +781,7 @@ struct PadPhotoTile: View {
     let selected: Bool?
 
     var body: some View {
-        let box = CGSize(width: side, height: side * 0.80)
+        let box = CGSize(width: side, height: side * PadSheetMetrics.pictureRatio)
         MacBrowserThumbnail(image: image, picture: box)
             .frame(width: box.width, height: box.height).background(Theme.pictureBackground)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
