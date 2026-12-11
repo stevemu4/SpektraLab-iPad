@@ -56,7 +56,7 @@
    "run": "\"$out/pad_photo_import_type_selftest\" \"$here/SampleSources/scene_raw_srgb.jpg\"",
    "component": "shell",
    "reads": [
-    "Sources/Mac/PadPhotos.swift",
+    "Sources/Pad/Import/PadPhotos.swift",
     "SampleSources/scene_raw_srgb.jpg"
    ]
   },
