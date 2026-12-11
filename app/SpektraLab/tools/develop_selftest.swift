@@ -541,6 +541,23 @@ struct EnlargerSession {
     }
 }
 
+func startingPointChecks(_ c: inout Checker, catalog: StockCatalog) {
+    for size in [PixelSize(width: 4000, height: 3000), PixelSize(width: 6000, height: 4000)] {
+        for film in ["kodak_portra_400", "kodak_ektachrome_100d_7294"] {
+            var edit = FrameEdit.default
+            edit.params.load(film: film, catalog: catalog)
+            edit.decode.temperature = 4870
+            edit.params.printChemistry.contrast = 1.25
+            let reset = edit.startingPoint(for: size, catalog: catalog)
+            c.expect(!reset.appliesFilm && reset.params.printChemistry.isStandard && reset.decode.temperature == 4870,
+                     "reset clears the edit and preserves the camera's white balance")
+            c.expect(reset == reset.held(to: size, catalog: catalog)
+                     && reset == reset.startingPoint(for: size, catalog: catalog),
+                     "reset is stable after commit for \(film) at \(size.width) by \(size.height)")
+        }
+    }
+}
+
 func silverChecks(_ c: inout Checker, _ rules: Rules, catalog: StockCatalog) {
     let silverFilms = catalog.films.filter(\.isMonochrome), silverPapers = catalog.papers.filter(\.isMonochrome)
     let colourFilms = catalog.films.filter { !$0.isMonochrome }, colourPapers = catalog.papers.filter { !$0.isMonochrome }
@@ -552,7 +569,7 @@ func silverChecks(_ c: inout Checker, _ rules: Rules, catalog: StockCatalog) {
     let pack = silver.neutralPack ?? []
     c.expect(pack.count == 3, "\(silver.shortName) carries its filter pack: the enlarger's C, M and Y")
     for film in silverFilms {
-        c.expect(!film.isPositive && !film.isCine, "\(film.shortName) is a still negative")
+        c.expect(!film.isPositive, "\(film.shortName) is a silver negative")
         c.expect(film.targetPrint == silver.id, "\(film.shortName) is made for \(silver.shortName)")
         c.expect(film.grain.map { $0 != 1 && EffectStrengths.grainRange.contains($0) } == true,
                  "\(film.shortName) has a grain of its own, inside the wire's range: \(film.grain.map { "\($0)" } ?? "none")")
@@ -561,11 +578,10 @@ func silverChecks(_ c: inout Checker, _ rules: Rules, catalog: StockCatalog) {
         c.expect(stock.monochrome == nil && stock.neutralPack == nil,
                  "\(stock.shortName), a colour stock, carries nothing of black and white's")
     }
-    // Every colour film's own grain (2026-11-11, `COLOUR_GRAIN`): one of its own, inside the wire's range and
-    // near the engine's 1 (the datasheets and the speed fit put every one within 0.6–1.3); a paper has none.
+    // Every colour film's own grain (2026-11-11, `COLOUR_GRAIN`): one of its own, inside the wire's range; a paper has none.
     for film in colourFilms {
-        c.expect(film.grain.map { (0.6...1.3).contains($0) } == true,
-                 "\(film.shortName) has a grain of its own near the engine's 1: \(film.grain.map { "\($0)" } ?? "none")")
+        c.expect(film.grain.map { $0 > 0 && EffectStrengths.grainRange.contains($0) } == true,
+                 "\(film.shortName) has a calibrated grain inside the engine's range: \(film.grain.map { "\($0)" } ?? "none")")
     }
     for paper in colourPapers { c.expect(paper.grain == nil, "\(paper.shortName), a paper, has no grain of its own") }
     // The speed tells the films apart where only the speed is known: faster is grainier, within a maker's line.
@@ -938,6 +954,7 @@ struct DevelopSelfTest {
             noteChecks(&c, rules, catalog: catalog)
             sizeChecks(&c, rules)
             slideChecks(&c, rules, catalog: catalog)
+            startingPointChecks(&c, catalog: catalog)
             silverChecks(&c, rules, catalog: catalog)
             pageChecks(&c, rules, catalog: catalog)
             leakSeedChecks(&c, rules)

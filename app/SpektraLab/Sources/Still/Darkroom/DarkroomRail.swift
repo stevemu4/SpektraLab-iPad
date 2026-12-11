@@ -5,7 +5,7 @@
 //  §A.1). 2.x kept every one of those controls but split them over Develop's two steps (Film & Paper, Format) and,
 //  on the iPad, over a dock of trays. Still puts them back on one rail, top to bottom:
 //
-//    宽容度 Latitude · 胶片 Film (+ 胶片曝光) · 相纸 Paper · 放大机 Enlarger ·
+//    宽容度 Latitude · 胶片 Film (+ 胶片曝光) · 相纸 Paper · 相纸显影 Paper Development · 放大机 Enlarger ·
 //    尺寸 Size · 片边 Film Edge · 日期后背 Date Back · 移除防光晕 · 效果 Effects ·
 //    裁剪 Crop · 解码 Decode (白平衡 · 曲线 · 高动态范围)
 //
@@ -51,6 +51,7 @@ struct DarkroomRail: View {
                 filmSection
                 FilmExposureRow(session: session, editing: showEdit)
                 paperSection
+                PaperDevelopmentGroup(session: session, editing: showEdit)
                 EnlargerGroup(session: session, indent: 0, rule: true)
                 format
                 cropRow

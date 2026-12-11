@@ -24,7 +24,7 @@ cp "$old_release/tools/selftest_theme_shim.swift" "$out/old/shim.swift"
 swiftc -O -parse-as-library "$out"/old/*.swift "$here/tools/layers_keep_old.swift" -o "$out/layers_keep_old" 2> "$out/old-build.log" \
   || { grep -E "error" "$out/old-build.log" | head -20; exit 1; }
 swiftc -O -parse-as-library -o "$out/layers_keep_check" \
-  "$src/Model/Format.swift" "$src/Model/Localization.swift" "$src/Model/FeatureFlags.swift" "$src/Model/FilmParams.swift" "$src/Model/FrameEdit.swift" "$src/Model/LocalLayers.swift" "$src/Model/Watermark.swift" \
+  "$src/Model/Format.swift" "$src/Model/Localization.swift" "$src/Model/FeatureFlags.swift" "$src/Model/FilmParams.swift" "$src/Model/PrintChemistry.swift" "$src/Model/FrameEdit.swift" "$src/Model/LocalLayers.swift" "$src/Model/Watermark.swift" \
   "$src/Model/Adjustments.swift" "$src/Model/CurveMath.swift" "$src/Model/Geometry.swift" "$src/Model/FilmEdge.swift" "$src/Model/LensEdge.swift" "$src/Model/Stock.swift" \
   "$src/Services/LibraryShelf.swift" "$src/Services/LayerShelf.swift" "$here/tools/selftest_theme_shim.swift" \
   "$here/tools/layers_keep_check.swift" 2> "$out/new-build.log" || { grep -E "error" "$out/new-build.log" | head -20; exit 1; }

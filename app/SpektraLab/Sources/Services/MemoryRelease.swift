@@ -37,6 +37,7 @@ enum MemoryRelease {
     /// The word, from `RenderQueue.onTrimCaches`.
     static func post() {
         RenderedPictures.shared.removeAll()
+        StartingPictures.shared.didReleaseImages()
         tally("rendered_pictures")
         FilmPainter.releaseCorrected()
         NotificationCenter.default.post(name: .spkMemoryWarning, object: nil)

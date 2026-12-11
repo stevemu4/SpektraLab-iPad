@@ -518,8 +518,8 @@ struct StockPreviewRow: View {
                              cardHeight: StripCard<EmptyView>.size(compact: compact).height, rows: rows,
                              onPlace: { stock, place in
                                  guard let card = byStock[stock] else { return }
-                                 // A greyed card is never asked for: nothing is rendered on a paper that cannot print the film.
-                                 if place != .off, live(card) { visible.insert(card.slot) } else { visible.remove(card.slot) }
+                                 // Track geometry even while film is off. show() filters renderable cards.
+                                 if place != .off { visible.insert(card.slot) } else { visible.remove(card.slot) }
                              }) { stock in
             if let card = byStock[stock] {
                 let chosen = card.stock == selected
@@ -592,13 +592,22 @@ struct StockCardButton<Face: View>: View {
             .buttonStyle(.plain)
             .accessibilityLabel(accessibilityName)
             .accessibilityIdentifier(accessibilityID ?? ("stock-preview." + card.slot))
-            .accessibilityValue(live && strip.state(card).isRendering ? L("Developing") : "")
+            .accessibilityValue(accessibilityStatus)
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityActions {
                 if card.canBeStarred() { Button(favouriteWord) { toggleFavourite() } }
                 if live { Button(L("Retry")) { strip.refresh() } }
             }
             .contextMenu { menu }
+    }
+
+    private var accessibilityStatus: String {
+        guard live else { return "" }
+        switch strip.state(card) {
+        case .rendering: return L("Developing")
+        case .failed: return L("Retry")
+        case .ready: return ""
+        }
     }
 
     private func pick() {
@@ -718,7 +727,10 @@ struct StripScroller<ID: Hashable, Cell: View>: View {
                     onPlace(id, place)
                 }
                 // A card the lazy row lets go of has no place: a choice of it is brought to the middle.
-                .onDisappear { placement[id] = nil }
+                .onDisappear {
+                    placement[id] = nil
+                    onPlace(id, .off)
+                }
         }
     }
 }

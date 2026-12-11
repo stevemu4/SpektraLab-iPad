@@ -41,9 +41,6 @@ final class PadSmokeUITests: XCTestCase {
         XCTAssertTrue(photos.element(boundBy: 2).waitForExistence(timeout: 20), app.debugDescription)
         for i in 0..<3 { tap(photos.element(boundBy: i)) }
         tap(named(app.navigationBars.buttons, ["完成", "Done", "Add", "添加"]))
-        let go = el("mac.import.go")
-        XCTAssertTrue(go.waitForExistence(timeout: 30))
-        XCTAssertTrue(go.wait(for: \.isEnabled, toEqual: true, timeout: 30), app.debugDescription)
     }
     func testEditedCollectionSurvivesBothFilterResets() {
         start()
@@ -76,20 +73,11 @@ final class PadSmokeUITests: XCTestCase {
         start()
         let previous = Set(cells.allElementsBoundByIndex.map(\.label))
         let n = cells.count
-        photos(); shot("import-photos")
-        tap(el("pad.import.options"))
-        XCTAssertFalse(app.switches.matching(NSPredicate(format: "label CONTAINS %@", "子文件夹")).firstMatch.exists)
-        XCTAssertFalse(named(app.buttons, ["拷贝到文件夹"]).exists)
-        shot("import-options")
-        let storage = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "拷贝进 Still", "拷贝进 Still")).firstMatch
-        reveal(storage)
-        tap(named(app.buttons, ["完成", "Done"]))
-        tap(el("pad.import.selection")); tap(named(app.buttons, ["取消全选"]))
-        XCTAssertTrue(el("mac.import.go").label.contains("3"))
-        XCTAssertTrue(el("mac.import.go").isEnabled)
-        tap(el("mac.import.go"))
-        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 40), app.debugDescription)
+        photos()
+        XCTAssertTrue(cells.element(boundBy: n + 2).waitForExistence(timeout: 45), app.debugDescription)
         XCTAssertEqual(cells.count, n + 3, app.debugDescription)
+        XCTAssertFalse(el("mac.import.go").exists)
+        shot("direct-photos-import")
         guard let imported = cells.allElementsBoundByIndex.first(where: { !previous.contains($0.label) }) else {
             return XCTFail("No new fixture photo in the library")
         }
@@ -145,13 +133,11 @@ final class PadSmokeUITests: XCTestCase {
         let onDevice = named(app.descendants(matching: .any), ["On My iPad", "我的 iPad", "我的iPad", "在我的 iPad 上"])
         _ = onDevice.waitForExistence(timeout: 8)
         if onDevice.exists && onDevice.isHittable { onDevice.tap() }
-        func file(_ name: String) -> XCUIElement {
-            app.descendants(matching: .any).matching(NSPredicate(format: "(label == %@ OR label BEGINSWITH %@) AND elementType != %d", name, name + ",", XCUIElement.ElementType.navigationBar.rawValue)).firstMatch
-        }
-        let target = file(name)
-        if !target.exists { tap(file("Still")) }
-        XCTAssertTrue(target.waitForExistence(timeout: 8), app.debugDescription)
-        target.tap()
+        let target = app.collectionViews["File View"].cells.matching(
+            NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ",")
+        ).firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 10), app.debugDescription)
+        target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
         let open = named(app.buttons, ["Open", "打开", "開啟", "Choose", "选取"])
         tap(open)
         XCTAssertTrue(el("mac.import.go").waitForExistence(timeout: 15),app.debugDescription)
@@ -245,9 +231,13 @@ final class PadSmokeUITests: XCTestCase {
                 }
             }
         }
-        for _ in 0..<12 {
+        for _ in 0..<32 {
             if item.exists && item.isHittable { return }
-            scroll(rail, up: up)
+            let towardsEnd = item.exists ? item.frame.midY > rail.frame.midY : up
+            // Drag in the margin so a nested stock list or slider cannot consume the gesture.
+            let start = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: towardsEnd ? 0.85 : 0.15))
+            let end = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: towardsEnd ? 0.15 : 0.85))
+            start.press(forDuration: 0.05, thenDragTo: end)
         }
         XCTAssertTrue(item.exists && item.isHittable, app.debugDescription)
     }
@@ -331,6 +321,27 @@ final class PadSmokeUITests: XCTestCase {
         tap(el("pad.library.sources"))
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "已修改照片")).firstMatch)
         XCTAssertTrue(pair.waitForExistence(timeout: 10), app.debugDescription)
+    }
+
+    func testGreyFilmCardStartsVisiblePreviews() {
+        allPhotos()
+        openStocks(photographs.firstMatch)
+        let none = el("still.stockList.noFilm")
+        if !none.isHittable { revealInRail(none, in: "still.stockList.film", up: false) }
+        tap(none)
+        let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "stock-preview.film:"))
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 15))
+        let visible = cards.allElementsBoundByIndex.filter { $0.isHittable }.map(\.identifier)
+        guard let first = visible.first else { return XCTFail("No visible film cards") }
+        let card = el(first)
+        tap(card)
+        XCTAssertTrue(card.wait(for: \.isSelected, toEqual: true, timeout: 10))
+        for id in visible {
+            let item = el(id)
+            let settled = NSPredicate(format: "exists == YES AND (value == nil OR value == '')")
+            let ready = XCTNSPredicateExpectation(predicate: settled, object: item)
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 60), .completed, id)
+        }
     }
 
     func testChooseFilmWithoutSwitch() {

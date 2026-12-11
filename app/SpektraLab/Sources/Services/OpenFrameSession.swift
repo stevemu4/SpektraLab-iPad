@@ -1333,6 +1333,22 @@ final class OpenFrameSession {
         change { $0.resetDevelop() }
     }
 
+    /// 还原为原图 (Revert to Original, the owner 2026-12-11): every develop and edit undone at once, the film off —
+    /// the frame's starting point (`FrameEdit.startingPoint`), which Compare's left half is. One step of Undo. A pair
+    /// and a double keep their own ↺: their look is shared by frames.
+    func revertToOriginal() {
+        guard let frame, !frame.isComposite else { return }
+        let start = edit.startingPoint(for: frame.originalSize)
+        guard edit != start else { return }
+        change { $0 = start }
+    }
+
+    /// Whether 还原为原图 has anything to do here.
+    var canRevertToOriginal: Bool {
+        guard let frame, !frame.isComposite else { return false }
+        return edit != edit.startingPoint(for: frame.originalSize)
+    }
+
     // MARK: Edit — Layer 2
 
     /// Show `next`: the top bar's Develop | Edit. The visit's clock follows it.

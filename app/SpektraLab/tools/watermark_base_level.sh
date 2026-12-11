@@ -22,7 +22,7 @@ res="$here/build/engine-macosx/EngineResources"
 swiftc -O -parse-as-library -import-objc-header "$bridge" -I "$root/engine/include" \
   -L "$eng/build" -lspektralab_engine -Xlinker -rpath -Xlinker "$eng/build" \
   "$here/tools/watermark_base_level.swift" "$here/Sources/Model/Format.swift" "$here/Sources/Model/Localization.swift" \
-  "$here/Sources/Model/FilmParams.swift" "$here/Sources/Model/CurveMath.swift" \
+  "$here/Sources/Model/FilmParams.swift" "$here/Sources/Model/PrintChemistry.swift" "$here/Sources/Model/CurveMath.swift" \
   -o "$out/watermark_base_level" 2> "$out/watermark-base-level-build.log" \
   || { grep -E "error" -A 3 "$out/watermark-base-level-build.log" | head -40; exit 1; }
 "$out/watermark_base_level" "$res" "$here/Resources/DIView-Cineon-to-ProPhoto.cube"
