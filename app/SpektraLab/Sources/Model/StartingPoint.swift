@@ -26,6 +26,11 @@ extension FrameEdit {
         e.frameSeed = frameSeed
         e.filmEdge.cameraSeed = filmEdge.cameraSeed
         e.decode.lensFields = decode.lensFields
+        e.decode.rawExposureTreatment = decode.rawExposureTreatment
+        // Keep the camera's as-shot WB readback (`OpenFrameSession.readAsShot`), otherwise the decode's
+        // writeback moves `edit.decode.temperature`/`.tint` off 5500/0 and re-enables Revert to Original.
+        if decode.temperatureAsShot { e.decode.temperature = decode.temperature }
+        if decode.tintAsShot { e.decode.tint = decode.tint }
         (e.params.filmStock, e.params.printStock) = (params.filmStock, params.printStock)
         e.setAppliesFilm(false)
         return e
