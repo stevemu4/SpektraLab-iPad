@@ -66,6 +66,8 @@ while IFS= read -r -d '' file; do
     rel=${file#"$src"/}
     case "$rel" in
         Pad/*) continue ;;
+        # Upstream legacy filename shared by both Mac Catalyst and iPad; keep in place to avoid merge conflicts.
+        Features/Develop/PadDevelopPage.swift) continue ;;
     esac
     echo "FAIL [Pad prefix outside Sources/Pad]: $rel" >&2
     failures=$((failures + 1))
