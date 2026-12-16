@@ -259,7 +259,7 @@ struct DevelopCanvas: View {
             .overlay {
                 if FeatureFlags.maskLayers, allowsOriginalHold, !showsSplit, !displaysOriginal,
                    let session = model.openSession(frame.id), session.neutralPick == nil, LayerRules.takesMasks(session.layerPiece),
-                   let toS = maskViewMatrix {
+                   let toS = maskViewMatrix(session) {
                     MaskStage(session: session, frameID: frame.id, source: frame.originalSize, shown: shown, area: area, toS: toS)
                 }
             }
@@ -418,12 +418,21 @@ struct DevelopCanvas: View {
     /// The cut picture's normalised coordinates → S (RFC-052 §3's third row, `MaskFrame.view`): Edit's crop of the
     /// finished canvas as `cut` draws it, then the finished canvas → S (`AppServices.finishedToSource`). The zoom is the
     /// picture's rect itself (`shown`), so it is the identity here. Nil where the finished canvas has no map to S.
-    private var maskViewMatrix: MaskMatrix? {
+    private func maskViewMatrix(_ session: OpenFrameSession) -> MaskMatrix? {
         var mapped = edit, printCrop = edit.printCrop
         #if DEBUG
         (mapped, printCrop) = MaskStageProbe.breaking(edit)      // `--masks-check-break`'s; nothing outside a check
         #endif
-        guard let finished = model.finishedToSource(frame, edit: mapped) else { return nil }
+        // Finished masks follow Edit's pass. A scene mask follows the gate of the
+        // preview on screen until the full-size detail takes its place.
+        var scenePreview: PixelSize?
+        #if SPK_ENGINE
+        if mapped.filmEdge.effective, zoom <= 1.01 || fullView?.detail == nil,
+           (session.pickedMaskLayer?.stage ?? (session.surface == .edit ? .finished : .scene)) == .scene {
+            scenePreview = session.developed?.size
+        }
+        #endif
+        guard let finished = model.finishedToSource(frame, edit: mapped, scenePreview: scenePreview) else { return nil }
         let base = DevelopedFrameView.finishedSize(frame: frame, edit: edit, model: model, developed: developed)
         return MaskFrame.view(finished: finished, printCrop: printCrop, finishedSize: base)
     }

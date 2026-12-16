@@ -83,6 +83,10 @@ enum MacMaskFlatCheck {
         guard let s = await MacMasksCheck.develop(m, flat.id) else { return r.check(false, "flat: the flat frame opens") }
         s.change { e in
             e.layers = nil; e.geometry = .default; e.printCrop = .default; e.filmEdge.active = false
+            // Match film_geometry_dump's reference camera and frame. Imports draw a random
+            // frame seed and each scratch home has a different camera, moving the gate.
+            e.filmEdge.cameraSeed = 1
+            e.frameSeed = 1
             e.params.effects.grain = 0; e.params.effects.halation = 0; e.params.effects.glare = 0
         }
         tools.putDown(); tools.held = false; tools.alone = false
@@ -119,9 +123,12 @@ enum MacMaskFlatCheck {
                 ("a film edge", { $0.geometry = .default; $0.filmEdge.active = true }),
             ]
             for (name, mutate) in framings {
-                let stamp = s.developed?.stamp
                 s.change(mutate)
-                _ = await MacMasksCheck.until(60, every: 100) { s.developed?.stamp != stamp && !s.isCatchingUp }
+                // The initial framing is a no-op, and a print crop can be display-only.
+                // Neither guarantees a new develop stamp.
+                guard await MacMasksCheck.until(60, every: 100, { !s.isCatchingUp && s.developedCGImage != nil }) else {
+                    return r.check(false, "flat (\(stage.rawValue)): \(name) did not settle")
+                }
                 await MacMasksCheck.settle(m)
                 // Each layer alone against none: the stroke's, then the gradient's.
                 for (what, layer) in [("strokes", id), ("gradient", gid)] {
@@ -136,10 +143,14 @@ enum MacMaskFlatCheck {
                     await settled(s, m, stage: stage)
                     var overlay = await MacMaskToolsCheck.overlay(s)
                     if overlay == nil { await MacMasksCheck.settle(m); overlay = await MacMaskToolsCheck.overlay(s) }     // a mode just switched
-                    guard let layeredImage = await picture(s, m, stage: stage), let ov = overlay,
+                    let layered = await picture(s, m, stage: stage)
+                    guard let layeredImage = layered, let ov = overlay,
                           let oc = ov.made.image.cgImage, let o = MacMaskToolsCheck.pixels(oc),
                           let base = plane(plainImage), let lay = plane(layeredImage), base.w == lay.w, base.h == lay.h else {
-                        r.check(false, "flat (\(stage.rawValue)): \(name), \(what): the pictures and the overlay"); continue
+                        let size = layered.map { "\($0.width)x\($0.height)" } ?? "missing"
+                        r.check(false, "flat (\(stage.rawValue)): \(name), \(what): the pictures and the overlay",
+                                "plain \(plainImage.width)x\(plainImage.height), layered \(size), overlay \(overlay != nil)")
+                        continue
                     }
                     for o in others { s.setLayerOn(o, true) }
                     guard let f = s.frame else { continue }
@@ -249,8 +260,13 @@ enum MacMaskFlatCheck {
                     }
                 }
             }
+            let edgeStamp = s.developed?.stamp
             s.change { $0.layers = nil; $0.geometry = .default; $0.printCrop = .default; $0.filmEdge.active = false }
             tools.held = false
+            // Finish must start on the unframed picture, after the last scene case's film edge is gone.
+            if stage == .scene, await MacMasksCheck.developed(s, m, from: edgeStamp) == nil || s.isCatchingUp {
+                return r.check(false, "flat: the film edge cleared before the finished layers")
+            }
         }
         r.unreached(String(format: "flat geometry: over every framing and both modes, the worst edge overlay against effect %.2f canvas px (bar 1); the overlay moved from where the stroke is at most %.2f (bar %.2f); the developed effect at most %.2f (bar %.2f, the engine's)", worst, worstShift, bar, worstEffect, effectBar))
     }

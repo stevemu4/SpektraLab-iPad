@@ -127,7 +127,10 @@ final class SceneLayerHost: @unchecked Sendable {
         device float* px = img + 4u * i;
         const float r = px[0], gg = px[1], b = px[2];
         if (!colour) {
-            const float gain = exp2(E);
+            // Metal exp2(-2) can be two ulps low even in precise mode. Scale the
+            // fractional gain by an exact power of two. Bound only the integer conversion.
+            const float stops = clamp(floor(E), -126.0f, 127.0f);
+            const float gain = ldexp(exp2(E - stops), int(stops));
             px[0] = r * gain; px[1] = gg * gain; px[2] = b * gain;
             return;
         }

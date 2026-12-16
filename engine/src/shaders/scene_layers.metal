@@ -103,7 +103,10 @@ kernel void spk_scene_layers(device const float* img [[buffer(0)]],
     }
     const float r = img[3u * i], gg = img[3u * i + 1u], b = img[3u * i + 2u];
     if (!colour) {
-        const float gain = exp2(E);
+        // Metal exp2(-2) can be two ulps low even in precise mode. Scale the
+        // fractional gain by an exact power of two. Bound only the integer conversion.
+        const float stops = clamp(floor(E), -126.0f, 127.0f);
+        const float gain = ldexp(exp2(E - stops), int(stops));
         out[3u * i] = r * gain;
         out[3u * i + 1u] = gg * gain;
         out[3u * i + 2u] = b * gain;

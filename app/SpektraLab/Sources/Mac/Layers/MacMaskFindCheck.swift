@@ -194,7 +194,12 @@ enum MacMaskFindCheck {
         MaskFindingProbe.broken = rule
         defer { MaskFindingProbe.broken = nil }
         guard let s = await MacMasksCheck.develop(m, a.id) else { return r.check(false, "find: A opens in Develop") }
-        s.show(.develop)
+        // The popovers are attached to the Layers rail. Changing the session's
+        // surface alone leaves Finish on screen and the buttons unmounted.
+        guard let bar = MacShellBar.shared.develop, bar.frameID == a.id else {
+            return r.check(false, "find: the RAW owns the darkroom bar")
+        }
+        bar.chooseSurface(.develop)
         lensAsFound = m.library.frame(a.id)?.edit.decode.lensCorrection
         setLens(m, false)
         s.change { $0.layers = nil }
@@ -462,7 +467,10 @@ enum MacMaskFindCheck {
         guard let id = s.layerPick.maskID, let before = await plane(s, id) else { return r.check(false, "完善蒙版…: 主体 1") }
         tools.alone = false
         tools.refineOpen = .panel
-        let shown = await MacMasksCheck.until(10) { tools.alone && tools.aloneShown(s) }
+        let shown = await MacMasksCheck.until(10) {
+            let overlay = MaskOverlay.shared.made
+            return tools.aloneShown(s) && overlay?.mode == .alone && overlay?.layer == id
+        }
         await MacMasksCheck.captured("09-refine-mask")
         // The drag with the popover open and the mask alone on the picture: what crashed (`MaskOverlay.render`'s copy).
         let steps0 = await MacMaskToolsCheck.steps(m, a.id)
@@ -473,7 +481,7 @@ enum MacMaskFindCheck {
         let steps1 = await MacMaskToolsCheck.steps(m, a.id)
         let after = await plane(s, id)
         tools.refineOpen = nil
-        let back = await MacMasksCheck.until(10) { !tools.alone }
+        let back = await MacMasksCheck.until(10) { !tools.alone && MaskOverlay.shared.made?.mode != .alone }
         r.check(shown && back, "完善蒙版…: the mask alone while it is open, the view as it was when it closes")
         r.check(steps1 == steps0 + 1 && s.edit.layers?[id]?.feather == 0.012 && after != nil && after! != before
                 && MaskRules.featherText(0.012) == "12",
