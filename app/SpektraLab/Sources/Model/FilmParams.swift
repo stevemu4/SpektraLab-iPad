@@ -605,6 +605,7 @@ struct FilmParams: Codable, Equatable, Sendable {
             contrastMask = "contrastMask", sceneLatitude = "sceneLatitude", effects = "effects",
             printEffects = "printEffects"
         case digitalIntermediate = "digitalIntermediate"
+        case printChemistry = "printChemistry"
         case sceneLatitudeOther = "sceneLatitudeOther", placementIsRight = "placementIsRight", pairSplit = "pairSplit",
             sceneCurve = "sceneCurve"
     }
@@ -750,6 +751,8 @@ struct FilmParams: Codable, Equatable, Sendable {
     static let preflashMax: Double = 0.2
     /// RFC-024. Print layer.
     var contrastMask = ContrastMaskSettings()
+    /// 相纸显影: how the paper is developed (`PrintChemistry`). Print layer.
+    var printChemistry = PrintChemistry()
     /// RFC-023. Shoot layer.
     var sceneLatitude = SceneLatitudeSettings()
     /// **A half-frame pair has a placement a frame** (the desktop's own three
@@ -834,6 +837,7 @@ struct FilmParams: Codable, Equatable, Sendable {
         edrChoice = nil
         preflashExposure = 0
         contrastMask = ContrastMaskSettings()
+        printChemistry = PrintChemistry()
         sceneLatitude = SceneLatitudeSettings()
         effects = EffectStrengths()
         printEffects = true
@@ -871,6 +875,7 @@ struct FilmParams: Codable, Equatable, Sendable {
         preflashExposure = try c.decodeIfPresent(Double.self, forKey: .preflashExposure) ?? 0
         contrastMask = try c.decodeIfPresent(ContrastMaskSettings.self, forKey: .contrastMask)
             ?? ContrastMaskSettings()
+        printChemistry = try c.decodeIfPresent(PrintChemistry.self, forKey: .printChemistry) ?? PrintChemistry()
         sceneLatitude = try c.decodeIfPresent(SceneLatitudeSettings.self, forKey: .sceneLatitude)
             ?? SceneLatitudeSettings()
         effects = try c.decodeIfPresent(EffectStrengths.self, forKey: .effects) ?? EffectStrengths()
@@ -880,6 +885,41 @@ struct FilmParams: Codable, Equatable, Sendable {
         placementIsRight = try c.decodeIfPresent(Bool.self, forKey: .placementIsRight) ?? false
         pairSplit = try c.decodeIfPresent(Double.self, forKey: .pairSplit) ?? 0
         sceneCurve = try c.decodeIfPresent(CurveSet.self, forKey: .sceneCurve) ?? CurveSet()
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(filmStock, forKey: .filmStock)
+        try c.encode(printStock, forKey: .printStock)
+        try c.encode(exposureCompensationEV, forKey: .exposureCompensationEV)
+        try c.encodeIfPresent(autoExposureMethod, forKey: .autoExposureMethod)
+        try c.encode(autoExposure, forKey: .autoExposure)
+        try c.encode(filmFormatMM, forKey: .filmFormatMM)
+        try c.encode(filmFrame, forKey: .filmFrame)
+        try c.encode(filmSide, forKey: .filmSide)
+        try c.encode(sideLengthMM, forKey: .sideLengthMM)
+        try c.encode(grainActive, forKey: .grainActive)
+        try c.encode(halationActive, forKey: .halationActive)
+        try c.encode(antihalationRemoved, forKey: .antihalationRemoved)
+        try c.encode(printBrightnessStops, forKey: .printBrightnessStops)
+        try c.encode(yFilterShift, forKey: .yFilterShift)
+        try c.encode(mFilterShift, forKey: .mFilterShift)
+        try c.encode(glareActive, forKey: .glareActive)
+        try c.encode(scanFilm, forKey: .scanFilm)
+        try c.encode(digitalIntermediate, forKey: .digitalIntermediate)
+        try c.encode(edrValue, forKey: .edrValue)
+        try c.encodeIfPresent(edrChosenOff, forKey: .edrChosenOff)
+        try c.encode(preflashExposure, forKey: .preflashExposure)
+        try c.encode(contrastMask, forKey: .contrastMask)
+        // Omit at standard so pre-existing 2.1.4 sidecars round-trip unchanged (`persisted_check`).
+        if !printChemistry.isStandard { try c.encode(printChemistry, forKey: .printChemistry) }
+        try c.encode(sceneLatitude, forKey: .sceneLatitude)
+        try c.encode(effects, forKey: .effects)
+        try c.encode(printEffects, forKey: .printEffects)
+        try c.encode(sceneLatitudeOther, forKey: .sceneLatitudeOther)
+        try c.encode(placementIsRight, forKey: .placementIsRight)
+        try c.encode(pairSplit, forKey: .pairSplit)
+        try c.encode(sceneCurve, forKey: .sceneCurve)
     }
 
     static let `default` = FilmParams()
@@ -929,6 +969,18 @@ struct FilmParams: Codable, Equatable, Sendable {
             ("contrast_mask_core", .double(contrastMask.core), .print),
             ("contrast_mask_scale", .double(contrastMask.scale.clamped(to: ContrastMaskSettings.scaleRange)), .print),
             ("contrast_mask_scheme", .string(contrastMask.scheme), .print),
+            // 相纸显影 (API-SPEC §26): sent always, like the mask's. At its standard the switch is off, which the
+            // engine treats as a structural bypass (the paper's fitted curves, unchanged), so a frame that never
+            // touched it renders as before; its stamp moves once, as every new field's does.
+            ("print_morph_active", .bool(!printChemistry.isStandard), .print),
+            ("print_gamma_factor", .double(printChemistry.contrast.clamped(to: PrintChemistry.gammaRange)), .print),
+            ("print_gamma_factor_fast", .double(printChemistry.highlights.clamped(to: PrintChemistry.gammaRange)), .print),
+            ("print_gamma_factor_slow", .double(printChemistry.shadows.clamped(to: PrintChemistry.gammaRange)), .print),
+            ("print_gamma_factor_red", .double(printChemistry.red.clamped(to: PrintChemistry.gammaRange)), .print),
+            ("print_gamma_factor_green", .double(printChemistry.green.clamped(to: PrintChemistry.gammaRange)), .print),
+            ("print_gamma_factor_blue", .double(printChemistry.blue.clamped(to: PrintChemistry.gammaRange)), .print),
+            ("print_developer_exhaustion",
+             .double(printChemistry.exhaustion.clamped(to: PrintChemistry.exhaustionRange)), .print),
             // RFC-023 (API-SPEC §12): the resolved curve only; the pull-backs
             // are UI state and stay in the sidecar.
             // Off under the Digital Intermediate (RFC-028): placement fits a

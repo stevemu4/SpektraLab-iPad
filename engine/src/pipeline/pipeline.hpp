@@ -1039,6 +1039,7 @@ private:
         gpu::BufferRef grain_streams;
 
         gpu::BufferRef print_curve_x, print_curve_inv, print_curve_y;
+        gpu::BufferRef standard_paper_y;  // reference for a calibrated minilab print with edited chemistry
         size_t print_curve_k = 0;
 
         gpu::BufferRef scan_chd, scan_base, scan_ixs;

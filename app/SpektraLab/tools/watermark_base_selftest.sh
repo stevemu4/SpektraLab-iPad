@@ -19,7 +19,7 @@ extract() { awk '/^enum DevelopStamp/{f=1} f{print} f&&/^}/{exit}'; }
 { echo "import CoreGraphics"; echo "import Foundation"; awk '/^extension Geometry \{/{f=1} f{print} f&&/^}/{exit}' < "$src/Engine/EngineWire.swift"; } > "$out/CutKey.swift"
 grep -q "enum DevelopStamp240" "$out/DevelopStamp240.swift" && grep -q "enum DevelopStamp " "$out/DevelopStamp.swift" \
   || { echo "watermark_base_selftest: the two stamps could not be read"; exit 1; }
-files=(Model/Format.swift Model/Localization.swift Model/FeatureFlags.swift Model/FilmParams.swift Model/FrameEdit.swift
+files=(Model/Format.swift Model/Localization.swift Model/FeatureFlags.swift Model/FilmParams.swift Model/PrintChemistry.swift Model/FrameEdit.swift
        Model/LocalLayers.swift Model/Watermark.swift Model/Adjustments.swift Model/CurveMath.swift Model/Geometry.swift
        Model/FilmEdge.swift Model/LensEdge.swift Model/Stock.swift Services/WatermarkStore.swift Engine/HostCut.swift
        Engine/FinishedCut.swift Engine/PictureMemory.swift Engine/WatermarkComposite.swift Engine/WatermarkBase.swift

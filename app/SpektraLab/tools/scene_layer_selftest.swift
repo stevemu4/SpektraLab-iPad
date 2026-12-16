@@ -178,7 +178,7 @@ import simd
         // A full mask of e stops: the scalar gain 2^e to the bit; a pixel no layer reaches: untouched.
         var fullLayer = LocalLayer(name: "All", stage: .scene, parts: [])
         fullLayer.invert = true
-        for e in [-2.0, -0.5, 0.5, 2.0] {
+        for e in [-3.0, -2.0, -1.5, -1.0, -0.5, 0.5, 1.0, 1.5, 2.0, 3.0] {
             fullLayer.scene = SceneDeltas(exposure: e)
             let a = SceneLayerWire.ask(LocalLayers(items: [fullLayer]), source: source, hostCut: nil, decode: source)!
             let plane = try await baker.bake(fullLayer, source: source)

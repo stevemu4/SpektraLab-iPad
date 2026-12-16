@@ -55,6 +55,7 @@ final class AppServices {
     /// Where the model's own settings are kept: the app's domain, or a check's suite (`init`).
     @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored private var filmEdges: [FilmEdgeKey: ResolvedFilmEdge?] = [:]
+    @ObservationIgnored private var previewGate: (request: FilmEdgeRequest, geometry: FilmGeometry)?
     /// Each frame's last `finishedLayers`, by what it was made of: a page asks on every redraw, and a layer's key is
     /// an encoding and a hash.
     @ObservationIgnored private var finishedMade: [LibraryFrame.ID: (of: FinishedLayersOf, made: FinishedLayers?)] = [:]
@@ -562,12 +563,25 @@ final class AppServices {
 
     /// The picture's cut and, under a film edge, the gate's place on the film's canvas: what `MaskFrame.finished` is
     /// made of for this frame and edit. Nil under a film edge whose layout is not to be had.
-    private func finishedPlace(_ frame: LibraryFrame, _ e: FrameEdit) -> (Geometry, MaskFrame.FilmBox?)? {
+    private func finishedPlace(_ frame: LibraryFrame, _ e: FrameEdit, scenePreview: PixelSize? = nil) -> (Geometry, MaskFrame.FilmBox?)? {
         let picture = e.pictureGeometry(source: frame.originalSize)
         var film: MaskFrame.FilmBox?
         if e.filmEdge.effective {
             guard let resolved = filmEdge(for: frame, edit: e) else { return nil }
-            let g = resolved.geometry, (box, tilt, centre) = g.pictureBox
+            var g = resolved.geometry
+            // Scene masks precede the film. The engine rounds the rebate and gate origin
+            // in pixels at the decode's resolution, so a scaled full-size gate can drift.
+            if let scenePreview {
+                var request = resolved.request
+                let decode = frame.originalSize.scaled(toLongEdge: frame.previewDevelopLongEdge(e))
+                let gate = picture.gateSize(for: CGSize(width: decode.width, height: decode.height))
+                request.frame = PixelSize(width: Int(gate.width), height: Int(gate.height))
+                if previewGate?.request != request {
+                    previewGate = filmGeometry.geometry(request).map { (request, $0) }
+                }
+                if let previewGate, previewGate.geometry.out == scenePreview { g = previewGate.geometry }
+            }
+            let (box, tilt, centre) = g.pictureBox
             film = MaskFrame.FilmBox(canvasMM: g.canvasMM, box: box, tilt: tilt, centre: centre)
         }
         return (picture, film)
@@ -577,9 +591,9 @@ final class AppServices {
     /// (`finishedLayers`), and the one the page's mask tools compose with the view's own place (`MaskStage`, through
     /// `MaskFrame.view`). One function, so the overlay and the pass cannot disagree. Nil for a piece made of frames, and
     /// under a film edge whose layout is not to be had.
-    func finishedToSource(_ frame: LibraryFrame, edit: FrameEdit? = nil) -> MaskMatrix? {
+    func finishedToSource(_ frame: LibraryFrame, edit: FrameEdit? = nil, scenePreview: PixelSize? = nil) -> MaskMatrix? {
         let e = edit ?? frame.edit
-        guard !frame.isComposite, let (picture, film) = finishedPlace(frame, e) else { return nil }
+        guard !frame.isComposite, let (picture, film) = finishedPlace(frame, e, scenePreview: scenePreview) else { return nil }
         return MaskFrame.finished(picture: picture, source: CGSize(width: frame.originalSize.width, height: frame.originalSize.height), film: film)
     }
 

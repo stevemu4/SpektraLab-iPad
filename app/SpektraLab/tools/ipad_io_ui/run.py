@@ -28,8 +28,14 @@ def checksum(path):
     return hashlib.sha256(path.read_bytes()).digest()
 
 
-def prepare(device, documents, work):
-    if any(documents.glob("*.spkcatalog")) or any((documents / name).exists() for name in ("Field Notes", "Long Roll")):
+def files_root(device):
+    listing = sim("get_app_container", device, "com.apple.DocumentsApp", "groups")
+    groups = dict(line.split("\t", 1) for line in listing.splitlines())
+    return Path(groups["group.com.apple.FileProvider.LocalStorage"]) / "File Provider Storage"
+
+
+def prepare(device, documents, work, files):
+    if any(documents.glob("*.spkcatalog")) or any((files / name).exists() for name in ("Field Notes", "Long Roll")):
         raise SystemExit("Use a fresh test simulator. This application already has a catalog or test folders.")
     media = work / "media"
     media.mkdir()
@@ -38,8 +44,9 @@ def prepare(device, documents, work):
     sim("addmedia", device, *sorted(media.iterdir()))
     for access in ("photos", "photos-add"):
         sim("privacy", device, "grant", access, BUNDLE)
-    field = documents / "Field Notes"
-    roll = documents / "Long Roll"
+    # Exercise Files through its On My iPad provider, outside the app catalog.
+    field = files / "Field Notes"
+    roll = files / "Long Roll"
     field.mkdir()
     roll.mkdir()
     for i in range(1, 7):
@@ -89,12 +96,12 @@ def verify_single(device, documents):
     print(f"Photos import: 3 originals. File and album export: {files[0].name}, SHA-256 {checksum(files[0]).hex()}.", flush=True)
 
 
-def verify_stop(documents):
+def verify_stop(documents, files):
     kept = list(documents.glob("*.spkcatalog/Originals/**/Roll-*.jpg"))
-    total = sum(1 for _ in (documents / "Long Roll").glob("Roll-*.jpg"))
+    total = sum(1 for _ in (files / "Long Roll").glob("Roll-*.jpg"))
     assert 0 < len(kept) < total, f"Stop retained {len(kept)} of {total}"
     for photo in kept:
-        assert checksum(photo) == checksum(documents / "Long Roll" / photo.name)
+        assert checksum(photo) == checksum(files / "Long Roll" / photo.name)
     print(f"Stop retained {len(kept)} of {total} catalog originals with their original bytes.", flush=True)
 
 
@@ -109,7 +116,8 @@ def main():
     sim("bootstatus", args.device, "-b")
     sim("install", args.device, args.built_app)
     docs = Path(sim("get_app_container", args.device, BUNDLE, "data")) / "Documents"
-    prepare(args.device, docs, work)
+    files = files_root(args.device)
+    prepare(args.device, docs, work, files)
     sim("ui", args.device, "appearance", "light")
     sim("ui", args.device, "content_size", "large")
     sim("status_bar", args.device, "override", "--time", "9:41", "--batteryState", "charged", "--batteryLevel", "100")
@@ -122,12 +130,12 @@ def main():
         subprocess.run([*common, "test-without-building", *selectors, "-resultBundlePath", str(work / (name + ".xcresult"))], check=True)
 
     try:
-        test("single", "test1Photos", "test2Export")
+        test("single", "test1Photos", "test2Export", "testGreyFilmCardStartsVisiblePreviews")
         verify_single(args.device, docs)
         test("panels", "test2bBatch", "test3Files")
         test("touch", "testChooseFilmWithoutSwitch", "testLibraryPopoverAndEditTools", "testTouchMaskToolsAndHistogramBounds", "testPairExposureKeepsItsTarget", "testCompositeWhiteBalanceOpensSelectedLayer")
         test("stop", "test5Stop")
-        verify_stop(docs)
+        verify_stop(docs, files)
         test("progress", "test6Progress")
         sim("ui", args.device, "content_size", "extra-extra-large")
         test("large", "test4Large")

@@ -22,7 +22,7 @@ mkdir -p "$out"
 bridge="$out/engine_smoke_bridge.h"
 echo '#include "spektralab/spk_engine.h"' > "$bridge"
 # The app's own wire for a new frame (`FilmParams.default`): the placement lines open a photograph with it.
-sources=("$here/tools/engine_smoke.swift" "$here/Sources/Model/Format.swift" "$here/Sources/Model/Localization.swift" "$here/Sources/Model/FilmParams.swift" "$here/Sources/Model/CurveMath.swift")
+sources=("$here/tools/engine_smoke.swift" "$here/Sources/Model/Format.swift" "$here/Sources/Model/Localization.swift" "$here/Sources/Model/FilmParams.swift" "$here/Sources/Model/PrintChemistry.swift" "$here/Sources/Model/CurveMath.swift")
 case "$where" in
   mac)
     eng="$root/engine"

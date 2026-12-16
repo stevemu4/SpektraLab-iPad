@@ -23,13 +23,16 @@ struct FrameView: View {
     /// A geometry to draw through in place of the frame's own: the develop
     /// session's, which is ahead of the library while a control moves.
     var geometry: Geometry? = nil
-    /// The frame as decoded, before the film (develop's *Original*). Falls back
-    /// to the developed picture when there is no original to show.
+    /// The frame as decoded, before the film (develop's *Original*): a RAW's starting point once made
+    /// (`StartingPictures`), else its own original. Falls back to the developed picture when there is no original.
     var showsOriginal = false
 
     var body: some View {
         let g = geometry ?? frame.pictureGeometry
-        let picture = showsOriginal ? (frame.originalPicture ?? frame.picture) : frame.picture
+        // A RAW's original is its starting point where that has been made (`StartingPictures`): Apple's decode with
+        // nothing done, not the camera's embedded JPEG, so Compare shows only what the film and the edits did.
+        let picture = showsOriginal ? (StartingPictures.shared.picture(of: frame) ?? frame.originalPicture ?? frame.picture)
+                                    : frame.picture
         if !showsOriginal, let developed = frame.shownDevelop {
             // The engine's develop: already cut, so nothing cuts it again. With
             // Edit's layer on it, its edited copy (`Layer2Copies`). One whose

@@ -302,6 +302,8 @@ struct SettingsClip: Codable, Equatable, Sendable {
         if groups.contains(.filmAndPaper) {
             out.params.filmStock = s.params.filmStock
             out.params.printStock = s.params.printStock
+            // How the paper is developed travels with the paper (`PrintChemistry`).
+            out.params.printChemistry = s.params.printChemistry
             out.params.scanFilm = s.params.scanFilm
             out.params.digitalIntermediate = s.params.digitalIntermediate
         }

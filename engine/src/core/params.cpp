@@ -117,6 +117,20 @@ const SchemaField kFields[] = {
     // matching the export, and 0.25 cost 161 ms per live edit (host Gaussian).
     {"contrast_mask_scale",      "print_render.contrast_mask.scale",      F, PRINT, true, 0.002, 0.12, false},
     {"contrast_mask_scheme",     "print_render.contrast_mask.scheme",     S, PRINT, false, 0, 0, false},
+    // The paper's development (spektrafilm's print chemistry, `PrintCurvesMorphParams`, its GUI's ranges): the
+    // print's density curves re-shaped before they are baked -- the overall gamma, its fast (print highlights) and
+    // slow (mid-tones and print shadows) sub-layers, each colour layer, and the developer's exhaustion, which pulls
+    // the shoulder down while a common offset keeps mid-grey where it was. Native-only (Still, 2026-12-11), placed
+    // with the other native print fields. PRINT layer: the negative is not re-developed. Off is structural:
+    // `print_curves_morph` evaluates the fitted curves unchanged, so a frame without it renders as before.
+    {"print_morph_active",          "print_render.density_curves_morph.active",               B, PRINT, false, 0, 0, false},
+    {"print_gamma_factor",          "print_render.density_curves_morph.gamma_factor",         F, PRINT, true, 0.5, 2.0, false},
+    {"print_gamma_factor_fast",     "print_render.density_curves_morph.gamma_factor_fast",    F, PRINT, true, 0.5, 2.0, false},
+    {"print_gamma_factor_slow",     "print_render.density_curves_morph.gamma_factor_slow",    F, PRINT, true, 0.5, 2.0, false},
+    {"print_gamma_factor_red",      "print_render.density_curves_morph.gamma_factor_red",     F, PRINT, true, 0.5, 2.0, false},
+    {"print_gamma_factor_green",    "print_render.density_curves_morph.gamma_factor_green",   F, PRINT, true, 0.5, 2.0, false},
+    {"print_gamma_factor_blue",     "print_render.density_curves_morph.gamma_factor_blue",    F, PRINT, true, 0.5, 2.0, false},
+    {"print_developer_exhaustion",  "print_render.density_curves_morph.developer_exhaustion", F, PRINT, true, 0.0, 1.0, false},
     // RFC-023's Scene Latitude Mapping, native-only and in the same place for
     // the same reason. SHOOT layer: the gain sits before the film, so an edit
     // re-develops the negative. The knees and rooms are the *resolved* curve
@@ -325,6 +339,19 @@ double* float_slot(Params& p, const std::string& path) {
     if (path == "print_render.contrast_mask.shadows") return &p.print_render.contrast_mask.shadows;
     if (path == "print_render.contrast_mask.core") return &p.print_render.contrast_mask.core;
     if (path == "print_render.contrast_mask.scale") return &p.print_render.contrast_mask.scale;
+    if (path == "print_render.density_curves_morph.gamma_factor") return &p.print_render.density_curves_morph.gamma_factor;
+    if (path == "print_render.density_curves_morph.gamma_factor_fast")
+        return &p.print_render.density_curves_morph.gamma_factor_fast;
+    if (path == "print_render.density_curves_morph.gamma_factor_slow")
+        return &p.print_render.density_curves_morph.gamma_factor_slow;
+    if (path == "print_render.density_curves_morph.gamma_factor_red")
+        return &p.print_render.density_curves_morph.gamma_factor_red;
+    if (path == "print_render.density_curves_morph.gamma_factor_green")
+        return &p.print_render.density_curves_morph.gamma_factor_green;
+    if (path == "print_render.density_curves_morph.gamma_factor_blue")
+        return &p.print_render.density_curves_morph.gamma_factor_blue;
+    if (path == "print_render.density_curves_morph.developer_exhaustion")
+        return &p.print_render.density_curves_morph.developer_exhaustion;
     if (path == "camera.scene_latitude.highlight_knee") return &p.camera.scene_latitude.highlight_knee;
     if (path == "camera.scene_latitude.highlight_room") return &p.camera.scene_latitude.highlight_room;
     if (path == "camera.scene_latitude.shadow_knee") return &p.camera.scene_latitude.shadow_knee;
@@ -400,6 +427,7 @@ bool* bool_slot(Params& p, const std::string& path) {
         return &p.io.digital_intermediate_blue_compensation;
     if (path == "settings.striped") return &p.settings.striped;
     if (path == "print_render.contrast_mask.active") return &p.print_render.contrast_mask.active;
+    if (path == "print_render.density_curves_morph.active") return &p.print_render.density_curves_morph.active;
     if (path == "camera.scene_latitude.active") return &p.camera.scene_latitude.active;
     if (path == "camera.scene_latitude.b_active") return &p.camera.scene_latitude.b_active;
     if (path == "film_render.overscan.active") return &p.film_render.overscan.active;

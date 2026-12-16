@@ -390,8 +390,9 @@ final class ExportService {
             }
             jobs[job.id] = item.id
             let watcher = Task { [weak self] in
-                // The scheduler's view of the job, mirrored into the sheet.
-                while !Task.isCancelled {
+                // The scheduler's view of the job, mirrored into the sheet -- while the job is still this batch's
+                // (SpektraLab 2.4.3: a stopped batch's watcher no longer writes onto the next batch's rows).
+                while !Task.isCancelled, self?.jobs[job.id] != nil {
                     if let s = self?.scheduler.snapshots.first(where: { $0.id == job.id }) {
                         switch s.state {
                         case .running(let p): self?.set(i, .running(p))
@@ -409,6 +410,13 @@ final class ExportService {
             jobs[job.id] = nil
             let file = darkroom?.takeExport(job.id)
             darkroom?.forget(job.id)
+            // Stop already marked this batch's rows. A replacement batch may own the same row indices by the time
+            // the old job returns, so its late result is dropped here, file and all (SpektraLab 2.4.3).
+            if Task.isCancelled {
+                if case .written(let written)? = file { try? FileManager.default.removeItem(at: written.url) }
+                noted("stopped")
+                return
+            }
             switch outcome {
             case .finished:
                 guard folder != nil else { set(i, .done); continue }       // the simulation: its time, and no file

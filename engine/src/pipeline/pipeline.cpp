@@ -382,6 +382,14 @@ bool Pipeline::build(const Params& params, std::string& error) {
         baked_.print_curve_inv = gpu_->upload_persistent_f32(t.inv.data(), t.inv.size(), error);
         baked_.print_curve_y = gpu_->upload_persistent_f32(t.y.data(), t.y.size(), error);
         if (!baked_.print_curve_x || !baked_.print_curve_inv || !baked_.print_curve_y) return false;
+        if (minilab_active_ && params_.print_render.density_curves_morph.active) {
+            Vec standard;
+            PrintCurvesMorphParams neutral;
+            if (!print_curves_morph(print.data.log_exposure, print.data.model, neutral,
+                                    print.info.is_positive(), standard, error)) return false;
+            baked_.standard_paper_y = gpu_->upload_persistent_f32(standard.data(), standard.size(), error);
+            if (!baked_.standard_paper_y) return false;
+        }
         print_curves_host = std::move(morphed);
     }
 
@@ -2066,16 +2074,48 @@ bool Pipeline::minilab_enlarger(float ep[6], std::string& error) {
 bool Pipeline::node_minilab(const Image& in, Image& out, std::string& error) {
     Timer t(this, "printing.minilab");
     if (!alloc_like(in, out, error)) return false;
-    const uint32_t meta[4] = {uint32_t(in.pixels()), di_rows_.n, uint32_t(di_.curve.k), minilab_side_};
+    const bool chemistry = params_.print_render.density_curves_morph.active;
+    const uint32_t meta[7] = {uint32_t(in.pixels()), di_rows_.n, uint32_t(di_.curve.k), minilab_side_,
+                              print_rows_.n, uint32_t(baked_.print_curve_k), uint32_t(chemistry)};
+    float pe[9];
+    for (int c = 0; c < 3; ++c) {
+        pe[c] = float(print_gain_[c]);
+        pe[3 + c] = float(print_offset_[c]);
+        pe[6 + c] = float(print_exposure_gain_[c]);
+    }
     float ep[6] = {1, 1, 1, 0, 0, 0};
     if (!minilab_enlarger(ep, error)) return false;
+    // The toe guard (core/minilab.hpp): lo[3] its start, lo[4] 1 / its width, both in the table's
+    // own log-positive, which is density over Cineon's 0.6. `SPK_MINILAB_TOE_GUARD=0` is the table
+    // alone, for the comparison (tests/minilab_toe_checks.py shows its bars red with it).
+    float lo_guard[5] = {minilab_lo_[0], minilab_lo_[1], minilab_lo_[2],
+                         float(kMinilabToeDensityLo / kDiCineonNegativeGamma),
+                         float(kDiCineonNegativeGamma / (kMinilabToeDensityHi - kMinilabToeDensityLo))};
+    if (const char* sw = std::getenv("SPK_MINILAB_TOE_GUARD"); sw && std::string(sw) == "0") lo_guard[4] = 0.0f;
+#ifndef __APPLE__
+    // spk_minilab.comp has not been given the guard yet (it needs the print's seven buffers and
+    // a Vulkan run to hold it to Metal): off Apple the table prints alone, as it did.
+    const uint32_t meta_table[4] = {meta[0], meta[1], meta[2], meta[3]};
     return gpu_->dispatch("spk_minilab", {
         gpu::Arg::buf(in.buf), gpu::Arg::buf(di_rows_.chd), gpu::Arg::buf(di_rows_.base),
-        gpu::Arg::buf(di_rows_.ixs), gpu::Arg::inline_bytes(ep, 6), gpu::Arg::inline_bytes(meta, 4),
+        gpu::Arg::buf(di_rows_.ixs), gpu::Arg::inline_bytes(ep, 6), gpu::Arg::inline_bytes(meta_table, 4),
         gpu::Arg::buf(baked_.di_curve_x), gpu::Arg::buf(baked_.di_curve_inv), gpu::Arg::buf(baked_.di_curve_y),
         gpu::Arg::buf(minilab_table_), gpu::Arg::inline_bytes(minilab_lo_, 3),
         gpu::Arg::inline_bytes(minilab_inv_, 3), gpu::Arg::buf(out.buf)
     }, in.pixels(), error);
+#else
+    return gpu_->dispatch("spk_minilab", {
+        gpu::Arg::buf(in.buf), gpu::Arg::buf(di_rows_.chd), gpu::Arg::buf(di_rows_.base),
+        gpu::Arg::buf(di_rows_.ixs), gpu::Arg::inline_bytes(ep, 6), gpu::Arg::inline_bytes(meta, 7),
+        gpu::Arg::buf(baked_.di_curve_x), gpu::Arg::buf(baked_.di_curve_inv), gpu::Arg::buf(baked_.di_curve_y),
+        gpu::Arg::buf(minilab_table_), gpu::Arg::inline_bytes(lo_guard, 5),
+        gpu::Arg::inline_bytes(minilab_inv_, 3), gpu::Arg::buf(out.buf),
+        gpu::Arg::buf(print_rows_.chd), gpu::Arg::buf(print_rows_.base), gpu::Arg::buf(print_rows_.ixs),
+        gpu::Arg::inline_bytes(pe, 9), gpu::Arg::buf(baked_.print_curve_x),
+        gpu::Arg::buf(baked_.print_curve_inv), gpu::Arg::buf(baked_.print_curve_y),
+        gpu::Arg::buf(chemistry ? baked_.standard_paper_y : baked_.print_curve_y)
+    }, in.pixels(), error);
+#endif
 }
 
 // The enlarger's filters, as the negative's reading sees them. A filter shift is a

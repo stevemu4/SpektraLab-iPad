@@ -802,6 +802,40 @@ final class EngineRouter {
         #endif
     }
 
+    /// **A RAW's starting point** (`StartingPictures`, 2026-12-11): the whole file as Apple decodes it with nothing
+    /// done (`FrameEdit.startingPoint`) — the film-off develop's own path (`EngineHost.digital`), its own output
+    /// transform — at `longEdge`, uncut and unturned, so *Original* and Compare draw it through the frame's geometry
+    /// as they drew the camera's preview. Submitted under `startSession(frame.id)`, never the frame's own id, so the
+    /// page's develop and its engine session are not touched; taken with `takeAlone` once the job has ended.
+    /// False where there is nothing to develop from or no engine.
+    @discardableResult
+    func prepareStart(_ job: RenderJob, frame: LibraryFrame, edit: FrameEdit, longEdge: Int) -> Bool {
+        #if SPK_ENGINE
+        guard let host, StartingPictures.applies(to: frame), let source = frame.developSource, isHere(frame) else { return false }
+        let start = edit.startingPoint()
+        let lens = lensNow(frame, decode: start.decode)
+        let wire = Self.digitalWire(start)
+        let stamp = DevelopStamp.of(wire: wire, cut: nil, turns: 0, decode: start.decode, isRAW: true, longEdge: longEdge,
+                                    engine: identity, origin: frame.stampOrigin, lens: lens?.word ?? "")
+        var request = EngineHost.Request(frameID: job.frameID, source: source, isRAW: true, decode: start.decode,
+                                         longEdge: longEdge, cut: nil, wire: wire, turnsAfter: 0, stamp: stamp, purpose: .alone)
+        request.lens = lens
+        request.digital = .default
+        return hand(host, job, request)
+        #else
+        return false
+        #endif
+    }
+
+    /// The id a frame's starting point is developed under: not a library frame's, so its job neither coalesces with
+    /// nor stands in for the page's own develops (as `aloneSession`).
+    nonisolated static func startSession(_ frame: UUID) -> UUID {
+        var bytes = frame.uuid
+        bytes.15 ^= 0x5A
+        bytes.14 ^= 0xC3
+        return UUID(uuid: bytes)
+    }
+
     // MARK: what a composed open holds, for the scheduler
 
     #if SPK_ENGINE
