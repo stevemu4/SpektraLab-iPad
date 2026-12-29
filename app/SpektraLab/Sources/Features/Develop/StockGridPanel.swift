@@ -217,7 +217,7 @@ struct StockGrid: View {
     /// One card's button. Its own function, as `StockPreviewRow`'s is (Xcode 26's type checker, 2026-11-08).
     private func cell(_ card: StockPreviewCard, live: Bool) -> some View {
         let chosen = card.stock == selected
-        return StockCardButton(session: session, strip: strip, card: card, selected: chosen, live: live,
+        return StockCardButton(session: session, strip: strip, card: card, selected: chosen, live: live, activateFilmOnPick: card.strip == .film,
                                tapped: { scrolled.tapped = card.stock }) { state, starred in
             StockGridCard(card: card, state: state, starred: starred, selected: chosen, live: live,
                           imageHeight: CGFloat(StockGridRule.imageHeight(width: Double(width))))

@@ -167,6 +167,7 @@ struct MacSettingsStorage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: MacMetric.pt(18)) {
+            EditRecovery(model:model)
             MacSettingsGroup(title: L("On this Mac"),
                              footer: L("They come back when a frame needs them. Originals in your folders and catalogs are never moved or deleted. "
                                        + "This Mac develops up to \(Int(DevicePolicy.current.developCapMegapixels)) MP.")) {

@@ -296,6 +296,7 @@ private struct MacExportScreen: View {
         Group {
             #if os(iOS) && !targetEnvironment(macCatalyst)
             padLayout(binding)
+                .modifier(PadExportRecovery(model:model,page:true))
             #else
             HStack(spacing: 0) {
             column(binding)

@@ -48,6 +48,7 @@ struct PadSettingsStorage: View {
     @ViewBuilder private var rows: some View {
         let usage = library.storage
         let fullElsewhere = max(0, full.bytes - full.inOriginals - full.inPreviews - full.inCache - full.inWorkingCopies)
+        Section { EditRecovery(model:model) }
         Section(L("On this iPad")) {
             LabeledContent(L("Total used"), value: Fmt.fileSize(usage.total + fullElsewhere + folderBytes))
                 .font(.headline)

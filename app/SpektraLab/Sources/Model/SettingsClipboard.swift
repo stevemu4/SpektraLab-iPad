@@ -299,7 +299,9 @@ struct SettingsClip: Codable, Equatable, Sendable {
     private func written(to target: FrameEdit, shown: Double?) -> FrameEdit {
         var out = target
         let s = settings
-        if groups.contains(.filmAndPaper) {
+        if groups.contains(.filmAndPaper), s.appliesFilm {
+            // Restore the remembered edge and date before applying an explicit edge group.
+            out.setAppliesFilm(true)
             out.params.filmStock = s.params.filmStock
             out.params.printStock = s.params.printStock
             // How the paper is developed travels with the paper (`PrintChemistry`).
@@ -449,7 +451,9 @@ extension SettingsClip {
         // An As Shot axis keeps no camera's number: the preset's own paste reads the target's.
         clean.decode = clean.decode.withoutCameraNumbers(DecodeSettings().temperature, tint: DecodeSettings().tint)
         clean.filmEdge.framing = nil; clean.filmEdge.cameraSeed = 0
-        return SettingsClip(groups: groups, settings: clean, sourceName: "", sourceAspect: sourceAspect)
+        var included = groups
+        if !settings.appliesFilm { included.remove(.filmAndPaper) }
+        return SettingsClip(groups: included, settings: clean, sourceName: "", sourceAspect: sourceAspect)
     }
 
     /// What a paste or a preset says when this build lacks a film or paper the clip carries:
@@ -460,7 +464,7 @@ extension SettingsClip {
     }
 
     var missingMaterials: [String] {
-        guard groups.contains(.filmAndPaper) else { return [] }
+        guard groups.contains(.filmAndPaper), settings.appliesFilm else { return [] }
         let c = StockCatalog.shared, p = settings.params
         let filmMissing = !c.films.contains { $0.id == p.filmStock }
         let prints = !c.isSlide(p.filmStock) && !p.scanFilm && !p.digitalIntermediate

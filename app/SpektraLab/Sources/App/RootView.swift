@@ -15,13 +15,18 @@ struct RootView: View {
         // The window's windows (2026-10-20): every push and pop, for `log show … "[navtrace]"`.
         .onChange(of: router.path) { old, new in NSLog("[navtrace] path %@ -> %@", String(describing: old), String(describing: new)) }
         #endif
+        .safeAreaInset(edge:.top,spacing:0) { LibrarySaveWarning(model:model) }
         .modifier(SheetHost(level: 0, active: router.cover == nil))
         .fullScreenCover(item: $router.cover) { cover in
             CoverContent(route: cover)
+                .safeAreaInset(edge:.top,spacing:0) { LibrarySaveWarning(model:model) }
                 .modifier(SheetHost(level: 0))
                 .appEnvironment(model)
                 .modifier(CoverColorScheme(route: cover))
         }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        .modifier(PadExportRecovery(model:model))
+        #endif
         .background(Theme.background.ignoresSafeArea())
         // window: the room the window's controls take, for the top bars to clear (WindowLayout.swift).
         .background(WindowControlsProbe(shape: model.window).ignoresSafeArea())
@@ -67,6 +72,10 @@ struct RootView: View {
         // GPU work is refused in the background: the scheduler holds every job
         // until the app is in front again (RFC-036 §6.7).
         .onChange(of: phase, initial: true) { _, new in
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            PadActivity.shared.scene(new)
+            #endif
+            if new == .active, model.library.saveFailure != nil { model.library.flush() }
             switch new {
             case .active: model.scheduler.frontend.scene = .active
             case .inactive: model.scheduler.frontend.scene = .inactive

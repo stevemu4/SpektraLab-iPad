@@ -1131,14 +1131,13 @@ final class AppServices {
         queuedDevelops.removeAll { ids.contains($0.id) }
         library.remove(ids)
         emptyDoubles(holding: ids)
+        // Never retire edit resources for a deletion that did not reach disk.
+        guard library.flush() else { return }
         // Their found masks' folders, each file another frame still names handed to it first (RFC-052 §8.2).
         let remaining = Dictionary(library.frames.map { ($0.id, $0.edit) }, uniquingKeysWith: { a, _ in a })
         Task.detached(priority: .utility) { await FoundMaskKeeping.framesRemoved(ids, remaining: remaining) }
         // Their histories go with them (PRD-F §3.3); a file that moved keeps its frame, and so its history.
         history.send("remove") { try await $0.remove(ids) }
-        // The library is written before the files go: one that still named
-        // them after the app was ended would come back with frames of nothing.
-        library.flush()
         originals.copies.remove(ids, proxies: proxies)
         stockPreviews.discard(Array(ids))
         Task.detached(priority: .utility) { ImportService.discard(frames) }

@@ -43,10 +43,12 @@ struct LookPreset: Codable, Equatable, Identifiable, Sendable {
     @discardableResult func save(name: String, clip: SettingsClip) -> Bool {
         let name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
         guard !name.isEmpty, !clip.groups.isEmpty else { return false }
+        let ready = clip.transferable
+        guard !ready.groups.isEmpty else { error = L("Choose a setting to save. Film is off."); return false }
         guard !presets.contains(where: { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }) else {
             error = L("A preset with this name already exists"); return false
         }
-        return commit(presets + [LookPreset(name: String(name.prefix(80)), clip: clip.transferable)])
+        return commit(presets + [LookPreset(name: String(name.prefix(80)), clip: ready)])
     }
     @discardableResult func rename(_ id: UUID, to name: String) -> Bool {
         let name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))

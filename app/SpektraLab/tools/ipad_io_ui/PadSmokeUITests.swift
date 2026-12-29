@@ -334,14 +334,17 @@ final class PadSmokeUITests: XCTestCase {
         let visible = cards.allElementsBoundByIndex.filter { $0.isHittable }.map(\.identifier)
         guard let first = visible.first else { return XCTFail("No visible film cards") }
         let card = el(first)
-        tap(card)
-        XCTAssertTrue(card.wait(for: \.isSelected, toEqual: true, timeout: 10))
         for id in visible {
             let item = el(id)
             let settled = NSPredicate(format: "exists == YES AND (value == nil OR value == '')")
             let ready = XCTNSPredicateExpectation(predicate: settled, object: item)
             XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 60), .completed, id)
         }
+        XCTAssertTrue(none.isSelected)
+        XCTAssertFalse(card.isSelected)
+        shot("22-unselected-film")
+        tap(card)
+        XCTAssertTrue(card.wait(for: \.isSelected, toEqual: true, timeout: 10))
     }
 
     func testChooseFilmWithoutSwitch() {
@@ -775,5 +778,174 @@ extension PadSmokeUITests {
         shot("21-gesture")
         XCTAssertTrue(studio("use").exists)
         tap(studio("close"))
+    }
+}
+
+extension PadSmokeUITests {
+    /// Use a disposable simulator with the three sample photos from test1Photos.
+    func testStill22DraftRelaunch() {
+        enterStudio()
+        tap(studio("photo.0"))
+        tap(studio("grid"))
+        let card = studio("cell.4")
+        tap(card.label.contains("已选") ? studio("cell.5") : card)
+        if studio("single").exists { tap(studio("single")) }
+        XCTAssertTrue(studio("draft").waitForExistence(timeout:10),app.debugDescription)
+        app.terminate()
+        enterStudio()
+        tap(studio("photo.0"))
+        XCTAssertTrue(studio("draft").waitForExistence(timeout:10),app.debugDescription)
+        shot("22-unapplied")
+        tap(app.buttons["应用到照片"].firstMatch)
+        XCTAssertTrue(studio("draft").waitForNonExistence(timeout:10))
+        tap(studio("roll"))
+        tap(studio("undoBatch"))
+    }
+
+    func testStill22ExportPhotos() {
+        start()
+        tap(el("pad.library.select"))
+        for i in 0..<3 {
+            let item = cells.element(boundBy:i)
+            if !item.isSelected { tap(item) }
+        }
+        tap(el("pad.library.export"))
+        XCTAssertTrue(el("ipad.export.run").waitForExistence(timeout:40))
+        let toggle = el("ipad.export.photos")
+        if toggle.value as? String != "1" { tap(toggle) }
+        tap(el("ipad.export.run"))
+        XCTAssertTrue(el("ipad.export.done").waitForExistence(timeout:90),app.debugDescription)
+        shot("22-saved")
+        tap(el("ipad.export.done"))
+    }
+}
+
+extension PadSmokeUITests {
+    // Requires an unfinished twelve-print edition in the disposable test catalog.
+    // These are opt-in. Never take over an unrelated in-progress batch.
+    func testStill22ResumePrint() throws {
+        guard ProcessInfo.processInfo.environment["STILL_QUEUE_FIXTURE"] == "print" else { throw XCTSkip("Needs interrupted print fixture") }
+        enterStudio()
+        tap(studio("story"))
+        let resume = app.buttons["接着做"].firstMatch
+        XCTAssertTrue(resume.waitForExistence(timeout:12),app.debugDescription)
+        shot("22-continue-print")
+        tap(resume)
+        app.terminate()
+        enterStudio()
+        tap(studio("story"))
+        tap(resume)
+        XCTAssertTrue(studio("backToBook").waitForExistence(timeout:150),app.debugDescription)
+        shot("22-printed")
+    }
+
+    func testStill22ResumeExport() throws {
+        guard ProcessInfo.processInfo.environment["STILL_QUEUE_FIXTURE"] == "export" else { throw XCTSkip("Needs interrupted export fixture") }
+        app.launchArguments = ["--language","zh-Hans"]
+        app.launch()
+        let resume = app.buttons["接着导"].firstMatch
+        tap(resume)
+        wait(2)
+        XCUIDevice.shared.press(.home)
+        wait(2)
+        app.activate()
+        wait(1)
+        app.terminate()
+        app.launch()
+        shot("22-continue-export")
+        tap(resume)
+        let done = app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@", "已导出 50 张")).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout:240),app.debugDescription)
+        shot("22-export-finished")
+    }
+}
+
+extension PadSmokeUITests {
+    func testStill22ProtectedBatch() throws {
+        guard ProcessInfo.processInfo.environment["STILL_QUEUE_FIXTURE"] == "protected" else { throw XCTSkip("Needs protected photo fixture") }
+        enterStudio()
+        tap(app.buttons["海风"].firstMatch)
+        let apply = studio("all")
+        XCTAssertTrue(apply.waitForExistence(timeout:12))
+        XCTAssertTrue(apply.label.contains("1 张"),apply.label)
+        tap(apply)
+        let totals = app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@",
+                    "将更改 1 张", "锁定 1 张", "已单独调整 1 张")).firstMatch
+        XCTAssertTrue(totals.waitForExistence(timeout:10),app.debugDescription)
+        shot("22-protected")
+        tap(app.buttons["确认套用"].firstMatch)
+        tap(studio("undoBatch"))
+        XCTAssertTrue(studio("undoBatch").waitForNonExistence(timeout:10))
+    }
+
+    func testStill22CannotClose() throws {
+        guard ProcessInfo.processInfo.environment["STILL_QUEUE_FIXTURE"] == "readonly" else { throw XCTSkip("Needs read-only test folder") }
+        enterStudio()
+        tap(studio("close"))
+        shot("22-save-failure")
+        tap(app.buttons["留在这里"].firstMatch)
+        tap(studio("close"))
+        tap(app.buttons["不保存，直接退出"].firstMatch)
+        XCTAssertTrue(el("mac.library.import").waitForExistence(timeout:10))
+    }
+
+    func testStill22OldBook() throws {
+        guard ProcessInfo.processInfo.environment["STILL_QUEUE_FIXTURE"] == "legacy" else { throw XCTSkip("Needs Build 21 fixture") }
+        enterStudio()
+        tap(studio("story"))
+        tap(studio("albums"))
+        let old = app.buttons.containing(NSPredicate(format:"label CONTAINS '第 3 版'")).firstMatch
+        tap(old)
+        XCTAssertTrue(studio("backToBook").waitForExistence(timeout:10),app.debugDescription)
+        shot("22-legacy")
+        tap(studio("backToBook"))
+        tap(studio("toRoll"))
+        tap(studio("close"))
+        XCTAssertTrue(el("mac.library.import").waitForExistence(timeout:10))
+    }
+}
+
+extension PadSmokeUITests {
+    func testStill22LibraryFailure() throws {
+        guard ProcessInfo.processInfo.environment["STILL_QUEUE_FIXTURE"] == "library" else { throw XCTSkip("Needs isolated library write fault") }
+        enterStudio()
+        tap(studio("photo.0"))
+        tap(studio("grid"))
+        let card = studio("cell.4")
+        tap(card.label.contains("已选") ? studio("cell.5") : card)
+        if studio("single").exists { tap(studio("single")) }
+        shot("22-inject-storage-error")
+        wait(1)
+        tap(app.buttons["应用到照片"].firstMatch)
+        tap(app.buttons["知道了"].firstMatch)
+        let retry = app.buttons["重试"].firstMatch
+        XCTAssertTrue(retry.waitForExistence(timeout:8),app.debugDescription)
+        shot("22-write-error")
+        wait(1)
+        tap(retry)
+        XCTAssertTrue(retry.waitForNonExistence(timeout:12),app.debugDescription)
+        XCTAssertTrue(studio("draft").waitForNonExistence(timeout:12))
+        app.terminate()
+        enterStudio()
+        XCTAssertTrue(studio("undoBatch").waitForExistence(timeout:8))
+    }
+    func testStill22Restore() throws {
+        guard ProcessInfo.processInfo.environment["STILL_QUEUE_FIXTURE"] == "restore" else { throw XCTSkip("Needs backup in test library") }
+        start()
+        tap(app.buttons["更多"].firstMatch)
+        tap(app.buttons["设置"].firstMatch)
+        tap(el("mac.settings.section.storage"))
+        tap(el("still.library.restore"))
+        let daily = app.buttons.matching(NSPredicate(format:"label BEGINSWITH '20' AND NOT label CONTAINS '恢复前'")).firstMatch
+        tap(daily)
+        tap(app.buttons["恢复编辑"].firstMatch)
+        let message = app.staticTexts["已恢复编辑"].firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout:15),app.debugDescription)
+        tap(app.buttons["好"].firstMatch)
+        let before = app.buttons.matching(NSPredicate(format:"label CONTAINS '恢复前'")).firstMatch
+        shot("22-backups")
+        tap(before)
+        tap(app.buttons["恢复编辑"].firstMatch)
+        XCTAssertTrue(message.waitForExistence(timeout:15),app.debugDescription)
     }
 }

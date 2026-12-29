@@ -61,7 +61,6 @@ struct StudioButton: View {
 struct PadProofStudio: View {
     @Bindable var lab: PadStudioStore
     @Environment(\.dismiss) private var dismiss
-    @State private var confirm: [String] = []
     @State private var newName = ""
     @State private var saving: StudioLook?
     @State private var overlay: Sheet?
@@ -102,20 +101,23 @@ struct PadProofStudio: View {
                     VStack(spacing:18) {
                         ProgressView().tint(.white)
                         Text(status).monospacedDigit()
-                        Button("取消") { lab.worker?.cancel() }.buttonStyle(StudioPill())
+                        Button("取消") { if lab.freezing { lab.confirmStop = true } else { lab.worker?.cancel() } }.buttonStyle(StudioPill())
                     }.padding(30).background(Color(white:0.145),in:RoundedRectangle(cornerRadius:24))
                 }
             }.foregroundStyle(Color(white:0.90)).tint(Color(white:0.91))
         }
+        .safeAreaInset(edge:.top,spacing:0) { LibrarySaveWarning(model:lab.model) }
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled()
         .animation(reduced ? nil : .easeInOut(duration:0.32),value:lab.route == .fixed)
-        .task { await lab.expand() }
+        .task { lab.finishWrite(); await lab.expand(); lab.findUnfinishedPrint() }
+        .onChange(of:lab.model.library.saveFailure) { _,error in if error == nil { lab.finishWrite() } }
         .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification)) { _ in lab.renderer.clear() }
         .onChange(of:lab.route) { _,r in
             enlarged = false
             if r != .one { originalPinned = false }
             if r == .roll { pen = false }
+            if r == .story { lab.findUnfinishedPrint() }
         }
         .onChange(of:lab.draft) { _,_ in originalPinned = false }
         .sheet(item:$overlay) { which in
@@ -129,7 +131,7 @@ struct PadProofStudio: View {
         }
         .alert(Bundle.main.object(forInfoDictionaryKey:"CFBundleDisplayName") as? String ?? "Still",isPresented:Binding(get:{lab.error != nil},set:{ if !$0 { lab.error = nil } })) {
             Button("知道了",role:.cancel){}
-            if !lab.readOnly { Button("重试保存作品") { lab.persist() } }
+            if !lab.readOnly { Button("重试保存作品") { if lab.model.library.flush() { lab.persist() } } }
         } message:{ Text(lab.error ?? "") }
         .alert("存入配方本",isPresented:Binding(get:{saving != nil},set:{ if !$0 { saving = nil } })) {
             TextField("配方名",text:$newName)
@@ -143,27 +145,33 @@ struct PadProofStudio: View {
                 saving = nil
             }
         }
-        .alert("套用这份配方？",isPresented:Binding(get:{!confirm.isEmpty},set:{ if !$0 { confirm = [] } })) {
+        .alert("套用这份配方？",isPresented:Binding(get:{ lab.pendingBatch != nil },set:{ if !$0 { lab.pendingBatch = nil }}),presenting:lab.pendingBatch) { plan in
             Button("取消",role:.cancel){}
-            Button("确认套用") {
-                if let look = lab.proof { lab.apply(look,keys:confirm,batch:true) }
-            }
-        } message: {
-            let count = confirm.filter { lab.book.locked.contains($0) }.count
-            Text("\(lab.proof?.summary ?? "")\n将更改 \(confirm.count-count) 张，跳过 \(count) 张锁定照片。保留各自的裁剪和局部调整。")
+            if !plan.changes.isEmpty { Button("确认套用") { lab.confirm(plan) } }
+        } message: { plan in
+            Text("\(plan.look.summary)\n将更改 \(plan.changes.count) 张，跳过锁定 \(plan.locked) 张、已单独调整 \(plan.protected) 张。另有 \(plan.unchanged) 张效果相同，无需更改。")
         }
+        .alert("作品未能保存",isPresented:$lab.confirmExit) {
+            Button("重试") { closeStudio() }
+            Button("留在这里",role:.cancel){}
+            Button("不保存，直接退出",role:.destructive) { dismiss() }
+        } message: {
+            Text("直接退出会丢失上次保存后尚未存下的圈选、排序和试片。已应用到图库的调整不会因此撤销。")
+        }
+        .modifier(StudioPrintPrompts(lab:lab))
         .alert("定影为新版本？",isPresented:$confirmFreeze) {
             Button("取消",role:.cancel){}
             Button("开始定影") { lab.freeze() }
         } message: { Text("按当前顺序保存 \(lab.book.order.count) 张已应用的照片、印样和配方。旧版本保留。导出使用全尺寸 JPEG 设置，实际尺寸受设备内存限制。") }
     }
     func save(_ look:StudioLook) { newName = ""; saving = look }
-    func askBatch(_ keys:[String]) {
-        if keys.allSatisfy({lab.book.locked.contains($0)}) { lab.message("没有可套用的照片，请先圈选或解除锁定"); return }
-        confirm = keys
+    func askBatch(_ keys:[String]) { lab.ask(keys,all:false) }
+    func closeStudio() {
+        if lab.readOnly || lab.persist() { dismiss() }
+        else { lab.error = nil; lab.confirmExit = true }
     }
     var closeButton: some View {
-        StudioButton("返回图库","xmark") { if lab.readOnly || lab.persist() { dismiss() } }
+        StudioButton("返回图库","xmark") { closeStudio() }
             .accessibilityIdentifier("still.studio.close")
     }
     @ViewBuilder var undo: some View {
@@ -191,8 +199,9 @@ struct PadProofStudio: View {
                     Text("试印 · " + proof.label).font(.subheadline).lineLimit(1)
                     Spacer()
                     Button("取消试印") { lab.proof = nil }.buttonStyle(StudioPill())
-                    if !filterPicked { Button("套到全部") { askBatch(ids.filter { !lab.book.rejected.contains($0) }) }.buttonStyle(StudioPill()) }
-                    Button("套到圈中 \(lab.book.order.count) 张") { askBatch(lab.book.order) }.buttonStyle(StudioPill(selected:true))
+                    if !filterPicked { Button("套到全部" + lab.batchCount(ids,all:true)) { lab.ask(ids,all:true) }.accessibilityIdentifier("still.studio.all").buttonStyle(StudioPill())
+                            .task(id:ids) { await lab.countAvailable(ids) } }
+                    Button("套到圈中" + lab.batchCount(lab.book.order,all:false)) { askBatch(lab.book.order) }.buttonStyle(StudioPill(selected:true))
                         .accessibilityIdentifier("still.studio.batch")
                 }.padding(.horizontal,16).padding(.vertical,5)
             }
@@ -279,6 +288,7 @@ struct PadProofStudio: View {
                     HStack(spacing:8) {
                         Button { lab.route = .grid } label:{ Label("试片",systemImage:"square.grid.3x3") }.buttonStyle(StudioPill())
                             .accessibilityIdentifier("still.studio.grid")
+                        if lab.hasDraft(lab.current) { Text("未应用").font(.caption.bold()).foregroundStyle(.orange).accessibilityIdentifier("still.studio.draft") }
                         Text(originalPinned ? "原片" : lab.draft?.summary ?? "未上胶片").font(.callout.weight(.medium)).lineLimit(2)
                         Spacer(minLength:0)
                         if let draft = lab.draft, !originalPinned {
@@ -350,12 +360,13 @@ struct StudioRoll: View {
                         HStack {
                             Text(String(format:"▸ %02d",n+1)).monospacedDigit()
                             Spacer()
+                            if lab.hasDraft(key) { Circle().fill(.orange).frame(width:7,height:7).accessibilityLabel("未应用") }
                             if lab.book.locked.contains(key) { Image(systemName:"lock.fill") }
-                            Text((lab.proof.flatMap { lab.target(key,$0) } ?? lab.look(key))?.name ?? "").lineLimit(1)
+                            Text((lab.proof.flatMap { lab.target(key,$0,all:true) } ?? lab.look(key))?.name ?? "").lineLimit(1)
                         }.font(.caption2).foregroundStyle(Color(white:0.73))
                         Color(white:0.108).aspectRatio(1.5,contentMode:.fit)
                             .overlay {
-                                StudioPicture(lab:lab,key:key,look:crossed ? nil : lab.proof.flatMap { lab.target(key,$0) })
+                                StudioPicture(lab:lab,key:key,look:crossed ? nil : lab.proof.flatMap { lab.target(key,$0,all:true) })
                                     .opacity(crossed ? 0.40 : 1)
                             }
                             .overlay {

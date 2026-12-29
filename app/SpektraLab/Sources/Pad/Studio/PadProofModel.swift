@@ -186,6 +186,8 @@ struct StudioBook: Identifiable, Codable {
     var locked: Set<String> = []
     var adjusted: Set<String> = []
     var base: StudioLook?
+    // Ownership is per photo and version. An identical recipe alone never grants overwrite rights.
+    var applied: [String:StudioReceipt]?
     var layouts: [String:StudioLayout] = [:]
     mutating func mark(_ key: String, _ value: Int) {
         if value == 1 {
@@ -214,7 +216,36 @@ struct StudioPreset: Identifiable, Codable {
     var name: String
     var look: StudioLook
 }
+struct StudioReceipt: Codable, Equatable {
+    var id: UUID
+    var look: StudioLook
+}
+struct StudioDraft: Codable {
+    let source: FrameEdit
+    let trial: StudioLook
+}
+struct StudioPlan: Equatable {
+    var keys: [String]
+    var all: Bool
+    var look: StudioLook
+    var bookID: UUID
+    var changes: [StudioUndo] = []
+    var locked = 0
+    var protected = 0
+    var unchanged = 0
+}
+/// Until library.json is durable, keep the old book and its undo metadata.
+/// Recovery compares the actual per-frame results and never replays an edit.
+struct StudioWrite: Codable {
+    let bookID: UUID
+    let rows: [StudioUndo]
+    let value: StudioLook?
+    let batch: Bool
+    var reversing: Bool { value == nil }
+}
+
 struct StudioRecord: Codable {
+    var writing: StudioWrite?
     var schema = 1
     var books = [StudioBook()]
     var active = 0
@@ -227,8 +258,33 @@ struct StudioRecord: Codable {
     var undo: [StudioUndo] = []
     var priorBase: StudioLook?
     var undoBook: UUID?
+    var previousReceipts: [String:StudioReceipt]?
+    var drafts: [UUID:StudioDraft] = [:]
+    init() {}
+    private enum CodingKeys: String,CodingKey {
+        case schema, books, active, frames, names, saved, recent, versions, candidates, undo, priorBase, undoBook, previousReceipts, drafts, writing
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy:CodingKeys.self)
+        writing = try c.decodeIfPresent(StudioWrite.self,forKey:.writing)
+        schema = try c.decode(Int.self,forKey:.schema)
+        books = try c.decode([StudioBook].self,forKey:.books)
+        active = try c.decode(Int.self,forKey:.active)
+        frames = try c.decode([String:UUID].self,forKey:.frames)
+        names = try c.decode([String:String].self,forKey:.names)
+        saved = try c.decode([StudioPreset].self,forKey:.saved)
+        recent = try c.decode([String].self,forKey:.recent)
+        versions = try c.decode([StudioVersion].self,forKey:.versions)
+        candidates = try c.decode([StudioLook].self,forKey:.candidates)
+        undo = try c.decode([StudioUndo].self,forKey:.undo)
+        priorBase = try c.decodeIfPresent(StudioLook.self,forKey:.priorBase)
+        undoBook = try c.decodeIfPresent(UUID.self,forKey:.undoBook)
+        previousReceipts = try c.decodeIfPresent([String:StudioReceipt].self,forKey:.previousReceipts)
+        drafts = try c.decodeIfPresent([UUID:StudioDraft].self,forKey:.drafts) ?? [:]
+    }
 }
-struct StudioUndo: Codable {
+struct StudioUndo: Codable, Equatable {
+    var key: String? = nil
     var id: UUID
     var before: StudioLook
     var enabled: Bool

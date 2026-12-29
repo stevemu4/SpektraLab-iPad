@@ -85,7 +85,7 @@ final class PadImportSource: UITableViewController, UIAdaptivePresentationContro
 final class PadPhotosPicker: NSObject, PHPickerViewControllerDelegate, UIAdaptivePresentationControllerDelegate {
     private var answer: CheckedContinuation<[PHPickerResult], Never>?
 
-    static func pick(multiple: Bool, onProgress: (@MainActor (Int, Int) -> Void)? = nil) async -> [URL]? {
+    static func pick(multiple: Bool, transfer: PadDirectImport? = nil, onProgress: (@MainActor (Int, Int) -> Void)? = nil) async -> [URL]? {
         guard let presenter = PadPresenter.top() else { return nil }
         var configuration = PHPickerConfiguration(photoLibrary: .shared())
         configuration.filter = .images
@@ -107,20 +107,29 @@ final class PadPhotosPicker: NSObject, PHPickerViewControllerDelegate, UIAdaptiv
         // provider's temporary URL is valid. Holding only one incoming file at a time suits large RAWs.
         var files: [URL] = []
         do {
+            transfer?.picked = results.count
             let folder = try PadPhotosImport.freshFolder()
+            transfer?.staging = folder
             onProgress?(0, results.count)
             for (index, result) in results.enumerated() {
+                if transfer?.stopping == true { break }
+                if transfer != nil { try PadDirectImport.check(folder,bytes:0) }
                 if let file = await PadPhotosImport.copyOriginal(of: result, into: folder) {
                     files.append(file)
+                    transfer?.prepared += 1
+                } else if let transfer {
+                    transfer.failed += 1
+                    if transfer.firstError == nil { transfer.firstError = "部分原片无法读取。请检查设备空间，或在「照片」中下载原片。" }
                 }
                 onProgress?(index + 1, results.count)
             }
             if files.isEmpty { try? FileManager.default.removeItem(at: folder) }
         } catch {
+            if let transfer { transfer.firstError = error.localizedDescription; return nil }
             await report(L("Could not prepare the import folder.") + "\n" + error.localizedDescription)
             return nil
         }
-        if files.count < results.count {
+        if transfer == nil, files.count < results.count {
             let unread = results.count - files.count
             Log.warn(.library, "pad photos: files not read", ["picked": results.count, "unread": unread])
             await report(L("Read \(files.count) of \(results.count) selected photos. Download the remaining originals in Photos or import them from Files."))
@@ -279,7 +288,7 @@ enum PadPhotoLibrary {
         return status == .authorized || status == .limited ? .library : nil
     }
 
-    static func save(_ file: URL, named name: String) async -> Outcome {
+    static func save(_ file: URL, named name: String, receipt: URL? = nil) async -> Outcome {
         let read = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         var add = PHPhotoLibrary.authorizationStatus(for: .addOnly)
         let canUseAlbum: Bool
@@ -298,10 +307,10 @@ enum PadPhotoLibrary {
             guard add == .authorized else { return .denied }
             canUseAlbum = false
         }
-        return await save(file, named: name, access: canUseAlbum ? .album : .library)
+        return await save(file, named: name, access: canUseAlbum ? .album : .library, receipt: receipt)
     }
 
-    static func save(_ file: URL, named name: String, access: AddAccess) async -> Outcome {
+    static func save(_ file: URL, named name: String, access: AddAccess, receipt: URL? = nil) async -> Outcome {
         let canUseAlbum = access == .album
         let existingID = canUseAlbum ? findAlbumID() : nil
         let filed = OSAllocatedUnfairLock(initialState: false)
@@ -311,7 +320,9 @@ enum PadPhotoLibrary {
                 let options = PHAssetResourceCreationOptions()
                 options.originalFilename = name
                 asset.addResource(with: .photo, fileURL: file, options: options)
-                guard canUseAlbum, let photo = asset.placeholderForCreatedAsset else { return }
+                guard let photo = asset.placeholderForCreatedAsset else { return }
+                if let receipt { try? Data(photo.localIdentifier.utf8).write(to:receipt,options:.atomic) }
+                guard canUseAlbum else { return }
                 let change: PHAssetCollectionChangeRequest?
                 if let existingID {
                     let collection = PHAssetCollection.fetchAssetCollections(

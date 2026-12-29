@@ -264,6 +264,19 @@
    "component": "export"
   },
   {
+   "id": "edit_archive_selftest",
+   "build": [
+    "-O",
+    "-parse-as-library",
+    "-o",
+    "$out/edit_archive_selftest",
+    "$src/Still/EditArchive.swift",
+    "$here/tools/edit_archive_selftest.swift"
+   ],
+   "run": "\"$out/edit_archive_selftest\"",
+   "component": "develop"
+  },
+  {
    "id": "export_selftest",
    "build": [
     "-O",

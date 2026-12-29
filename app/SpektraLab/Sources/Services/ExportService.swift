@@ -140,10 +140,16 @@ final class ExportService {
         variantNumber = source.variantNumber
     }
 
-    func withRenderedPhoto<Result>(_ id: LibraryFrame.ID, recipe: ExportRecipe,
+    @ObservationIgnored private var frozenEdit: FrameEdit?
+    @ObservationIgnored private var onProgress: ((RenderProgress) -> Void)?
+
+    func withRenderedPhoto<Result>(_ id: LibraryFrame.ID, recipe: ExportRecipe, snapshot: FrameEdit? = nil,
+                                   progress: ((RenderProgress) -> Void)? = nil,
                                    consume: @MainActor (URL) async throws -> Result) async throws -> Result {
         try Task.checkCancellation()
         let job = ExportService(photoJobFrom: self)
+        job.frozenEdit = snapshot
+        job.onProgress = progress
         job.start([id], recipe: recipe)
         defer { job.stop(); job.clear() }
         guard let worker = job.worker else { throw PhotoExportError(reason: L("This picture cannot be opened")) }
@@ -246,7 +252,17 @@ final class ExportService {
 
     // MARK: running
 
-    func start(_ frameIDs: [LibraryFrame.ID], recipe: ExportRecipe) {
+    private func exportFrame(_ id: LibraryFrame.ID) -> LibraryFrame? {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        guard var frame = library.frame(id) else { return nil }
+        if let frozenEdit { frame.edit = frozenEdit }
+        return frame
+        #else
+        return library.frame(id)
+        #endif
+    }
+
+    func start(_ frameIDs: [LibraryFrame.ID], recipe: ExportRecipe, reserveOnly: Bool = false) {
         guard !frameIDs.isEmpty else { return }
         stop()
         discardFiles()
@@ -254,7 +270,7 @@ final class ExportService {
         // One date for the batch: a batch that runs past midnight names its files alike (issue #111).
         let today = Date()
         let items: [Item] = frameIDs.compactMap { id in
-            guard let f = library.frame(id) else { return nil }
+            guard let f = exportFrame(id) else { return nil }
             let made = prepared(f, recipe)
             // An original that cannot be read exports at the preview size, named as such.
             var r = recipe
@@ -267,6 +283,9 @@ final class ExportService {
         guard !items.isEmpty else { return }
         batch = Batch(recipe: recipe, items: items,
                       folder: wroteFiles ? Self.folder.appendingPathComponent(UUID().uuidString, isDirectory: true) : nil)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if reserveOnly { return } // The iPad journal drives private one-picture jobs.
+        #endif
         worker = Task { [weak self] in await self?.run() }
     }
 
@@ -313,7 +332,7 @@ final class ExportService {
         guard let count = batch?.items.count, let recipe = batch?.recipe else { return }
         let folder = batch?.folder
         for i in 0..<count {
-            guard !Task.isCancelled, let item = batch?.items[i], var frame = library.frame(item.id) else { return }
+            guard !Task.isCancelled, let item = batch?.items[i], var frame = exportFrame(item.id) else { return }
             batch?.index = i
             let began = Date()
             var fetched: Double?
@@ -322,7 +341,7 @@ final class ExportService {
                 let brought = await darkroom.bring(frame, asked: true)
                 guard !Task.isCancelled else { return }
                 fetched = Date().timeIntervalSince(began)
-                guard brought == .here, let now = library.frame(item.id) else {
+                guard brought == .here, let now = exportFrame(item.id) else {
                     set(i, .notSaved(brought.words))
                     Log.exported(frame, recipe: recipe, made: nil, outcome: "not saved", why: brought.words,
                                  seconds: Date().timeIntervalSince(began), brought: fetched)
@@ -336,7 +355,7 @@ final class ExportService {
             // small one, 4 GB where half a gigabyte was planned (`Originals.holdToItsFile`).
             if let darkroom, await darkroom.holdToItsFile(frame) {
                 guard !Task.isCancelled else { return }
-                if let now = library.frame(item.id) { frame = now }
+                if let now = exportFrame(item.id) { frame = now }
             }
             // Its lens correction resolved, as its page resolves it (`LensResolver`), so the file is the canvas's picture.
             if let darkroom { _ = await darkroom.resolveLens(frame) }
@@ -395,7 +414,11 @@ final class ExportService {
                 while !Task.isCancelled, self?.jobs[job.id] != nil {
                     if let s = self?.scheduler.snapshots.first(where: { $0.id == job.id }) {
                         switch s.state {
-                        case .running(let p): self?.set(i, .running(p))
+                        case .running(let p):
+                            self?.set(i, .running(p))
+                            #if os(iOS) && !targetEnvironment(macCatalyst)
+                            self?.onProgress?(p)
+                            #endif
                         case .waiting(let why): self?.set(i, .waiting(why))
                         case .queued: self?.set(i, .waiting(.queued))
                         default: break

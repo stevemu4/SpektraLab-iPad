@@ -24,8 +24,10 @@ struct PadLibraryWorkspace<Grid: View>: View {
     @FocusState private var searchFocus: Bool
     @State private var panel: Panel?
     @State private var failure: String?
+    @State private var importResult: String?
     @State private var cachedEditedCount: Int?
     @State private var directImporting = false
+    @State private var transfer: PadDirectImport?
     @State private var importProgressText: String?
     @State private var toast: LibraryToast?
     @State private var toastDismissTask: Task<Void, Never>?
@@ -131,6 +133,9 @@ struct PadLibraryWorkspace<Grid: View>: View {
         .alert(L("This library cannot be shown"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button(L("OK")) { failure = nil }
         } message: { Text(failure ?? "") }
+        .alert(L("Import Photos"), isPresented: Binding(get: { importResult != nil }, set: { if !$0 { importResult = nil } })) {
+            Button(L("OK")) { importResult = nil }
+        } message: { Text(importResult ?? "") }
     }
 
     private var titleMenu: some View {
@@ -372,57 +377,40 @@ struct PadLibraryWorkspace<Grid: View>: View {
     private func directImportFromPhotos() {
         guard !directImporting, !browser.importFinding, !browser.importAsked else { return }
         directImporting = true
+        let task = PadDirectImport()
+        transfer = task
         Task {
             defer {
-                directImporting = false
-                importProgressText = nil
+                task.clean()
+                transfer = nil; directImporting = false; importProgressText = nil
+                if task.picked > 0 {
+                    if task.stopping || task.failed > 0 || task.firstError != nil || task.remaining > 0 {
+                        importResult = task.summary
+                    } else { showToast(directImportSummary(added:task.added,existing:task.existing,failed:task.failed)) }
+                }
             }
-            let urls = await PadPhotosPicker.pick(multiple: true) { done, total in
+            let urls = await PadPhotosPicker.pick(multiple:true,transfer:task) { done,total in
                 importProgressText = L("Preparing \(done.formatted()) / \(total.formatted())…")
             }
-            guard let urls, !urls.isEmpty else { return }
-            defer { PadPhotosImport.discard(urls) }
+            guard let urls, !urls.isEmpty, !task.stopping else { return }
             do {
                 let target: MacSource
                 switch MacImportSession.defaultDestination(store) {
                 case .source(let id):
-                    guard let existing = store.sources.first(where: { $0.id == id }) else {
-                        throw MacLibraryError.noSource
-                    }
+                    guard let existing = store.sources.first(where:{ $0.id == id }) else { throw MacLibraryError.noSource }
                     target = existing
                 case .newCatalog:
                     importProgressText = L("Creating catalog…")
                     let folder = MacCatalogActions.pictures
-                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                    let name = MacImportSession.freeName(L("Still catalog"), in: folder)
-                    target = try await store.newCatalog(named: name, in: folder)
+                    try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+                    target = try await store.newCatalog(named:MacImportSession.freeName(L("Still catalog"),in:folder),in:folder)
                 }
-
                 importProgressText = L("Importing \(urls.count.formatted()) photos…")
-                let items: [MacImportFile] = await Task.detached(priority: .userInitiated) {
-                    urls.map { MacImportFile(url: $0, header: MacHeaders.readIfReadable($0)) }
-                }.value
-
-                var added = 0
-                var existingCount = 0
-                var failedCount = 0
-                var done = 0
-                var album: String?
-                for start in stride(from: 0, to: items.count, by: MacImportSession.chunkSize) {
-                    let chunk = Array(items[start..<min(start + MacImportSession.chunkSize, items.count)])
-                    importProgressText = L("Importing \(done.formatted()) / \(items.count.formatted())")
-                    let result = try await store.importChunk(chunk, into: target.id, copyIntoLibrary: true, album: album)
-                    added += result.added
-                    existingCount += result.existing
-                    failedCount += result.failed.count
-                    album = album ?? result.album
-                    done += chunk.count
-                }
+                try await task.run(urls,into:target,store:store) { importProgressText = $0 }
+            } catch { task.firstError = error.localizedDescription }
+            if let id = task.sourceID, task.added > 0 {
                 browser.search = ""
-                await store.showImport(in: target.id, album: album)
-                showToast(directImportSummary(added: added, existing: existingCount, failed: failedCount))
-            } catch {
-                failure = error.localizedDescription
+                await store.showImport(in:id,album:task.album)
             }
         }
     }
@@ -484,6 +472,11 @@ struct PadLibraryWorkspace<Grid: View>: View {
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(Theme.text)
                 .lineLimit(2)
+            if banner.busy, let transfer {
+                Button(transfer.stopping ? "正在停止" : L("Cancel")) { transfer.stopping = true }
+                    .buttonStyle(.bordered).disabled(transfer.stopping)
+                    .accessibilityIdentifier("still.import.stop")
+            }
             if let undoIDs = banner.undoTrashIDs, !undoIDs.isEmpty {
                 Button {
                     toast = nil

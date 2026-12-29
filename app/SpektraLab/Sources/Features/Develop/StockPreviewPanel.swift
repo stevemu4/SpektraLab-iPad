@@ -110,9 +110,8 @@ struct StockPreviewPanel: View {
     /// The rows: each strip a row of cards that scrolls sideways, Decode and the switch under them.
     private var rowsColumn: some View {
         VStack(spacing: foldable ? 0 : (compact ? 6 : 10)) {
-            // A foldable strip greys its pill and cards itself: its fold still works with the film off.
-            // A filmOnly strip stays tappable while film emulation is off so picking a greyed card activates film.
-            Group { strips }.rowEnabled(appliesFilm || foldable || filmOnly)
+            // The film card owns a preview copy; paper still depends on a chosen stock.
+            strips
             if !filmOnly { rest }
         }
         .padding(.top, foldable ? 0 : 8)
@@ -160,11 +159,11 @@ struct StockPreviewPanel: View {
         return VStack(spacing: 0) {
             ColumnSectionHeader(title: L("Film"), folded: filmFolded, id: "film",
                                 toggleFold: { prefs.filmRowCollapsed.toggle() }) {
-                filmPill(small: true).rowEnabled(appliesFilm)
+                filmPill(small: true)
                 if let crop { cropButton(crop).rowEnabled(appliesFilm) }
             }
             if !filmFolded {
-                filmGrid.frame(height: split.film).rowEnabled(appliesFilm)
+                filmGrid.frame(height: split.film)
                 grip(.film, layout, shown: split.film)
             }
             ColumnSectionHeader(title: L("Paper"), folded: paperFolded, id: "paper",
@@ -181,8 +180,8 @@ struct StockPreviewPanel: View {
 
     // A new shelf is a new grid: it starts at its chosen card, or at its first.
     private var filmGrid: some View {
-        StockGrid(session: session, strip: strip, cards: filmCards, selected: session.edit.params.filmStock,
-                  width: width, name: "film", visible: $visible, active: appliesFilm).id(filmShelf)
+        StockGrid(session: session, strip: strip, cards: filmCards, selected: appliesFilm ? session.edit.params.filmStock : "",
+                  width: width, name: "film", visible: $visible, active: true).id(filmShelf)
     }
     private var paperGrid: some View {
         StockGrid(session: session, strip: strip, cards: paperCards, selected: chosenPaper,
@@ -240,10 +239,10 @@ struct StockPreviewPanel: View {
                 // shelf's small pill at the right. The pill greys with the film off; the fold still works.
                 ColumnSectionHeader(title: L("Film"), folded: filmFolded, id: "film",
                                     toggleFold: { prefs.filmRowCollapsed.toggle() }) {
-                    filmPill(small: true).rowEnabled(appliesFilm)
+                    filmPill(small: true)
                     if let crop { cropButton(crop).rowEnabled(appliesFilm) }
                 }
-                if !filmFolded { filmRow.rowEnabled(appliesFilm).padding(.bottom, Self.stripGap) }
+                if !filmFolded { filmRow.padding(.bottom, Self.stripGap) }
                 ColumnSectionHeader(title: L("Paper"), folded: paperFolded, id: "paper",
                                     toggleFold: { prefs.paperRowCollapsed.toggle() }) {
                     paperPill(small: true).rowEnabled(appliesFilm)
@@ -257,10 +256,10 @@ struct StockPreviewPanel: View {
                 }.padding(.horizontal, 16)
                 filmRow
                 HStack {
-                    paperPill
+                    paperPill.rowEnabled(appliesFilm)
                     Spacer(minLength: 0)
                 }.padding(.horizontal, 16)
-                paperRow
+                paperRow.rowEnabled(appliesFilm)
             } else if filmOnly {
                 HStack(spacing: 8) {
                     filmPill
@@ -276,7 +275,7 @@ struct StockPreviewPanel: View {
                     pillsRow(cropInWords: false)
                 }.padding(.horizontal, 16)
                 filmRow
-                paperRow
+                paperRow.rowEnabled(appliesFilm)
             }
     }
 
@@ -291,9 +290,9 @@ struct StockPreviewPanel: View {
     // A new shelf is a new row: it starts at its chosen card, or at its first.
     private var filmRow: some View {
         StockPreviewRow(session: session, strip: strip, cards: filmCards,
-                        selected: (filmOnly && !appliesFilm) ? "" : session.edit.params.filmStock,
-                        compact: compact, rows: rows, visible: $visible, active: appliesFilm,
-                        activateFilmOnPick: filmOnly).id(filmShelf)
+                        selected: appliesFilm ? session.edit.params.filmStock : "",
+                        compact: compact, rows: rows, visible: $visible, active: true,
+                        activateFilmOnPick: true).id(filmShelf)
     }
     // Always there: under a slide, or a film shelf no paper serves, every card greyed.
     private var paperRow: some View {
@@ -301,16 +300,14 @@ struct StockPreviewPanel: View {
                         compact: compact, rows: rows, visible: $visible, serves: serves, active: appliesFilm).id(paperShelf)
     }
 
-    /// The cards on screen are asked for; none while the film is off — they would be pictures of a film not applied.
     private func show() {
-        guard appliesFilm else { StripClients.release(strip, by: client); return }
-        StripClients.show(cards.filter { visible.contains($0.slot) }, on: strip, by: client)
+        StripClients.show(cards.filter { ($0.strip == .film || appliesFilm) && visible.contains($0.slot) }, on: strip, by: client)
     }
 
     private func pillsRow(cropInWords: Bool) -> some View {
         HStack(spacing: 8) {
             filmPill
-            paperPill
+            paperPill.rowEnabled(appliesFilm)
             Spacer(minLength: 0)
             if let crop { cropButton(crop, inWords: cropInWords) }
         }

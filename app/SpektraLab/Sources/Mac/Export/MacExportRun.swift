@@ -90,7 +90,6 @@ final class MacExportRun {
     private(set) var photosOutsideAlbum = 0
     private(set) var photosMissed = 0
     private(set) var photosProblem: String?
-    private var batchSavesToPhotos = false
     #endif
     /// How many of the batch's jobs the scheduler held under way at once, at the most (the check's).
     private(set) var mostAtOnce = 0
@@ -135,7 +134,13 @@ final class MacExportRun {
                exporter: ExportService) -> Bool {
         guard !isRunning, !exporter.isExporting, !frames.isEmpty else { return false }
         if recipe.destination == .files, folder == nil { return false }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let queue = PadExportQueue.shared
+        guard queue.canBegin else { return false }
+        exporter.start(frames, recipe:recipe, reserveOnly:true)
+        #else
         exporter.start(frames, recipe: recipe)
+        #endif
         // A refused batch leaves nothing under way: the service says so in its log, the page by its button.
         guard exporter.isExporting, let batch = exporter.batch else { return false }
         self.exporter = exporter
@@ -149,7 +154,7 @@ final class MacExportRun {
         photosOutsideAlbum = 0
         photosMissed = 0
         photosProblem = nil
-        batchSavesToPhotos = PadPhotoLibrary.exportsToPhotos
+        guard queue.prepare(batch,folder:self.folder) else { exporter.stop(); exporter.clear(); return false }
         #endif
         var made = batch.items.enumerated().map { i, item in
             Line(id: i, frameID: item.id, name: item.fileName, state: .waiting(""))
@@ -159,9 +164,25 @@ final class MacExportRun {
         }
         lines = made
         isRunning = true
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        watcher = Task {
+            await queue.run(exporter:exporter, update:{ [self] i, state in
+                if case .running = state {
+                    mostAtOnce = 1
+                    if lines[i].began == nil { lines[i].began = Date() }
+                }
+                lines[i].state = state
+                if lines[i].isEnded { lines[i].ended = Date() }
+            }, photos:{ [self] outcome, name in notePhotos(outcome,file:name) })
+            for i in lines.indices where !lines[i].isEnded { lines[i].state = .stopped }
+            exporter.stop(); exporter.clear()
+            isRunning = false; stopping = false
+        }
+        #else
         let token = batch.folder
         watcher?.cancel()
         watcher = Task { [weak self] in await self?.watch(exporter, token: token) }
+        #endif
         Log.note(.export, "mac batch", ["pictures": batch.items.count, "left_out": leftOut.count,
                                         "format": recipe.format.rawValue, "colour": recipe.colour.rawValue,
                                         "size": recipe.size.title, "destination": recipe.destination.rawValue])
@@ -173,7 +194,11 @@ final class MacExportRun {
     func stop() {
         guard isRunning else { return }
         stopping = true
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        watcher?.cancel()
+        #else
         exporter?.stop()
+        #endif
     }
 
     /// The page is done with a finished batch's lines.
@@ -228,16 +253,6 @@ final class MacExportRun {
                         switch placed {
                         case .success(let url):
                             line.state = .saved(url)
-                            #if os(iOS) && !targetEnvironment(macCatalyst)
-                            if batchSavesToPhotos {
-                                placing = true          // the batch is not over while Photos takes the file
-                                // The rendered file is in our sandbox, even when the chosen Files
-                                // folder is on a card whose security scope ended after placement.
-                                let outcome = await PadPhotoLibrary.save(file, named: url.lastPathComponent)
-                                placing = false
-                                notePhotos(outcome, file: name)
-                            }
-                            #endif
                         case .failure(let error):
                             line.state = .failed(L("The file could not be written") + Fmt.dot + error.localizedDescription)
                             Log.note(.export, "mac batch: not placed", ["file": name, "error": error.localizedDescription], level: .warn)

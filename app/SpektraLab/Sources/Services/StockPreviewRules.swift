@@ -179,6 +179,7 @@ enum StockPreviewRules {
     /// and the rest as it is (the decode, the crop, the film's framing).
     static func edit(_ card: StockPreviewCard, from frame: FrameEdit, _ catalog: StockCatalog = .shared) -> FrameEdit {
         var e = frame
+        if card.strip == .film { e.setAppliesFilm(true) }
         e.params = params(card, from: frame.params, catalog)
         return e
     }

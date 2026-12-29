@@ -112,6 +112,12 @@ enum Broken: String, CaseIterable {
 func run(_ broken: Broken, catalog: StockCatalog, quiet: Bool) -> Checker {
     var c = Checker(quiet: quiet)
 
+    if let card = StockPreviewRules.filmStrip(catalog).first {
+        var original = FrameEdit.default
+        original.setAppliesFilm(false)
+        let trial = StockPreviewRules.edit(card, from: original, catalog)
+        c.expect(!original.appliesFilm && trial.appliesFilm && trial.params.filmStock == card.film, "preview enables film on its copy only")
+    }
     func filmStrip() -> [StockPreviewCard] {
         let strip = StockPreviewRules.filmStrip(catalog)
         if broken == .catalogueOrder { return catalog.films.compactMap { f in strip.first { $0.film == f.id } } }

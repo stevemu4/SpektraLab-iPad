@@ -49,6 +49,7 @@ final class FrameCatalog {
     /// "Now", for the grid's day names. The snapshot harness pins it.
     var now: () -> Date = Date.init
     /// The library on disk, where there is one.
+    private(set) var saveFailure: String?
     @ObservationIgnored var persistence: LibraryPersistence?
     /// What the app keeps on the device has just been measured (`measureStorage`).
     @ObservationIgnored var onMeasured: (() -> Void)?
@@ -115,6 +116,7 @@ final class FrameCatalog {
     /// holds. Called once, at launch, on a host.
     func load(from persistence: LibraryPersistence) {
         self.persistence = persistence
+        persistence.report = { [weak self] in self?.saveFailure = $0 }
         if let stored = persistence.load() {
             frames = stored.frames.map(\.frame)
             selectedID = stored.selectedID ?? frames.last?.id
@@ -173,8 +175,8 @@ final class FrameCatalog {
     /// The library as it stands, written now: before files that a change has
     /// left behind are deleted (`AppServices.remove`), so that the library on
     /// disk never names a file that is gone.
-    func flush() {
-        persistence?.saveNow(frames, folders: linkedFolders, selectedID: selectedID)
+    @discardableResult func flush() -> Bool {
+        persistence?.saveNow(frames, folders: linkedFolders, selectedID: selectedID) ?? true
     }
 
     /// A folder just linked, with its bookmark, joins the list — and the disk.

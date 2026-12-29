@@ -949,6 +949,31 @@ struct DevelopSelfTest {
         }
         func run(_ rules: Rules, quiet: Bool) async -> Checker {
             var c = Checker(quiet: quiet)
+            var off = FrameEdit.default
+            off.filmEdge.active = true
+            off.setAppliesFilm(false)
+            var on = FrameEdit.default
+            on.params.filmStock = "cinestill_800t"
+            let size = PixelSize(width: 3000, height: 2000)
+            let fromFilm = SettingsClip(groups: [.filmAndPaper], settings: on, sourceName: "")
+            let fromOff = SettingsClip(groups: [.filmAndPaper], settings: off, sourceName: "")
+            let pasted = fromFilm.applied(to: off, picture: size)
+            c.expect(pasted.appliesFilm && pasted.filmEdge.active && pasted.params.filmStock == on.params.filmStock, "paste turns on film, restores edge")
+            c.expect(fromFilm.transferable.applied(to: off, picture: size).appliesFilm, "preset turns film on")
+            c.expect(fromOff.applied(to: on, picture: size) == on, "an off source cannot replace an active film")
+            c.expect(fromOff.transferable.groups.isEmpty, "no dormant stock in a preset")
+            let printed = Array(repeating:off,count:20).map { fromFilm.applied(to:$0,picture:size) }
+            c.expect(printed.count == 20 && printed.allSatisfy { $0.appliesFilm && $0.params.filmStock == on.params.filmStock },
+                     "all twenty new frames acquire the copied stock")
+            if let bytes = try? JSONEncoder().encode(fromFilm.transferable),
+               let old = try? JSONDecoder().decode(SettingsClip.self,from:bytes) {
+                c.expect(!String(decoding:bytes,as:UTF8.self).contains("filmOff") &&
+                         old.applied(to:off,picture:size).appliesFilm, "legacy presets without the off flag activate a stock")
+            } else { c.expect(false,"preset round trip") }
+            let tint = SettingsClip(groups:[.decodeTint,.filmAndPaper],settings:off,sourceName:"")
+            c.expect(tint.transferable.groups == [.decodeTint] && tint.applied(to:on,picture:size).params.filmStock == on.params.filmStock,
+                     "pasting white balance from a clean frame keeps the target stock")
+            c.expect(!SettingsClip(groups: [.decodeTint], settings: on, sourceName: "").applied(to: off, picture: size).appliesFilm, "white balance never activates a film")
             tabChecks(&c, rules)
             panelChecks(&c, rules)
             noteChecks(&c, rules, catalog: catalog)
