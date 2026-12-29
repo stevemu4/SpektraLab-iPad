@@ -16,6 +16,7 @@ struct PadLibraryWorkspace<Grid: View>: View {
 
     @Environment(AppServices.self) private var model
     @Environment(FrameCatalog.self) private var library
+    @State private var studio: PadStudioStore?
     @State private var choosingView = false
     @State private var countingTrash = false
     @State private var selecting = false
@@ -109,6 +110,7 @@ struct PadLibraryWorkspace<Grid: View>: View {
             cachedEditedCount = nil
         }
         .onChange(of: store.query) { _, _ in if selecting { browser.selectNone() } }
+        .fullScreenCover(item: $studio) { PadProofStudio(lab: $0) }
         .sheet(item: $panel) { panel in
             NavigationStack {
                 MacLibrarySidebar(store: store, browser: browser, rows: store.images, openSettings: openSettings,
@@ -243,6 +245,17 @@ struct PadLibraryWorkspace<Grid: View>: View {
 
     private var tools: some View {
         HStack(spacing: 2) {
+            if !isTrashView {
+                Button {
+                    studio = PadStudioStore(model, catalog: store, rows: store.images,
+                                            selection: selecting ? browser.picked(in: store.images) : [])
+                } label: {
+                    Label(selecting ? "编排" : "印样", systemImage: "square.grid.3x3")
+                        .font(.callout.weight(.semibold)).padding(.horizontal, 12).frame(minHeight: 44)
+                        .background(Theme.panel, in: Capsule())
+                }
+                .accessibilityIdentifier("still.studio.open")
+            }
             Button {
                 searching.toggle()
                 if searching { searchFocus = true } else { searchFocus = false; browser.search = "" }

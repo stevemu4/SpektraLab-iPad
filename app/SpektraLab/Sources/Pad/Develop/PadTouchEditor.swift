@@ -84,8 +84,12 @@ extension DevelopWorkspace {
                         .padding(.horizontal, 10).padding(.vertical, 4)
                     }
                     if touchMode == .darkroom && !touchFocused, let stockStrip {
-                        StockPreviewPanel(session: session, strip: stockStrip, compact: true, crop: nil, filmOnly: true)
-                            .frame(height: stripHeight)
+                        HStack(spacing: 0) {
+                            if !frame.isComposite {
+                                StudioEditorEntry(model: model, frame: frame).padding(.leading, 10)
+                            }
+                            StockPreviewPanel(session: session, strip: stockStrip, compact: true, crop: nil, filmOnly: true)
+                        }.frame(height: stripHeight)
                     }
                 }
             }

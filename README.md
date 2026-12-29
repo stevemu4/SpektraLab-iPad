@@ -1,6 +1,10 @@
-# Still · SpektraLab iPad
+# Still
 
-iPad 工程在 `app/SpektraLab/`。Build 17 评审版本位于 `ui/ipad-touch-review-20261204`。下文为上游 SpektraLab 的引擎与构建说明。 [历史改动说明](./CHANGELOG.md)
+Still 是为 iPad 设计的胶片暗房。[仓库](https://github.com/stevemu4/Still) · [iPad 开发约定](./STILL.md) · [历史改动说明](./CHANGELOG.md)
+
+这份 Build 21 评审源码在 `app/SpektraLab/`。从图库进入「印样」，或在单张编辑里进入「试片」。选中多张后点「编排」可直接制作组照。[构建与试用说明](./docs/Still-iPad-21.md)
+
+## 上游 SpektraLab 引擎和 Mac 应用
 
 **English** · [简体中文](README.zh-CN.md) · [spektralab.app](https://spektralab.app)
 

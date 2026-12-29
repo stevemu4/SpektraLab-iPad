@@ -2,7 +2,7 @@
 
 ## 分支与协作
 
-`still` 指向私有仓库 `stevemu4/SpektraLab-iPad`。本地 `main` 跟踪 `still/main`。
+`still` 指向 [stevemu4/Still](https://github.com/stevemu4/Still)。本地 `main` 跟踪 `still/main`。
 
 **所有新工作一律从最新的 `still/main` 切分支。** 先运行 `git fetch still`，再为任务创建独立的分支和 worktree。例如：
 

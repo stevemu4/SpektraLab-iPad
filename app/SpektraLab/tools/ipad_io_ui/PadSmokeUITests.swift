@@ -581,3 +581,199 @@ final class PadSmokeUITests: XCTestCase {
     }
 
 }
+
+extension PadSmokeUITests {
+    func testStillEntrance() {
+        start()
+        XCTAssertTrue(el("still.studio.open").waitForExistence(timeout: 3))
+    }
+}
+
+extension PadSmokeUITests {
+    func studio(_ value: String)->XCUIElement { el("still.studio."+value) }
+    func enterStudio() {
+        start()
+        tap(studio("open"))
+        XCTAssertTrue(studio("pen").waitForExistence(timeout:15),app.debugDescription)
+    }
+    func testStillPrintRoom() {
+        enterStudio()
+        shot("21-roll")
+        tap(studio("pen"))
+        for i in 0...2 { tap(studio("photo.\(i)")) }
+        tap(studio("pen"))
+        shot("21-mark")
+        tap(studio("photo.0"))
+        tap(studio("grid"))
+        wait(6)
+        shot("21-films")
+        if !studio("cell.4").label.contains("已选") { tap(studio("cell.4")) }
+        wait(3)
+        tap(studio("pin"))
+        tap(studio("dial.相纸"))
+        wait(4)
+        shot("21-papers")
+        tap(studio("cell.0"))
+        wait(1)
+        tap(studio("pin"))
+        tap(studio("compare"))
+        wait(2)
+        shot("21-pair")
+        tap(studio("focus.高光"))
+        XCTAssertTrue(studio("detail").waitForExistence(timeout:30),app.debugDescription)
+        wait(2)
+        shot("21-highlight")
+        tap(app.buttons["三张"])
+        wait(5)
+        shot("21-matrix")
+        tap(studio("zoom"))
+        wait()
+        tap(studio("back"))
+        XCUIDevice.shared.orientation = .portrait
+        wait(2)
+        tap(studio("grid"))
+        wait(2)
+        shot("21-portrait")
+        tap(studio("single"))
+        tap(studio("use"))
+        wait(3)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        tap(studio("roll"))
+        tap(studio("story"))
+        wait(2)
+        shot("21-book")
+        tap(studio("later"))
+        wait()
+        tap(app.buttons["海风"].firstMatch)
+        tap(studio("storyApply"))
+        tap(app.buttons["确认套用"].firstMatch)
+        wait(4)
+        shot("21-applied")
+        finishBook()
+    }
+    func finishBook() {
+        tap(studio("undoBatch"))
+        wait(3)
+        shot("21-reverted")
+        tap(studio("freeze"))
+        tap(app.buttons["开始定影"].firstMatch)
+        XCTAssertTrue(studio("backToBook").waitForExistence(timeout:150),app.debugDescription)
+        wait()
+        shot("21-fixed")
+        tap(studio("backToBook"))
+        tap(studio("toRoll"))
+        tap(studio("close"))
+        app.terminate()
+        enterStudio()
+        tap(studio("story"))
+        tap(studio("albums"))
+        XCTAssertTrue(app.staticTexts["第 1 版"].firstMatch.waitForExistence(timeout:12) || app.buttons.containing(NSPredicate(format:"label CONTAINS '第 1 版'")).count > 0,app.debugDescription)
+        shot("21-albums")
+        app.terminate()
+        compareDetails()
+    }
+
+    func testStillDirect() {
+        start()
+        cells.firstMatch.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.45)).tap()
+        tap(studio("editor"))
+        XCTAssertTrue(studio("cell.4").waitForExistence(timeout:15))
+        tap(studio("shelf"))
+        wait(1)
+        shot("21-shelf")
+        tap(studio("stock.kodak_portra_400"))
+        wait(2)
+        tap(studio("single"))
+        tap(studio("use"))
+        wait(2)
+        tap(studio("close"))
+        wait(2)
+        shot("21-editor")
+    }
+}
+
+extension PadSmokeUITests {
+    // Requires two pinned candidates and one saved edition from testStillPrintRoom.
+    func compareDetails() {
+        enterStudio()
+        tap(studio("photo.0"))
+        XCTAssertTrue(studio("detail").waitForExistence(timeout:30),app.debugDescription)
+        shot("21-detail")
+        tap(studio("grid"))
+        tap(studio("dial.光"))
+        tap(studio("cell.1"))
+        wait(2)
+        shot("21-light")
+        tap(studio("dial.色"))
+        tap(studio("cell.3"))
+        wait(2)
+        shot("21-colour")
+        tap(studio("pin"))
+        tap(studio("compare"))
+        tap(app.buttons["分割"])
+        tap(studio("zoom"))
+        XCTAssertTrue(studio("detail").waitForExistence(timeout:30),app.debugDescription)
+        wait(2)
+        shot("21-wipe")
+        tap(app.buttons["闪看"])
+        wait(1)
+        shot("21-flash")
+        tap(app.buttons["三张"])
+        wait(6)
+        shot("21-trio")
+        tap(studio("back"))
+        tap(studio("roll"))
+        tap(studio("story"))
+        tap(app.buttons["一大两小"])
+        wait(2)
+        shot("21-trifold")
+        tap(studio("freeze"))
+        tap(app.buttons["开始定影"].firstMatch)
+        XCTAssertTrue(studio("backToBook").waitForExistence(timeout:150),app.debugDescription)
+        wait(1)
+        shot("21-albumFinal")
+        tap(studio("backToBook"))
+        tap(studio("albums"))
+        wait(1)
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format:"label CONTAINS '第 2 版'")).count > 0 || app.staticTexts["第 2 版"].firstMatch.waitForExistence(timeout:9),app.debugDescription)
+        shot("21-versions")
+    }
+}
+
+extension PadSmokeUITests {
+    func testStillSelectionAndPrint() throws {
+        start()
+        guard cells.count >= 3 else { throw XCTSkip("Requires three local photos") }
+        tap(el("pad.library.select"))
+        for i in 0..<3 {
+            let item = cells.element(boundBy:i)
+            if !item.isSelected { tap(item) }
+        }
+        shot("21-selection")
+        tap(studio("open"))
+        XCTAssertTrue(studio("item.2").waitForExistence(timeout:12),app.debugDescription)
+        tap(app.buttons["一大两小"])
+        wait(2)
+        shot("21-layout")
+        tap(studio("freeze"))
+        tap(app.buttons["开始定影"].firstMatch)
+        XCTAssertTrue(studio("backToBook").waitForExistence(timeout:90),app.debugDescription)
+        wait(1)
+        shot("21-stored")
+        tap(studio("backToBook"))
+        tap(studio("toRoll"))
+        tap(studio("photo.0"))
+        tap(studio("grid"))
+        if !studio("dial.光").isEnabled { tap(studio("cell.4")) }
+        tap(studio("dial.光"))
+        tap(studio("single"))
+        XCTAssertTrue(studio("detail").waitForExistence(timeout:24),app.debugDescription)
+        let a = app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.64))
+        let b = app.coordinate(withNormalizedOffset:CGVector(dx:0.60,dy:0.42))
+        a.press(forDuration:0.15,thenDragTo:b)
+        wait(2)
+        shot("21-gesture")
+        XCTAssertTrue(studio("use").exists)
+        tap(studio("close"))
+    }
+}

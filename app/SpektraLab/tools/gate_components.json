@@ -63,6 +63,7 @@
    "paths": [
     "../../engine/",
     "tools/build_engine_mac.sh",
+    "tools/build_engine_ios.sh",
     "tools/engine_smoke.sh",
     "tools/engine_smoke.swift",
     "tools/engine_replies/"
@@ -260,6 +261,8 @@
    "paths": [
     "Sources/Features/Develop/",
     "Sources/Pad/Develop/",
+    "Sources/Pad/Studio/",
+    "Sources/Model/StartingPoint.swift",
     "Sources/Still/",
     "Sources/Features/Frame/",
     "Sources/Engine/Layer2*",
@@ -352,6 +355,9 @@
     "Sources/Pad/Settings/",
     "Sources/Pad/Services/",
     "tools/pad_io_words.py",
+    "tools/platform_folders_check.sh",
+    "tools/run_ipad.sh",
+    "tools/verify_ipad_app.py",
     "tools/ipad_io_ui/",
     "tools/pad_settings_words.py",
     "Sources/Services/",
