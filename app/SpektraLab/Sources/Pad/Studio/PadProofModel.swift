@@ -189,6 +189,10 @@ struct StudioBook: Identifiable, Codable {
     // Ownership is per photo and version. An identical recipe alone never grants overwrite rights.
     var applied: [String:StudioReceipt]?
     var layouts: [String:StudioLayout] = [:]
+    func protects(_ key: String, id: UUID, look: StudioLook) -> Bool {
+        if adjusted.contains(key), base != nil { return false }
+        return applied?[key] != StudioReceipt(id:id,look:look)
+    }
     mutating func mark(_ key: String, _ value: Int) {
         if value == 1 {
             if !order.contains(key) { order.append(key) }
@@ -224,8 +228,9 @@ struct StudioReceipt: Codable, Equatable {
 // Keep the full source in works.json so older builds and unmodified drafts still load.
 struct StudioSource: Equatable {
     let edit: FrameEdit
+    var frameID: UUID? = nil
     static func == (lhs: Self, rhs: Self) -> Bool {
-        DevelopRevision(edit:lhs.edit,pair:nil,sourceDecodes:[:])
+        lhs.frameID == rhs.frameID && DevelopRevision(edit:lhs.edit,pair:nil,sourceDecodes:[:])
             .isSameEdit(as:DevelopRevision(edit:rhs.edit,pair:nil,sourceDecodes:[:]))
     }
 }
@@ -243,6 +248,11 @@ struct StudioPlan: Equatable {
     var pending: [String] = []
     var lockedKeys: [String] = []
     var independent: [String] = []
+    // This permission lives only in the confirmation dialog, never in the book.
+    var includedOnce: Set<String> = []
+    var replacements: Int {
+        changes.filter { row in row.key.map { includedOnce.contains($0) } == true }.count
+    }
     var unavailable: [String] = []
     var sources: [String:StudioSource] = [:]
     var locked: Int { lockedKeys.count }

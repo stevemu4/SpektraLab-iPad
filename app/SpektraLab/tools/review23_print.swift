@@ -105,6 +105,7 @@ extension StudioArchive {
     func message(_ s:String) { notice = s }
     func resolve(_ key:String) async -> LibraryFrame? { map[key].flatMap { model.frame($0) } }
     @discardableResult func persist()->Bool {
+        if CommandLine.arguments.dropFirst(2).first == "before-index" { kill(getpid(),SIGKILL) }
         if failSave { return false }
         do { try JSONEncoder().encode(record).write(to:file,options:.atomic); return true }
         catch { return false }
@@ -114,6 +115,7 @@ extension StudioArchive {
 @main struct ReviewPrint {
     @MainActor static func main() async throws {
         let lab = PadStudioStore()
+        if let action = CommandLine.arguments.dropFirst(2).first { return try await runChild(lab,action) }
         lab.record.books[0].order = ["one"]
         lab.model.isExporting = true
         lab.freeze()
@@ -171,6 +173,7 @@ extension StudioArchive {
         for (i,file) in twelve.files.enumerated() {
             precondition(StudioPrint.dimensions(allFolder.appendingPathComponent(file)) == "\(65+i)×64")
         }
+        try await checkUnregistered(twelve,in:allFolder)
         let extra = allFolder.appendingPathComponent("unrelated.dng")
         try Data([42]).write(to:extra)
         precondition(!restart.removePrint(twelve.id,completed:true) && fm.fileExists(atPath:extra.path))
@@ -382,6 +385,136 @@ extension StudioArchive {
         let unchanged = try Data(contentsOf:lab.file)
         precondition(unknown.readOnly && future == unchanged)
         print("PASS: export conflict, pause, cross-book recovery, damaged job, 12 + 11 ordered JPEGs + PDF, immutable edits, index recovery, path safety, deletion")
+    }
+
+    @MainActor static func runChild(_ lab:PadStudioStore, _ action:String) async throws {
+        lab.loadPrintIndex()
+        if action == "before-index" {
+            var book = StudioBook()
+            for n in 1...3 {
+                let key = "interrupted-\(n)", id = UUID()
+                book.order.append(key); book.layouts[key] = .full
+                lab.map[key] = id
+                lab.model.frames[id] = LibraryFrame(id:id,edit:FrameEdit(params:n))
+            }
+            lab.record.books.append(book)
+            lab.record.active = lab.record.books.count-1
+            lab.freeze()
+            await lab.worker?.value
+        } else if action == "before-directory" {
+            let item = try require(lab.printJobs().first?.item)
+            _ = lab.removePrint(item.edition.id,completed:false)
+        }
+        exit(2) // Both children must reach the requested interruption.
+    }
+
+    static func interrupt(_ action:String) throws {
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath:CommandLine.arguments[0])
+        child.arguments = [ImportService.root.path,action]
+        try child.run()
+        child.waitUntilExit()
+        precondition(child.terminationReason == .uncaughtSignal && child.terminationStatus == SIGKILL,action)
+    }
+
+    static func digests(_ dir:URL) throws -> [String:String] {
+        let fm = FileManager.default
+        var result = [String:String]()
+        for name in try fm.subpathsOfDirectory(atPath:dir.path) {
+            let url = dir.appendingPathComponent(name)
+            if try fm.attributesOfItem(atPath:url.path)[.type] as? FileAttributeType == .typeRegular {
+                result[name] = try EditArchive.digest(url)
+            }
+        }
+        return result
+    }
+
+    @MainActor static func checkUnregistered(_ other:StudioVersion, in folder:URL) async throws {
+        let fm = FileManager.default
+        let baseline = try digests(folder)
+        precondition(!baseline.isEmpty)
+        func reopen() -> PadStudioStore {
+            let lab = PadStudioStore()
+            lab.loadPrintIndex()
+            precondition(!lab.readOnly && lab.error == nil)
+            return lab
+        }
+        for scenario in ["delete","interrupt","resume"] {
+            let index = reopen().file
+            let originalIndex = try EditArchive.digest(index)
+            try interrupt("before-index")
+            let lab = reopen()
+            let item = try require(lab.printJobs().first?.item)
+            let id = item.edition.id, dir = lab.directory(item.edition)
+            let meta = dir.appendingPathComponent("Edition.json")
+            let disk = try JSONDecoder().decode(StudioVersion.self,from:Data(contentsOf:meta))
+            let files = try digests(dir)
+            let unchanged = try EditArchive.digest(index)
+            precondition(disk.id == id && disk.files == ["001.jpg","002.jpg","003.jpg"])
+            precondition(files["Pending"] != nil && lab.printJobs().count == 1)
+            precondition(unchanged == originalIndex && lab.record.versions.map(\.id) == [other.id])
+            try checkPages(dir,[1,2,3])
+            if scenario == "delete" {
+                print("Verified SIGKILL after Edition.json: 3 JPEGs, PDF and Pending, works.json unchanged")
+                let marker = folder.appendingPathComponent("Pending")
+                try Data().write(to:marker)
+                precondition(!lab.removePrint(other.id,completed:false))
+                try fm.removeItem(at:marker)
+                let pending = dir.appendingPathComponent("Pending")
+                try fm.removeItem(at:pending)
+                precondition(!lab.removePrint(id,completed:false) && fm.fileExists(atPath:meta.path))
+                try Data().write(to:pending)
+                let extra = dir.appendingPathComponent("unrelated.dng")
+                try Data([42]).write(to:extra)
+                precondition(!lab.removePrint(id,completed:false))
+                let stillThere = try Data(contentsOf:extra)
+                precondition(stillThere == Data([42]) && fm.fileExists(atPath:meta.path))
+                try fm.removeItem(at:extra)
+                let alias = dir.appendingPathComponent("099.jpg")
+                try fm.createSymbolicLink(at:alias,withDestinationURL:folder.appendingPathComponent("001.jpg"))
+                precondition(!lab.removePrint(id,completed:false) && fm.fileExists(atPath:meta.path))
+                try fm.removeItem(at:alias)
+                let bytes = try Data(contentsOf:meta)
+                try fm.removeItem(at:meta)
+                try fm.createSymbolicLink(at:meta,withDestinationURL:folder.appendingPathComponent("Edition.json"))
+                precondition(!lab.removePrint(id,completed:false))
+                try fm.removeItem(at:meta)
+                try bytes.write(to:meta)
+                let afterRefusals = try digests(dir)
+                precondition(afterRefusals == files)
+                print("PASS: blocked registered version, missing Pending, unexpected file and JPEG/Edition symlinks before deletion")
+                lab.error = nil
+                guard lab.removePrint(id,completed:false) else {
+                    print("FAIL: deletePending refused unregistered edition with Pending + Edition.json")
+                    exit(1)
+                }
+            } else if scenario == "interrupt" {
+                try interrupt("before-directory")
+                let interrupted = try digests(dir)
+                precondition(interrupted == files.filter { $0.key != "Edition.json" })
+                let next = reopen()
+                precondition(next.printJobs().map(\.id) == [id] && next.record.versions.map(\.id) == [other.id])
+                precondition(next.removePrint(id,completed:false))
+                print("PASS: SIGKILL after unlinking only Edition.json, reopened as pending, second deletion succeeded")
+            } else {
+                lab.freeze(resuming:item)
+                await lab.worker?.value
+                let next = reopen()
+                let edition = try require(next.record.versions.first { $0.id == id })
+                precondition(next.record.versions.count == 2 && next.printJobs().isEmpty)
+                precondition(edition.files == disk.files && edition.book.order == disk.book.order && lab.model.rendered.isEmpty)
+                let bound = try digests(dir)
+                precondition(bound["Pending"] == nil && edition.files.allSatisfy { bound[$0] == files[$0] })
+                try checkPages(dir,[1,2,3])
+                print("PASS: resumed all 3 JPEGs byte-for-byte, PDF order checked, registered once")
+                precondition(next.removePrint(id,completed:true))
+            }
+            let final = reopen()
+            let compared = try digests(folder)
+            precondition(!fm.fileExists(atPath:dir.path) && final.printJobs().isEmpty)
+            precondition(final.record.versions.map(\.id) == [other.id] && compared == baseline)
+            print("PASS: \(scenario), reopened, all \(baseline.count) files of the other edition unchanged")
+        }
     }
 
     static func require<T>(_ object:T?,line:UInt = #line) throws -> T {

@@ -311,15 +311,15 @@ final class PadStudioStore {
 
     func protected(_ key: String) -> Bool {
         guard let f = frame(key), let own = look(key) else { return false }
-        if book.adjusted.contains(key), book.base != nil { return false }
-        return book.applied?[key] != StudioReceipt(id:f.id,look:own)
+        return book.protects(key,id:f.id,look:own)
     }
     private func unframed(_ key: String) -> Bool {
         guard let item = index[key], let row = item.row, !row.isOffline else { return false }
         return item.frameID == nil && map[key] == nil && record.frames[key] == nil
     }
-    func target(_ key: String, _ value: StudioLook) -> StudioLook? {
-        guard !book.locked.contains(key), !book.rejected.contains(key), !protected(key) else { return nil }
+    func target(_ key: String, _ value: StudioLook, including: Set<String> = []) -> StudioLook? {
+        guard !book.locked.contains(key), !book.rejected.contains(key),
+              including.contains(key) || !protected(key) else { return nil }
         guard let f = frame(key) else { return unframed(key) ? value : nil }
         guard !f.isComposite else { return nil }
         if book.adjusted.contains(key), let base = book.base, let own = look(key) {
@@ -330,7 +330,8 @@ final class PadStudioStore {
 
     // Counting and asking never adopt files. Only confirmation can materialize
     // the online rows that had no edit; missing known versions fail closed.
-    func outline(_ value: StudioLook, keys: [String], all: Bool, snapshot: Bool = false) -> StudioPlan {
+    func outline(_ value: StudioLook, keys: [String], all: Bool, snapshot: Bool = false,
+                 including: Set<String> = []) -> StudioPlan {
         var result = StudioPlan(keys:keys,all:all,look:value,bookID:book.id)
         for key in keys where !book.rejected.contains(key) {
             if book.locked.contains(key) { result.lockedKeys.append(key); continue }
@@ -339,10 +340,13 @@ final class PadStudioStore {
                 else { result.unavailable.append(key) }
                 continue
             }
-            guard let new = target(key,value) else { result.independent.append(key); continue }
             let e = model.openSession(f.id)?.edit ?? f.edit
+            // A protected row can become writable from the review sheet. Freeze it
+            // before the sheet opens, even if the initial plan has zero changes.
+            if snapshot { result.sources[key] = StudioSource(edit:e,frameID:f.id) }
+            if including.contains(key), protected(key) { result.includedOnce.insert(key) }
+            guard let new = target(key,value,including:result.includedOnce) else { result.independent.append(key); continue }
             if e.appliesFilm && StudioLook(e.params) == new { result.unchanged += 1; continue }
-            if snapshot { result.sources[key] = StudioSource(edit:e) }
             result.changes.append(StudioUndo(key:key,id:f.id,before:StudioLook(e.params),enabled:e.appliesFilm,
                                              expected:new,expectedEnabled:true))
         }
@@ -368,7 +372,18 @@ final class PadStudioStore {
         return true
     }
     private func currentPlan(_ accepted: StudioPlan) -> StudioPlan {
-        outline(accepted.look,keys:accepted.all ? rows.map(\.id) : book.order,all:accepted.all,snapshot:true)
+        outline(accepted.look,keys:accepted.all ? rows.map(\.id) : book.order,all:accepted.all,
+                snapshot:true,including:accepted.includedOnce)
+    }
+    func includingIndependent(_ reviewed: StudioPlan) -> StudioPlan? {
+        guard processing == nil, ready(reviewed) else { return nil }
+        guard reviewed.includedOnce.isEmpty, !reviewed.independent.isEmpty,
+              reviewed.unavailable.isEmpty, currentPlan(reviewed) == reviewed else {
+            message("照片已有改变，请重新确认范围")
+            return nil
+        }
+        return outline(reviewed.look,keys:reviewed.keys,all:reviewed.all,
+                       snapshot:true,including:Set(reviewed.independent))
     }
     func confirm(_ accepted: StudioPlan) {
         guard processing == nil, ready(accepted) else { return }
@@ -393,7 +408,7 @@ final class PadStudioStore {
                 // A pre-existing edit discovered during adoption needs a fresh review,
                 // even if its look coincides with the proposed recipe.
                 guard !edit.appliesFilm else { message(changed); return }
-                expected.sources[key] = StudioSource(edit:edit)
+                expected.sources[key] = StudioSource(edit:edit,frameID:f.id)
                 expected.changes.append(StudioUndo(key:key,id:f.id,before:StudioLook(edit.params),enabled:false,
                                                    expected:accepted.look,expectedEnabled:true))
             }
@@ -469,8 +484,12 @@ final class PadStudioStore {
             for item in change.rows {
                 record.drafts[item.id] = nil
                 guard let key = item.key else { continue }
-                if change.batch { owned[key] = StudioReceipt(id:item.id,look:item.expected) }
-                else {
+                if change.batch {
+                    // Reconstruct protection from the pre-write book and undo row,
+                    // including after a restart. No one-time permission is persisted.
+                    let once = item.enabled && result.protects(key,id:item.id,look:item.before)
+                    owned[key] = once ? nil : StudioReceipt(id:item.id,look:item.expected)
+                } else {
                     owned[key] = nil
                     if result.order.contains(key),!result.adjusted.contains(key) { result.locked.insert(key) }
                 }

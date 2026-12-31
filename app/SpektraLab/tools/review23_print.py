@@ -54,7 +54,13 @@ with tempfile.TemporaryDirectory(prefix='Still-Print-') as tmp:
         part('PadPrintQueue', 'extension PadStudioStore {'))
     files.append(source)
     disk = Path(tmp) / 'Disk.swift'
-    disk.write_text(part('PadPrintArchive', 'import Foundation'))
+    # Instrument only the disposable test copy. The child dies at entry to
+    # recursive deletion, after the real code has handled all individual files.
+    archive = part('PadPrintArchive', 'import Foundation')
+    start = archive.index('func deletePending(')
+    stop = archive.index('try fm.removeItem(at:dir)', start, archive.index('func deleteVersion(',start))
+    fault = 'if CommandLine.arguments.dropFirst(2).first == "before-directory" { kill(getpid(),SIGKILL) }\n        '
+    disk.write_text(archive[:stop] + fault + archive[stop:])
     files.append(disk)
     binary = Path(tmp) / 'test'
     subprocess.run(['swiftc','-swift-version','5','-parse-as-library',*files,'-o',binary],check=True)

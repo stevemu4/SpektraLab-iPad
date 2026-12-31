@@ -65,6 +65,7 @@ struct PadProofStudio: View {
     @State private var saving: StudioLook?
     @State private var overlay: Sheet?
     @State private var review: StudioPlan?
+    @State private var replacement: StudioPlan?
     @State private var confirmFreeze = false
     @State private var filterPicked = false
     @State private var pen = false
@@ -175,7 +176,14 @@ struct PadProofStudio: View {
         NavigationStack {
             List {
                 if !plan.independent.isEmpty {
-                    Section("已单独调整") { protectedRows(plan.independent) }
+                    Section("已单独调整") {
+                        Button("这些也一起套") {
+                            if let next = lab.includingIndependent(plan) { replacement = next }
+                            else { review = nil }
+                        }
+                        .accessibilityIdentifier("still.studio.includeOnce")
+                        protectedRows(plan.independent)
+                    }
                 }
                 if !plan.lockedKeys.isEmpty {
                     Section("已锁定") { protectedRows(plan.lockedKeys) }
@@ -190,6 +198,15 @@ struct PadProofStudio: View {
                     }
                 }
             }
+        }
+        .alert("这些也一起套？",isPresented:Binding(get:{ replacement != nil },set:{ if !$0 { replacement = nil } }),
+               presenting:replacement) { next in
+            Button("取消",role:.cancel) {}
+            if next.count > 0 {
+                Button("确认套用 \(next.count) 张") { review = nil; lab.confirm(next) }
+            }
+        } message: { next in
+            Text("\(next.look.summary)\n共更改 \(next.count) 张，其中 \(next.replacements) 张单独调整过的照片将替换原来的胶片和曝光。仅本次生效，可用「撤销上次套用」恢复。")
         }
         .preferredColorScheme(.dark)
     }

@@ -278,9 +278,15 @@ struct StudioPrintArchive {
     func deletePending(_ id:UUID, excluding versions:[StudioVersion]) throws {
         let dir = try directory(id)
         guard !versions.contains(where:{ $0.id == id }),
-              try kind(dir.appendingPathComponent("Pending")) == .typeRegular,
-              try kind(dir.appendingPathComponent("Edition.json")) == nil else { throw corrupt }
+              try kind(dir.appendingPathComponent("Pending")) == .typeRegular else { throw corrupt }
         try checkContents(dir)
+        // Binding can finish before works.json is updated. Remove its recovery
+        // metadata first so a partial directory deletion cannot revive this print.
+        let edition = dir.appendingPathComponent("Edition.json")
+        if let type = try kind(edition) {
+            guard type == .typeRegular else { throw corrupt }
+            try fm.removeItem(at:edition)
+        }
         try fm.removeItem(at:dir)
     }
 

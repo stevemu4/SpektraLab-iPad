@@ -255,6 +255,138 @@ struct StudioRenderer {}
         busy.confirm(busy.pendingBatch!)
         await busy.worker?.value
         check(busy.look(busy.current) == nil && busy.notice?.contains("正在导出") == true, "export starts during resolve")
+        // A pre-receipt work opened from disk. All three original looks differ
+        // from the batch. The picked and story buttons share the same ask path.
+        for scope in ["picked","story","all"] {
+            let library = AppServices(), catalog = Catalog(library)
+            let photos = (0..<3).map { n -> LibraryFrame in
+                var old = tri
+                old.exposure = Double(n + 1) / 2
+                return LibraryFrame(edit:old.applied(to:off))
+            }
+            for photo in photos { library.items[photo.id] = photo }
+            catalog.images = photos.map { MacImage(develop:.init(frameID:$0.id)) }
+            let seed = PadStudioStore(library,catalog:catalog,rows:catalog.images)
+            seed.record = StudioRecord()
+            let ids = seed.rows.map(\.id)
+            seed.book.order = ids
+            check(seed.persist(), "\(scope) legacy work saved")
+            let lab = PadStudioStore(library,catalog:catalog,rows:catalog.images)
+            let all = scope == "all"
+            lab.route = scope == "story" ? .story : .roll
+            lab.proof = portra
+            let bytes = try Data(contentsOf:lab.file)
+            let original = ids.map { lab.look($0) }
+            lab.ask(all ? lab.rows.map(\.id) : lab.book.order,all:all)
+            let review = lab.pendingBatch!
+            lab.pendingBatch = nil
+            check(lab.book.applied == nil && review.count == 0 && review.independent == ids, "\(scope) 0 + 3 protected")
+
+            library.items[photos[0].id]!.edit.geometry.angle = 1
+            let changed = lab.outline(portra,keys:ids,all:all,snapshot:true)
+            check(lab.includingIndependent(review) == nil, "\(scope) stale list cannot grant permission")
+            check(changed != review, "\(scope) edit while viewing protected list must invalidate review")
+            library.items[photos[0].id]!.edit = photos[0].edit
+
+            // Request a revised plan for the reviewed scope without changing the book.
+            guard let revised = lab.includingIndependent(review) else {
+                check(false, "\(scope) review must produce a revised plan")
+                continue
+            }
+            check(revised.count == 3 && revised.independent.isEmpty, "\(scope) include once expected 0 + 3 -> 3, got \(revised.count)")
+            check(revised.includedOnce == Set(ids) && revised.replacements == 3, "\(scope) second confirmation count")
+            let cancelled = try Data(contentsOf:lab.file)
+            check(cancelled == bytes && lab.book.applied == nil && ids.map { lab.look($0) } == original,
+                  "\(scope) cancel leaves works.json and original edits untouched")
+            check(lab.outline(portra,keys:ids,all:all).count == 0, "\(scope) no permission leaked from review")
+            lab.ask(ids,all:all)
+            check(lab.pendingBatch == review, "\(scope) cancel and reopen still protects all")
+            lab.pendingBatch = nil
+            let again = lab.includingIndependent(review)!
+            lab.notice = nil
+            library.items[photos[2].id]!.edit.params.exposureCompensationEV = -2
+            lab.confirm(again)
+            check(lab.notice?.contains("重新确认") == true && lab.record.undo.isEmpty &&
+                  lab.look(ids[2])?.exposure == -2 && lab.look(ids[0]) == original[0],
+                  "\(scope) edit after second prompt rejects the entire plan")
+            library.items[photos[2].id]!.edit = photos[2].edit
+            check(try Data(contentsOf:lab.file) == bytes, "\(scope) stale confirmation did not write")
+            lab.confirm(lab.includingIndependent(review)!)
+            check(ids.allSatisfy { lab.look($0) == portra } && lab.record.undo.count == 3,
+                  "\(scope) confirmed replace film and exposure for all three")
+            check(ids.allSatisfy { lab.protected($0) }, "\(scope) no subsequent permission")
+            let reopened = PadStudioStore(library,catalog:catalog,rows:catalog.images)
+            check(reopened.outline(tri,keys:ids,all:all).protected == 3, "\(scope) next batch after restart protects all three")
+            reopened.revert()
+            check(ids.map { reopened.look($0) } == original && ids.allSatisfy { reopened.protected($0) },
+                  "\(scope) one undo restores original films, exposures and protection")
+        }
+        // A mixed roll with a later individual edit, a locked frame, a cross,
+        // an ordinary batch target and an unpicked individual edit.
+        let group = AppServices(), roll = Catalog(group)
+        let individual = tri.applied(to:off)
+        let frames = [off,individual,individual,off,individual].map { LibraryFrame(edit:$0) }
+        for item in frames { group.items[item.id] = item }
+        roll.images = frames.map { MacImage(develop:.init(frameID:$0.id)) }
+        let work = PadStudioStore(group,catalog:roll,rows:roll.images)
+        work.record = StudioRecord()
+        let k = work.rows.map(\.id)
+        for id in k.prefix(4) { work.mark(id,1) }
+        work.mark(k[2],-1)
+        group.items[frames[0].id]!.edit = individual
+        work.proof = portra
+        work.ask(work.book.order,all:false)
+        let listed = work.pendingBatch!
+        check(listed.count == 1 && listed.independent == [k[0]] && listed.lockedKeys == [k[1]],
+              "picked then edited stays protected by default")
+        let allScope = work.outline(portra,keys:k,all:true,including:Set(k))
+        check(allScope.includedOnce == [k[0], k[4]] && allScope.count == 3 && allScope.locked == 1,
+              "locked and crossed never qualify even with overbroad keys")
+        let subset = work.outline(portra,keys:k,all:true,including:[k[0]])
+        check(subset.count == 2 && subset.independent == [k[4]], "only specific reviewed keys may join")
+        work.book.order.reverse()
+        check(work.includingIndependent(listed) == nil, "reorder during review requires confirmation")
+        work.book.order.reverse()
+        let picked = work.includingIndependent(listed)!
+        check(picked.count == 2 && picked.replacements == 1, "one ordinary plus one exception")
+        work.book.locked.insert(k[0])
+        work.confirm(picked)
+        check(work.record.undo.isEmpty && work.look(k[3]) == nil, "new lock at second prompt blocks entire batch")
+        work.book.locked.remove(k[0])
+        work.confirm(picked)
+        check(work.look(k[0]) == portra && work.look(k[3]) == portra &&
+              [1,2,4].allSatisfy { work.look(k[$0]) == tri }, "no writes to locked, crossed or out-of-scope edits")
+        check(work.protected(k[0]) && !work.protected(k[3]), "only ordinary rows gain batch receipts")
+        work.revert()
+        check(work.look(k[0]) == tri && work.look(k[3]) == nil && work.protected(k[0]), "mixed undo restores both rows")
+        work.proof = portra
+        work.ask(k,all:true)
+        let full = work.includingIndependent(work.pendingBatch!)!
+        work.confirm(full)
+        check(work.look(k[4]) == portra && work.look(k[1]) == tri && work.look(k[2]) == tri &&
+              work.book.locked.contains(k[1]) && work.book.rejected.contains(k[2]), "full roll still skips locked and crossed")
+        work.revert()
+
+        // Keep the exception through asynchronous frame creation, but revalidate
+        // edits after suspension before writing any recipe.
+        let deferred = PadStudioStore(group,catalog:roll,rows:[roll.images[0],MacImage()])
+        deferred.proof = portra
+        deferred.ask(deferred.rows.map(\.id),all:true)
+        let withNew = deferred.includingIndependent(deferred.pendingBatch!)!
+        deferred.confirm(withNew)
+        await deferred.worker?.value
+        check(deferred.rows.allSatisfy { deferred.look($0.id) == portra } && deferred.protected(k[0]),
+              "one-time scope survives frame materialization")
+        deferred.revert()
+        let race = PadStudioStore(group,catalog:roll,rows:[roll.images[0],MacImage()])
+        race.proof = portra
+        race.ask(race.rows.map(\.id),all:true)
+        let interrupted = race.includingIndependent(race.pendingBatch!)!
+        roll.duringResolve = { group.items[frames[0].id]!.edit.geometry.angle = 3 }
+        race.confirm(interrupted)
+        await race.worker?.value
+        check(race.look(k[0]) == tri && race.look(race.rows[1].id) == nil && race.record.undo.isEmpty,
+              "edit while resolving cancels one-time batch")
         print("\(checks) checks, \(failures) failures")
         if failures > 0 { exit(1) }
     }
