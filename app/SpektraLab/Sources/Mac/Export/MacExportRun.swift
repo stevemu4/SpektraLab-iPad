@@ -154,10 +154,15 @@ final class MacExportRun {
         photosOutsideAlbum = 0
         photosMissed = 0
         photosProblem = nil
-        guard queue.prepare(batch,folder:self.folder) else { exporter.stop(); exporter.clear(); return false }
+        guard queue.prepare(batch,folder:self.folder,exporter:exporter) else { exporter.stop(); exporter.clear(); return false }
         #endif
         var made = batch.items.enumerated().map { i, item in
-            Line(id: i, frameID: item.id, name: item.fileName, state: .waiting(""))
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            let name = queue.outputName(i) ?? item.fileName
+            #else
+            let name = item.fileName
+            #endif
+            return Line(id:i, frameID:item.id, name:name, state:.waiting(""))
         }
         for (k, l) in leftOut.enumerated() {
             made.append(Line(id: batch.items.count + k, frameID: nil, name: l.name, state: .leftOut(l.why)))

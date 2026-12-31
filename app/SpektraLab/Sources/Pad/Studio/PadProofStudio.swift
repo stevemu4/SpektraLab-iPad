@@ -64,6 +64,7 @@ struct PadProofStudio: View {
     @State private var newName = ""
     @State private var saving: StudioLook?
     @State private var overlay: Sheet?
+    @State private var review: StudioPlan?
     @State private var confirmFreeze = false
     @State private var filterPicked = false
     @State private var pen = false
@@ -89,7 +90,7 @@ struct PadProofStudio: View {
                     case .fixed: StudioFixed(lab:lab)
                     }
                 }
-                .disabled(lab.processing != nil)
+                .disabled(lab.processing != nil || lab.opening)
                 if let notice = lab.notice {
                     VStack { Spacer(); Text(notice).font(.callout.weight(.medium)).multilineTextAlignment(.center)
                         .padding(.vertical,11).padding(.horizontal,20).foregroundStyle(Color.white)
@@ -147,9 +148,15 @@ struct PadProofStudio: View {
         }
         .alert("套用这份配方？",isPresented:Binding(get:{ lab.pendingBatch != nil },set:{ if !$0 { lab.pendingBatch = nil }}),presenting:lab.pendingBatch) { plan in
             Button("取消",role:.cancel){}
-            if !plan.changes.isEmpty { Button("确认套用") { lab.confirm(plan) } }
+            if plan.protected + plan.locked > 0 {
+                Button("查看受保护的照片") { review = plan }
+            }
+            if plan.count > 0 { Button("确认套用") { lab.confirm(plan) } }
         } message: { plan in
-            Text("\(plan.look.summary)\n将更改 \(plan.changes.count) 张，跳过锁定 \(plan.locked) 张、已单独调整 \(plan.protected) 张。另有 \(plan.unchanged) 张效果相同，无需更改。")
+            Text("\(plan.look.summary)\n将更改 \(plan.count) 张，跳过锁定 \(plan.locked) 张、已单独调整 \(plan.protected) 张。另有 \(plan.unchanged) 张效果相同，无需更改。")
+        }
+        .sheet(isPresented:Binding(get:{ review != nil },set:{ if !$0 { review = nil } })) {
+            if let plan = review { protectedPhotos(plan) }
         }
         .alert("作品未能保存",isPresented:$lab.confirmExit) {
             Button("重试") { closeStudio() }
@@ -163,6 +170,39 @@ struct PadProofStudio: View {
             Button("取消",role:.cancel){}
             Button("开始定影") { lab.freeze() }
         } message: { Text("按当前顺序保存 \(lab.book.order.count) 张已应用的照片、印样和配方。旧版本保留。导出使用全尺寸 JPEG 设置，实际尺寸受设备内存限制。") }
+    }
+    private func protectedPhotos(_ plan: StudioPlan) -> some View {
+        NavigationStack {
+            List {
+                if !plan.independent.isEmpty {
+                    Section("已单独调整") { protectedRows(plan.independent) }
+                }
+                if !plan.lockedKeys.isEmpty {
+                    Section("已锁定") { protectedRows(plan.lockedKeys) }
+                }
+            }
+            .navigationTitle("受保护的照片")
+            .toolbar {
+                ToolbarItem(placement:.cancellationAction) { Button("取消") { review = nil } }
+                if plan.count > 0 {
+                    ToolbarItem(placement:.confirmationAction) {
+                        Button("确认套用 \(plan.count) 张") { review = nil; lab.confirm(plan) }
+                    }
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+    private func protectedRows(_ keys:[String]) -> some View {
+        ForEach(keys,id:\.self) { key in
+            HStack {
+                StudioPicture(lab:lab,key:key).frame(width:92,height:68)
+                VStack(alignment:.leading) {
+                    Text(lab.shotByID[key]?.name ?? lab.record.names[key] ?? "缺片")
+                    if let look = lab.look(key) { Text(look.summary).font(.footnote).foregroundStyle(.secondary) }
+                }
+            }
+        }
     }
     func save(_ look:StudioLook) { newName = ""; saving = look }
     func askBatch(_ keys:[String]) { lab.ask(keys,all:false) }
@@ -199,8 +239,7 @@ struct PadProofStudio: View {
                     Text("试印 · " + proof.label).font(.subheadline).lineLimit(1)
                     Spacer()
                     Button("取消试印") { lab.proof = nil }.buttonStyle(StudioPill())
-                    if !filterPicked { Button("套到全部" + lab.batchCount(ids,all:true)) { lab.ask(ids,all:true) }.accessibilityIdentifier("still.studio.all").buttonStyle(StudioPill())
-                            .task(id:ids) { await lab.countAvailable(ids) } }
+                    if !filterPicked { Button("套到全部" + lab.batchCount(ids,all:true)) { lab.ask(ids,all:true) }.accessibilityIdentifier("still.studio.all").buttonStyle(StudioPill()) }
                     Button("套到圈中" + lab.batchCount(lab.book.order,all:false)) { askBatch(lab.book.order) }.buttonStyle(StudioPill(selected:true))
                         .accessibilityIdentifier("still.studio.batch")
                 }.padding(.horizontal,16).padding(.vertical,5)
@@ -362,11 +401,11 @@ struct StudioRoll: View {
                             Spacer()
                             if lab.hasDraft(key) { Circle().fill(.orange).frame(width:7,height:7).accessibilityLabel("未应用") }
                             if lab.book.locked.contains(key) { Image(systemName:"lock.fill") }
-                            Text((lab.proof.flatMap { lab.target(key,$0,all:true) } ?? lab.look(key))?.name ?? "").lineLimit(1)
+                            Text((lab.proof.flatMap { lab.target(key,$0) } ?? lab.look(key))?.name ?? "").lineLimit(1)
                         }.font(.caption2).foregroundStyle(Color(white:0.73))
                         Color(white:0.108).aspectRatio(1.5,contentMode:.fit)
                             .overlay {
-                                StudioPicture(lab:lab,key:key,look:crossed ? nil : lab.proof.flatMap { lab.target(key,$0,all:true) })
+                                StudioPicture(lab:lab,key:key,look:crossed ? nil : lab.proof.flatMap { lab.target(key,$0) })
                                     .opacity(crossed ? 0.40 : 1)
                             }
                             .overlay {

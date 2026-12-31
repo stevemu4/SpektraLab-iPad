@@ -2,6 +2,51 @@
  "about": "The self-tests `tools/selftest.sh` runs (`tools/gate.py selftest`), in its order: a step builds (`build`: swiftc's arguments, through tools/gate/swiftc) and runs (`run`: a bash line, in app/SpektraLab, with $here $src $out). `group`: run alone with its group (one binary built at one path). `weight`: seconds it runs, longest first. `reads`: what it reads besides its command line; `reads_only`: it compiles nothing, so `reads` and the line are all. Made from selftest.sh on 2026-11-14; a new self-test is a new step here. `component`: the step's own component, where its compile list alone would guess another (`gate.py self-test`).",
  "steps": [
   {
+   "id": "review23_export",
+   "run": "python3 -B \"$here/tools/review23_export.py\"",
+   "component": "shell",
+   "reads": [
+    "Sources/Pad/Services/PadExportQueue.swift",
+    "Sources/Services/ExportService.swift",
+    "Sources/Mac/Export/MacExportRun.swift",
+    "tools/review23_export.py"
+   ]
+  },
+  {
+   "id": "review23_library",
+   "run": "bash \"$here/tools/review23_library.sh\"",
+   "component": "shell",
+   "reads": [
+    "Sources/Pad/Import/",
+    "Sources/Still/EditArchive.swift",
+    "tools/edit_archive_selftest.swift",
+    "tools/review23_library.sh",
+    "tools/review23_library.swift"
+   ]
+  },
+  {
+   "id": "review23_darkroom",
+   "run": "python3 -B \"$here/tools/review23_darkroom.py\"",
+   "component": "shell",
+   "reads": [
+    "Sources/Pad/Studio/",
+    "Sources/Model/DevelopRevision.swift",
+    "tools/review23_darkroom.py",
+    "tools/review23_darkroom.swift"
+   ]
+  },
+  {
+   "id": "review23_print",
+   "run": "python3 -B \"$here/tools/review23_print.py\"",
+   "component": "shell",
+   "reads": [
+    "Sources/Pad/Studio/",
+    "Sources/Still/EditArchive.swift",
+    "tools/review23_print.py",
+    "tools/review23_print.swift"
+   ]
+  },
+  {
    "id": "pad_settings_words",
    "run": "python3 -B \"$here/tools/pad_settings_words.py\"",
    "reads_only": true,

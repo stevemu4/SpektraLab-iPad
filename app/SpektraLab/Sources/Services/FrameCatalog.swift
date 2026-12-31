@@ -50,6 +50,8 @@ final class FrameCatalog {
     var now: () -> Date = Date.init
     /// The library on disk, where there is one.
     private(set) var saveFailure: String?
+    private(set) var backupFailure: String?
+    var recoveryFailed: Bool { persistence?.recoveryFailed == true }
     @ObservationIgnored var persistence: LibraryPersistence?
     /// What the app keeps on the device has just been measured (`measureStorage`).
     @ObservationIgnored var onMeasured: (() -> Void)?
@@ -115,7 +117,11 @@ final class FrameCatalog {
     /// Reads the frames kept on disk into the library, and what the device
     /// holds. Called once, at launch, on a host.
     func load(from persistence: LibraryPersistence) {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        Task.detached(priority:.utility) { PadPhotosImport.cleanPreviousLaunch() }
+        #endif
         self.persistence = persistence
+        persistence.reportBackup = { [weak self] in self?.backupFailure = $0 }
         persistence.report = { [weak self] in self?.saveFailure = $0 }
         if let stored = persistence.load() {
             frames = stored.frames.map(\.frame)

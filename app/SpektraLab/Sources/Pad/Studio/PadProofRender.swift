@@ -12,6 +12,32 @@ final class StudioRenderer {
     private var tail: Task<Void,Never>?
     init() { cache.totalCostLimit = 28 << 20; cache.countLimit = 40 }
 
+    // A visible catalog cell needs pixels, not a persistent edit. Use the same
+    // header/crop and RAW defaults as iPad import without adopting the file.
+    // The scratch UUID never enters the library, receipt map or works.json.
+    private var previews: [String:LibraryFrame] = [:]
+    func preview(_ key: String, row: MacImage, edge: Int) async -> LibraryFrame? {
+        guard !row.isOffline else { return nil }
+        if let f = previews[key] { return f }
+        let url = row.url
+        let header = await Task.detached(priority:.userInitiated) { ImportService.probe(url) }.value
+        guard let p = header, !Task.isCancelled else { return nil }
+        if let f = previews[key] { return f }
+        var edit = FrameEdit.default
+        edit.params.load(film:edit.params.filmStock)
+        edit.params = edit.params.heldToItsPhoto(p.size)
+        edit.setAppliesFilm(false)
+        edit.geometry = p.geometry
+        if p.isRAW { edit.decode.lensCorrection = true }
+        let f = LibraryFrame(id:UUID(),fileName:p.fileName,captureDate:p.captureDate,camera:p.camera,
+            exposure:p.exposure,originalSize:p.size,previewSize:p.size.scaled(toLongEdge:edge),isRAW:p.isRAW,
+            source:.linkedFolder(disk:"",path:url.deletingLastPathComponent().path),picture:.file(url),
+            edit:edit,importedAt:Date(),cameraCropRead:true,variant:row.isPrimaryVariant ? nil : row.variant)
+        if previews.count >= 48, let first = previews.keys.first { previews[first] = nil }
+        previews[key] = f
+        return f
+    }
+
     func render(_ initial: LibraryFrame, look: StudioLook, model: AppServices) async -> UIImage? {
         let prior = tail
         let (token, release) = AsyncStream<Void>.makeStream()
@@ -94,7 +120,7 @@ final class StudioRenderer {
         let cg = await Task.detached(priority:.userInitiated) { StudioArchive.thumbnail(url,edge:1600) }.value
         return cg.map { UIImage(cgImage:$0) }
     }
-    func clear() { source.drop(); cache.removeAllObjects() }
+    func clear() { source.drop(); cache.removeAllObjects(); previews.removeAll() }
 }
 
 struct StudioPicture: View {
@@ -104,18 +130,25 @@ struct StudioPicture: View {
     var original = false
     var fullFrame = false
     var detail = false
+    var dragging = false
     var measured: ((CGImage) -> Void)? = nil
     var stats: ((Double,Color) -> Void)? = nil
     @State private var bitmap: UIImage?
+    @State private var bitmapKey: String?
+    @State private var latest: StudioLook?
+    @State private var generation = 0
     @State private var refined = false
     @State private var failed = false
     @State private var attempt = 0
-    private struct Request: Equatable { var key:String; var look:StudioLook?; var original:Bool; var attempt:Int; var detail:Bool }
+    private struct Request: Equatable { var key:String; var look:StudioLook?; var original:Bool; var attempt:Int; var detail:Bool; var dragging:Bool }
+    private var request: Request {
+        Request(key:key,look:dragging ? nil : look,original:original,attempt:attempt,detail:detail,dragging:dragging)
+    }
     var body: some View {
         GeometryReader { geo in
             ZStack {
                 if let look, !original {
-                    if let bitmap {
+                    if let bitmap, bitmapKey == key, !failed {
                         Image(uiImage:bitmap).resizable().scaledToFit()
                             .accessibilityLabel(look.summary).accessibilityIdentifier(refined ? "still.studio.detail" : "still.studio.rendered")
                     } else if failed {
@@ -133,30 +166,62 @@ struct StudioPicture: View {
             .frame(width:geo.size.width,height:geo.size.height)
             .clipped()
         }
-        .task(id:Request(key:key,look:look,original:original,attempt:attempt,detail:detail)) {
-            bitmap = nil; failed = false; refined = false
+        .onChange(of:look,initial:true) { _, value in latest = value }
+        .task(id:request) {
+            guard !Task.isCancelled else { return }
+            generation &+= 1
+            let ticket = generation
+            failed = false; refined = false
             guard let look, !original else {
-                if let stats, let f = await lab.resolve(key),
-                   let cg = await PictureLoading.picture(f.picture,maxPixel:192)?.cgImage, !Task.isCancelled {
-                    let mean = Self.mean(cg); stats(mean.0,mean.1)
+                if let stats {
+                    let picture = lab.frame(key)?.picture ?? lab.shotByID[key]?.row.map { PictureRef.file($0.url) }
+                    if let picture, let cg = await PictureLoading.picture(picture,maxPixel:192)?.cgImage,
+                       !Task.isCancelled, generation == ticket {
+                        let mean = Self.mean(cg); stats(mean.0,mean.1)
+                    }
                 }
                 return
             }
-            if fullFrame { try? await Task.sleep(for:.milliseconds(75)) }
-            guard !Task.isCancelled else { return }
-            guard let frame = await lab.resolve(key) else { if !Task.isCancelled { failed = true }; return }
-            let result = await lab.renderer.render(frame,look:look,model:lab.model)
-            guard !Task.isCancelled else { return }
-            bitmap = result; failed = result == nil
-            if let cg = result?.cgImage {
-                if let stats { let mean = Self.mean(cg); stats(mean.0,mean.1) }
-                measured?(cg)
-                if detail {
-                    try? await Task.sleep(for:.milliseconds(290))
-                    if !Task.isCancelled, let photo = await lab.renderer.detail(frame,look:look,model:lab.model), !Task.isCancelled {
-                        bitmap = photo; refined = true
+            if fullFrame && !dragging { try? await Task.sleep(for:.milliseconds(75)) }
+            guard !Task.isCancelled, generation == ticket else { return }
+            var source = lab.frame(key)
+            if source == nil, let row = lab.shotByID[key]?.row {
+                source = await lab.renderer.preview(key,row:row,edge:lab.model.settings.previewLongEdge)
+            }
+            guard !Task.isCancelled, generation == ticket else { return }
+            guard let frame = source else { failed = true; return }
+
+            // Keep the last good picture for this photo while rendering. During
+            // drags run one card at a time; don't cancel a slow RAW on every event.
+            // Releasing the gesture starts a new task for the exact final value.
+            var sample = look
+            while !Task.isCancelled && generation == ticket {
+                let result = await lab.renderer.render(frame,look:sample,model:lab.model)
+                guard !Task.isCancelled, generation == ticket else { return }
+                if let result {
+                    bitmap = result; bitmapKey = key
+                    if let cg = result.cgImage {
+                        if let stats { let mean = Self.mean(cg); stats(mean.0,mean.1) }
+                        measured?(cg)
                     }
+                } else if !dragging { failed = true; return }
+                if !dragging {
+                    if detail {
+                        try? await Task.sleep(for:.milliseconds(290))
+                        if !Task.isCancelled, generation == ticket,
+                           let photo = await lab.renderer.detail(frame,look:sample,model:lab.model),
+                           !Task.isCancelled, generation == ticket {
+                            bitmap = photo; refined = true
+                        }
+                    }
+                    return
                 }
+                repeat {
+                    try? await Task.sleep(for:.milliseconds(80))
+                    guard !Task.isCancelled, generation == ticket else { return }
+                } while latest == sample
+                guard let next = latest else { return }
+                sample = next
             }
         }
     }

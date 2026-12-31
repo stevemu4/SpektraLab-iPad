@@ -93,8 +93,8 @@ final class CatalogSourcesStore: MacLibraryData {
     @ObservationIgnored private var frameIndexCount = -1
     /// Pairs whose row is being added (`MacPairRows.swift`): one `images.add` each, however often kept.
     @ObservationIgnored var pairPlacing: Set<LibraryFrame.ID> = []
-    /// The helper uuids of a source's pictures that have a frame, as of a frame count.
-    @ObservationIgnored private var developedCache: [MacSource.ID: (frames: Int, images: [String])] = [:]
+    /// Editing or reverting one picture can change membership without changing frame count.
+    @ObservationIgnored private var developedCache: [MacSource.ID: (paths: Set<String>, images: [String])] = [:]
 
     /// `Application Support/<bundle id>/`: the sources list in `MacLibrary/`, the helper's store in `Libraries/`.
     nonisolated static var root: URL { ImportService.root }
@@ -567,19 +567,54 @@ final class CatalogSourcesStore: MacLibraryData {
         return q
     }
 
-    /// The helper's uuids of the pictures in this library SpektraLab has a frame of: its paths looked up.
+    /// Only actual edits count on the iPad. A temporary open or a RAW
+    /// readback must not put an untouched photo in Edited Photos.
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    private func editedPaths() -> Set<String> {
+        guard let model else { return [] }
+        var result = Set<String>()
+        for f in model.library.frames {
+            if f.isComposite {
+                let url = f.isPair ? Self.pairFile(f) : Self.doubleFile(f)
+                result.insert(keyed(url.path))
+                continue
+            }
+            guard let url = f.picture.fileURL else { continue }
+            let edit = model.openSession(f.id)?.edit ?? f.edit
+            let start = edit.startingPoint(for:f.originalSize)
+            let current = DevelopRevision(edit:edit,pair:nil,sourceDecodes:[:])
+            if !current.isSameEdit(as:DevelopRevision(edit:start,pair:nil,sourceDecodes:[:])) {
+                result.insert(keyed(url.path))
+            }
+        }
+        // Referenced composites may be indexed at the original recipe location.
+        if model.library.frames.contains(where:\.isComposite) {
+            for record in [Self.readPairRecord(),Self.readDoubleRecord()] {
+                for (id, placed) in record.placed where frameIndex[keyed(placed.recipeURL.path)]?.uuidString == id {
+                    result.insert(keyed(placed.path))
+                }
+            }
+        }
+        return result
+    }
+    #endif
     private func developedImages(_ h: String) async throws -> [String] {
         refreshFrameIndex()
         let sid = selectedSourceID ?? Self.appLibraryID
-        if let c = developedCache[sid], c.frames == frameIndexCount { return c.images }
-        let paths = framedPaths.map { URL(fileURLWithPath: $0) }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let included = editedPaths()
+        #else
+        let included = framedPaths
+        #endif
+        if let c = developedCache[sid], c.paths == included { return c.images }
+        let paths = included.map { URL(fileURLWithPath: $0) }
         guard !paths.isEmpty else { return [] }
         var out: [String] = []
         for chunk in stride(from: 0, to: paths.count, by: 500) {
             let r = try await client.lookup(h, paths: Array(paths[chunk..<min(chunk + 500, paths.count)]))
             out += r.results.compactMap { $0.found ? $0.match?.image : nil }
         }
-        developedCache[sid] = (frameIndexCount, out)
+        developedCache[sid] = (included, out)
         return out
     }
 

@@ -55,7 +55,10 @@ struct StudioCanvas: View {
     var single: some View {
         GeometryReader { geo in
             ZStack(alignment:.bottomTrailing) {
-                StudioPicture(lab:lab,key:lab.current,look:showOriginal ? nil : lab.draft,original:showOriginal,fullFrame:true,detail:lab.route == .one || zoom > 1 || enlarged)
+                let live = adjustment == .zero ? nil : slide(adjustment,geo.size)
+                StudioPicture(lab:lab,key:lab.current,look:showOriginal ? nil : (live ?? lab.draft),
+                              original:showOriginal,fullFrame:true,detail:lab.route == .one || zoom > 1 || enlarged,
+                              dragging:live != nil)
                     .scaleEffect(zoom).offset(pan).frame(width:geo.size.width,height:geo.size.height)
                     .background(Color(white:0.105)).clipped().contentShape(Rectangle())
                     .gesture(MagnifyGesture().onChanged { v in zoom = min(5,max(1,startScale*v.magnification)) }

@@ -949,3 +949,166 @@ extension PadSmokeUITests {
         XCTAssertTrue(message.waitForExistence(timeout:15),app.debugDescription)
     }
 }
+
+extension PadSmokeUITests {
+    // Opt in from review23.py on a disposable simulator. File and album
+    // contents are checked by the host rather than inferred from this label.
+    func testStill23MissingExport() throws {
+        guard ProcessInfo.processInfo.environment["STILL_QUEUE_FIXTURE"] == "missing23" else {
+            throw XCTSkip("Requires the generated 50-row journal")
+        }
+        app.launchArguments = ["--language","zh-Hans"]
+        app.launch()
+        tap(app.buttons["接着导"].firstMatch)
+        let retry = app.buttons["重试失败的"].firstMatch
+        XCTAssertTrue(retry.waitForExistence(timeout:250),app.debugDescription)
+        let count = app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@", "已导出 49 张")).firstMatch
+        XCTAssertTrue(count.exists,app.debugDescription)
+        tap(app.buttons["查看失败照片"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Still23-003.jpg"].waitForExistence(timeout:12),app.debugDescription)
+        shot("23-failed-row")
+        tap(app.buttons["完成"].firstMatch)
+        tap(app.buttons["结束这次导出"].firstMatch)
+        XCTAssertTrue(el("mac.library.import").waitForExistence(timeout:15))
+    }
+
+    /// On a disposable simulator put one fresh NEF in Files / Review23.
+    func testStill23ImportNEF() throws {
+        guard ProcessInfo.processInfo.environment["STILL_QUEUE_FIXTURE"] == "raw23" else {
+            throw XCTSkip("Requires Review23/Review23.NEF")
+        }
+        start()
+        folder("Review23")
+        tap(el("mac.import.go"))
+        let raw = cells.matching(NSPredicate(format:"label BEGINSWITH %@", "Review23")).firstMatch
+        XCTAssertTrue(raw.waitForExistence(timeout:90),app.debugDescription)
+    }
+
+    /// The first decode must happen after the original edit was captured.
+    func testStill23FirstRAW() throws {
+        guard ProcessInfo.processInfo.environment["STILL_QUEUE_FIXTURE"] == "raw23" else {
+            throw XCTSkip("Requires an imported and unopened Review23.NEF")
+        }
+        enterStudio()
+        let raw = app.descendants(matching:.any).matching(NSPredicate(
+            format:"identifier BEGINSWITH %@ AND label BEGINSWITH %@", "still.studio.photo.", "Review23")).firstMatch
+        tap(raw)
+        tap(studio("grid"))
+        let card = studio("cell.4")
+        XCTAssertTrue(card.waitForExistence(timeout:30))
+        wait(4)
+        tap(card)
+        if studio("single").exists { tap(studio("single")) }
+        XCTAssertTrue(studio("draft").waitForExistence(timeout:15),app.debugDescription)
+        shot("23-first-raw")
+        tap(app.buttons["应用到照片"].firstMatch)
+        XCTAssertTrue(studio("draft").waitForNonExistence(timeout:25),app.debugDescription)
+        tap(studio("roll"))
+        XCTAssertTrue(studio("undoBatch").waitForExistence(timeout:10),app.debugDescription)
+    }
+
+    /// Requires the disposable three-photo library. The preceding RAW
+    /// test, if run, leaves the single applied trial ready to undo.
+    func testStill23PickedThenEdited() throws {
+        guard ProcessInfo.processInfo.environment["STILL_QUEUE_FIXTURE"] == "raw23" else {
+            throw XCTSkip("Requires the generated review library")
+        }
+        enterStudio()
+        if studio("undoBatch").exists {
+            tap(studio("undoBatch"))
+            XCTAssertTrue(studio("undoBatch").waitForNonExistence(timeout:10))
+        }
+        let sheet = app.descendants(matching:.any).matching(NSPredicate(
+            format:"identifier BEGINSWITH %@ AND label BEGINSWITH %@", "still.studio.photo.", "plain_bund")).firstMatch
+        tap(studio("pen"))
+        tap(sheet)
+        tap(studio("pen"))
+        XCTAssertTrue(sheet.label.contains("已圈中"),sheet.label)
+        tap(studio("close"))
+        let item = cells.matching(NSPredicate(format:"label BEGINSWITH %@", "plain_bund")).firstMatch
+        openStocks(item)
+        XCTAssertTrue(el("still.stockList.noFilm").isSelected)
+        let film = el("still.stockList.film.negative.cinestill_800t")
+        if !film.isHittable { revealInRail(film, in:"still.stockList.film") }
+        tap(film)
+        XCTAssertTrue(film.isSelected)
+        tap(el("ipad.editor.back"))
+        tap(studio("open"))
+        tap(app.buttons["海风"].firstMatch)
+        for id in ["batch","all"] {
+            tap(studio(id))
+            let message = app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@", "已单独调整 1 张")).firstMatch
+            XCTAssertTrue(message.waitForExistence(timeout:10),app.debugDescription)
+            XCTAssertTrue(app.buttons["查看受保护的照片"].firstMatch.exists)
+            if id == "all" {
+                shot("23-protected-all")
+                tap(app.buttons["确认套用"].firstMatch)
+                XCTAssertTrue(studio("undoBatch").waitForExistence(timeout:30))
+            } else {
+                XCTAssertFalse(app.buttons["确认套用"].firstMatch.exists)
+                tap(app.buttons["取消"].firstMatch)
+            }
+        }
+        tap(studio("close"))
+        openStocks(item)
+        if !film.isHittable { revealInRail(film,in:"still.stockList.film") }
+        XCTAssertTrue(film.isSelected,app.debugDescription)
+    }
+
+    func testStill23PrintThree() throws {
+        guard ProcessInfo.processInfo.environment["STILL_QUEUE_FIXTURE"] == "print23" else {
+            throw XCTSkip("Requires three review photos and an empty version list")
+        }
+        enterStudio()
+        tap(studio("pen"))
+        for name in ["plain_bund","plain_street","scene_raw_srgb"] {
+            let item = app.descendants(matching:.any).matching(NSPredicate(
+                format:"identifier BEGINSWITH %@ AND label BEGINSWITH %@", "still.studio.photo.", name)).firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout:10))
+            if !item.label.contains("已圈中") { tap(item) }
+        }
+        tap(studio("pen"))
+        XCTAssertTrue(studio("picks").label.contains("3"))
+        tap(studio("story"))
+        tap(studio("freeze"))
+        tap(app.buttons["开始定影"].firstMatch)
+        XCTAssertTrue(studio("backToBook").waitForExistence(timeout:150),app.debugDescription)
+        shot("23-contact-sheet")
+        app.terminate()
+        enterStudio()
+        tap(studio("story"))
+        tap(studio("albums"))
+        let edition = app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@", "第 1 版")).firstMatch
+        XCTAssertTrue(edition.waitForExistence(timeout:15),app.debugDescription)
+    }
+
+    func testStill23RebuiltPrint() throws {
+        guard ProcessInfo.processInfo.environment["STILL_QUEUE_FIXTURE"] == "corrupt23" else {
+            throw XCTSkip("Requires the disposable print and a damaged test index")
+        }
+        start()
+        tap(studio("open"))
+        let warning = app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@", "个定影版本")).firstMatch
+        XCTAssertTrue(warning.waitForExistence(timeout:20),app.debugDescription)
+        tap(app.buttons["知道了"].firstMatch)
+        tap(app.buttons["未命名作品"].firstMatch)
+        let version = app.buttons.matching(NSPredicate(format:"label CONTAINS %@", "第 1 版")).firstMatch
+        tap(version)
+        XCTAssertTrue(studio("backToBook").waitForExistence(timeout:20),app.debugDescription)
+        shot("23-recovered-edition")
+    }
+
+    func testStill23QuoteDoesNotAdopt() throws {
+        guard ProcessInfo.processInfo.environment["STILL_QUEUE_FIXTURE"] == "raw23" else {
+            throw XCTSkip("Requires the generated review library")
+        }
+        enterStudio()
+        tap(app.buttons["海风"].firstMatch)
+        let all = studio("all")
+        XCTAssertTrue(all.waitForExistence(timeout:12))
+        tap(all)
+        tap(app.buttons["取消"].firstMatch)
+        tap(studio("close"))
+        wait(2)
+    }
+}

@@ -9,6 +9,15 @@ struct RootView: View {
     @AppStorage(InterfaceScale.key) private var interfaceScale = InterfaceScale.standard.rawValue
 
     var body: some View {
+        if model.library.recoveryFailed {
+            ContentUnavailableView(L("Library recovery failed. Check available space and reopen Still."),
+                                   systemImage:"exclamationmark.triangle")
+        } else {
+            libraryContent
+        }
+    }
+
+    @ViewBuilder private var libraryContent: some View {
         @Bindable var router = model.router
         stack(router)
         #if DEBUG

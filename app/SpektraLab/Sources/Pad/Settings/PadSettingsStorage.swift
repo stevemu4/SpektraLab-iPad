@@ -6,6 +6,8 @@ struct PadSettingsStorage: View {
     @Environment(FrameCatalog.self) private var library
     @State private var full = FullRenderUsage()
     @State private var folderBytes: Int64 = 0
+    @State private var editions: Int64 = 0
+    @State private var backups: Int64 = 0
     @State private var history: Int64?
     @State private var previews: [UUID: MacPreviewsUsage] = [:]
     @State private var confirmingHistory = false
@@ -21,6 +23,13 @@ struct PadSettingsStorage: View {
                 while !Task.isCancelled {
                     full = await FullRenderUsage.measure()
                     folderBytes = await Task.detached(priority: .utility) { LibraryPreviews.measureOwn(store: LibraryHost.defaultStore).bytes }.value
+                    let measured = await Task.detached(priority:.utility) {
+                        let root = ImportService.root
+                        return (LibraryPersistence.size(of:root.appendingPathComponent("StillStudio")),
+                                LibraryPersistence.size(of:root.appendingPathComponent("Backups")))
+                    }.value
+                    editions = measured.0
+                    backups = measured.1
                     history = await MacSettingsStorage.historyBytes(model)
                     for source in sources { previews[source.id] = await MacPreviewsUsage.measure(source.previewHome) }
                     try? await Task.sleep(for: .seconds(10))
@@ -50,9 +59,11 @@ struct PadSettingsStorage: View {
         let fullElsewhere = max(0, full.bytes - full.inOriginals - full.inPreviews - full.inCache - full.inWorkingCopies)
         Section { EditRecovery(model:model) }
         Section(L("On this iPad")) {
-            LabeledContent(L("Total used"), value: Fmt.fileSize(usage.total + fullElsewhere + folderBytes))
+            LabeledContent(L("Total used"), value: Fmt.fileSize(usage.total + fullElsewhere + folderBytes + editions + backups))
                 .font(.headline)
             used(L("Copied-in originals"), usage.copiedInOriginals - full.inOriginals)
+            used(L("Studio versions"), editions)
+            used(L("Edit backups"), backups)
             used(L("Working copies"), usage.workingCopies - full.inWorkingCopies)
             used(L("Preview copies"), usage.previewCopies - full.inPreviews)
             used(L("Folder previews"), folderBytes)

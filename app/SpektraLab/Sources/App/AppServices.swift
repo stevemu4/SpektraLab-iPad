@@ -61,6 +61,9 @@ final class AppServices {
     @ObservationIgnored private var finishedMade: [LibraryFrame.ID: (of: FinishedLayersOf, made: FinishedLayers?)] = [:]
     @ObservationIgnored private(set) var signals: SchedulerSignals?
     /// The develop pages that are open, by frame: where a canvas's picture goes.
+    // A failed catalog write keeps all resources until a subsequent successful
+    // save confirms that the associated frames really are gone.
+    @ObservationIgnored private var deferredRemoval: [UUID: LibraryFrame] = [:]
     @ObservationIgnored private var sessions: [LibraryFrame.ID: WeakSession] = [:]
     /// Every frame's edit history (PRD-F): `EditHistory/history.sqlite` beside the library where a library is
     /// kept on disk, in memory otherwise (the drawings' own, the snapshot harness, a test). Every session reads
@@ -141,6 +144,9 @@ final class AppServices {
         // 镜头校正's lens database and Core Image's verdicts (`LensResolver`): opened on their first ask, off the main
         // thread. A test or a snapshot library keeps none: no database lens is resolved there.
         LensResolver.configure(database: keepsHistory ? LensDatabase(url: LensDatabase.file(in: ImportService.root)) : nil)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        exporter.openExportEdit = { [weak self] id in self?.openSession(id)?.edit }
+        #endif
         exporter.film = { [weak self] frame in self?.exportFilm(frame) }
         // 水印: how many photographs place a mark (Settings' delete asks), and the library's names as the model reads
         // them (Copy Settings' row, a paste leaving out a mark that is gone, the history's steps).
@@ -241,22 +247,32 @@ final class AppServices {
             // `layers.json`, read by every bake of a found part on every surface (`MaskStore.foundPicture`). Set before
             // anything can develop; a demo library has none, so a found part there fails loudly.
             FoundMaskFiles.shared.use(FoundMaskFiles.folder(in: ImportService.root))
-            library.load(from: LibraryPersistence())
-            ImportService(model: self).adoptOrphans()
-            // The double exposures held to the library as it was read: what an older build did meanwhile
-            // (`LibraryShelf`) -- a photograph removed, a guide swept -- mended before the tidy keeps what
-            // the library names.
-            holdDoublesToTheLibrary()
-            // What the app keeps on disk, held to the library as it was read: files
-            // of frames that are gone go, and what Photos no longer has is marked.
-            tidyStorage()
-            // Frames read in place from Photos (a window's) keep their originals in the app: any whose
-            // working copy is here moves in before the rest are marked missing.
-            keepPhotosOriginals()
-            originals.reconcile()
-            holdPairsToTheirFrames()
-            holdRAWsToTheirFiles(keeping: persists)
-            holdCameraCrops()
+            let persistence = LibraryPersistence()
+            library.load(from: persistence)
+            let report = persistence.report
+            persistence.report = { [weak self] failure in
+                report?(failure)
+                if failure == nil { self?.retireRemovedFrames() }
+            }
+            // The disk catalog is not empty just because recovery was
+            // interrupted. Do not reconcile or delete resources until it loads.
+            if !library.recoveryFailed {
+                ImportService(model: self).adoptOrphans()
+                // The double exposures held to the library as it was read: what an older build did meanwhile
+                // (`LibraryShelf`) -- a photograph removed, a guide swept -- mended before the tidy keeps what
+                // the library names.
+                holdDoublesToTheLibrary()
+                // What the app keeps on disk, held to the library as it was read: files
+                // of frames that are gone go, and what Photos no longer has is marked.
+                tidyStorage()
+                // Frames read in place from Photos (a window's) keep their originals in the app: any whose
+                // working copy is here moves in before the rest are marked missing.
+                keepPhotosOriginals()
+                originals.reconcile()
+                holdPairsToTheirFrames()
+                holdRAWsToTheirFiles(keeping: persists)
+                holdCameraCrops()
+            }
             // The edited copies the library's pages draw (Layer 2): made when the app holds nothing
             // else — no job, no camera — and kept with the library.
             Layer2Copies.shared.canRun = { [weak scheduler] in
@@ -1125,14 +1141,22 @@ final class AppServices {
     func remove(_ asked: Set<LibraryFrame.ID>) {
         let ids = asked.union(doublesLeftEmpty(by: asked))
         let frames = ids.compactMap { library.frame($0) }
-        // The proxies they name, asked while they are still frames: those no frame left names go with them.
-        let proxies = darkroom.proxyNames(of: frames)
+        for frame in frames { deferredRemoval[frame.id] = frame }
         for id in ids { scheduler.cancelAll(frameID: id) }
         queuedDevelops.removeAll { ids.contains($0.id) }
         library.remove(ids)
         emptyDoubles(holding: ids)
         // Never retire edit resources for a deletion that did not reach disk.
-        guard library.flush() else { return }
+        if library.flush() { retireRemovedFrames() }
+    }
+
+    private func retireRemovedFrames() {
+        guard !deferredRemoval.isEmpty else { return }
+        let frames = deferredRemoval.values.filter { library.frame($0.id) == nil }
+        deferredRemoval.removeAll()
+        guard !frames.isEmpty else { return }
+        let ids = Set(frames.map(\.id))
+        let proxies = darkroom.proxyNames(of: frames).subtracting(darkroom.proxyNames(of: library.frames))
         // Their found masks' folders, each file another frame still names handed to it first (RFC-052 §8.2).
         let remaining = Dictionary(library.frames.map { ($0.id, $0.edit) }, uniquingKeysWith: { a, _ in a })
         Task.detached(priority: .utility) { await FoundMaskKeeping.framesRemoved(ids, remaining: remaining) }

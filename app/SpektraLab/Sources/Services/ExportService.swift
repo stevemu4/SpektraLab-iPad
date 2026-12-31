@@ -140,6 +140,13 @@ final class ExportService {
         variantNumber = source.variantNumber
     }
 
+    // Capture open edits once, before the first item starts. A resumed row
+    // must not adopt a newer edit just because it spent longer in the queue.
+    @ObservationIgnored var openExportEdit: ((UUID) -> FrameEdit?)?
+    func exportEdit(_ id: UUID) -> FrameEdit? {
+        guard let frame = library.frame(id) else { return nil }
+        return openExportEdit?(id) ?? frame.edit
+    }
     @ObservationIgnored private var frozenEdit: FrameEdit?
     @ObservationIgnored private var onProgress: ((RenderProgress) -> Void)?
 
@@ -161,6 +168,7 @@ final class ExportService {
             throw PhotoExportError(reason: L("This picture cannot be opened"))
         }
         if item.state == .stopped { throw CancellationError() }
+        if case .failed(let why) = item.state { throw PhotoExportError(reason: L(shown: why)) }
         if case .notSaved(let why) = item.state { throw PhotoExportError(reason: L(shown: why)) }
         guard item.state == .done, let file = item.file else { throw PhotoExportError(reason: L("The file was not written")) }
         return try await consume(file)
@@ -270,7 +278,16 @@ final class ExportService {
         // One date for the batch: a batch that runs past midnight names its files alike (issue #111).
         let today = Date()
         let items: [Item] = frameIDs.compactMap { id in
-            guard let f = exportFrame(id) else { return nil }
+            guard let f = exportFrame(id) else {
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                // Keep the journal's row indices stable even when a frame is
+                // gone. This reservation is never sent to the renderer.
+                if reserveOnly {
+                    return Item(id:id, fileName:id.uuidString, size:PixelSize(width:0,height:0), picture:.sample(""))
+                }
+                #endif
+                return nil
+            }
             let made = prepared(f, recipe)
             // An original that cannot be read exports at the preview size, named as such.
             var r = recipe

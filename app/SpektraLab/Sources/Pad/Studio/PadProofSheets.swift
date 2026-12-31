@@ -139,15 +139,53 @@ struct StudioAdjust: View {
 struct StudioAlbums: View {
     let lab: PadStudioStore
     @Environment(\.dismiss) private var dismiss
+    @State private var jobs: [StudioPrintArchive.Job] = []
+    @State private var removal: Removal?
+    @State private var resume: StudioPrint?
+    @State private var checkBook = false
+    @State private var failure: String?
+
+    private struct Removal: Identifiable {
+        let id:UUID
+        let title:String
+        let complete:Bool
+    }
+
     var body: some View {
         NavigationStack {
             List {
+                if !jobs.isEmpty {
+                    Section("未完成的定影") {
+                        ForEach(jobs) { job in
+                            HStack(spacing:16) {
+                                VStack(alignment:.leading,spacing:4) {
+                                    Text(job.title)
+                                    if job.item != nil {
+                                        Text(job.remaining == 0 ? "等待装订" : "还差 \(job.remaining) 张")
+                                            .font(.footnote).foregroundStyle(.secondary)
+                                    } else {
+                                        Text("已保留文件，不影响其他作品。").font(.footnote).foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                                if let item = job.item {
+                                    Button("接着做") { resume = item; dismiss() }
+                                        .buttonStyle(.bordered).disabled(lab.readOnly)
+                                        .accessibilityIdentifier("still.studio.resume."+job.id.uuidString)
+                                }
+                                deleteButton(Removal(id:job.id,title:job.title,complete:false))
+                            }
+                        }
+                    }
+                }
                 Section("草稿") {
                     ForEach(Array(lab.record.books.enumerated()),id:\.element.id) { i,b in
                         Button {
+                            checkBook = lab.route == .story && !b.order.isEmpty && lab.book.id != b.id
                             lab.record.active = i; lab.proof = nil; lab.focusKey = b.order.first ?? ""
                             lab.route = b.order.isEmpty ? .roll:.story
-                            lab.persist();dismiss()
+                            if !lab.readOnly { lab.persist() }
+                            dismiss()
                         } label:{
                             HStack {
                                 Image(systemName:b.id == lab.book.id ? "checkmark.circle.fill":"book")
@@ -156,24 +194,59 @@ struct StudioAlbums: View {
                         }
                     }
                     Button { lab.newBook();lab.route = .roll;dismiss() } label:{ Label("新建作品",systemImage:"plus") }
+                        .disabled(lab.readOnly)
                 }
                 Section("所有定影版本") {
                     if lab.record.versions.isEmpty { Text("定影后，会在这里保留每一个版本。").foregroundStyle(.secondary) }
                     ForEach(lab.record.versions.reversed()) { v in
-                        Button {
-                            if let i = lab.record.books.firstIndex(where: { $0.id == v.book.id }) { lab.record.active = i }
-                            lab.selectedEdition = v.id; lab.route = .fixed; dismiss()
-                        } label:{
-                            HStack {
-                                Text(v.book.name); Text("第 \(v.index) 版"); Spacer()
-                                Text(v.date,style:.date).foregroundStyle(.secondary)
-                            }.frame(minHeight:44)
+                        HStack(spacing:16) {
+                            Button {
+                                lab.openPrintBook(v.book)
+                                lab.selectedEdition = v.id; lab.route = .fixed; dismiss()
+                            } label:{
+                                HStack {
+                                    Text(v.book.name); Text("第 \(v.index) 版"); Spacer()
+                                    Text(v.date,style:.date).foregroundStyle(.secondary)
+                                }.frame(minHeight:44).contentShape(Rectangle())
+                            }.buttonStyle(.borderless)
+                            deleteButton(Removal(id:v.id,title:"\(v.book.name) · 第 \(v.index) 版",complete:true))
                         }
                     }
                 }
             }.navigationTitle("我的作品")
             .toolbar { ToolbarItem(placement:.confirmationAction) { Button("完成") { dismiss() } } }
+            .onAppear { jobs = lab.printJobs() }
+            .alert("删除「\(removal?.title ?? "")」？",isPresented:Binding(get:{ removal != nil },
+                    set:{ if !$0 { removal = nil } }),presenting:removal) { item in
+                Button("保留",role:.cancel){}
+                Button(item.complete ? "删除此版本" : "删除进度",role:.destructive) {
+                    if lab.removePrint(item.id,completed:item.complete) {
+                        jobs = lab.printJobs()
+                    } else {
+                        failure = lab.error ?? "未能删除，请稍后再试。"
+                        lab.error = nil
+                    }
+                }
+            } message: { item in
+                Text(item.complete ? "将永久删除此版本的成片、印样和画册。原片、草稿和其他版本不受影响。"
+                     : "将删除这次未完成的定影及其成片。原片、草稿和已完成的版本不受影响。")
+            }
+            .alert("未能删除",isPresented:Binding(get:{ failure != nil },set:{ if !$0 { failure = nil } })) {
+                Button("知道了",role:.cancel){}
+            } message: { Text(failure ?? "") }
         }.preferredColorScheme(.dark)
+        .onDisappear {
+            if let resume { lab.freeze(resuming:resume) }
+            else if checkBook { lab.findUnfinishedPrint() }
+        }
+    }
+
+    private func deleteButton(_ item:Removal) -> some View {
+        Button(role:.destructive) { removal = item } label: {
+            Image(systemName:"trash").frame(minWidth:44,minHeight:44)
+        }.buttonStyle(.borderless).disabled(lab.readOnly)
+        .accessibilityLabel("删除「\(item.title)」")
+        .accessibilityIdentifier("still.studio.remove."+item.id.uuidString)
     }
 }
 

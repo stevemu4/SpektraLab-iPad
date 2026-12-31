@@ -220,6 +220,16 @@ struct StudioReceipt: Codable, Equatable {
     var id: UUID
     var look: StudioLook
 }
+// Single-frame proofs use the same definition of an edit as history reconciliation.
+// Keep the full source in works.json so older builds and unmodified drafts still load.
+struct StudioSource: Equatable {
+    let edit: FrameEdit
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        DevelopRevision(edit:lhs.edit,pair:nil,sourceDecodes:[:])
+            .isSameEdit(as:DevelopRevision(edit:rhs.edit,pair:nil,sourceDecodes:[:]))
+    }
+}
+
 struct StudioDraft: Codable {
     let source: FrameEdit
     let trial: StudioLook
@@ -230,8 +240,14 @@ struct StudioPlan: Equatable {
     var look: StudioLook
     var bookID: UUID
     var changes: [StudioUndo] = []
-    var locked = 0
-    var protected = 0
+    var pending: [String] = []
+    var lockedKeys: [String] = []
+    var independent: [String] = []
+    var unavailable: [String] = []
+    var sources: [String:StudioSource] = [:]
+    var locked: Int { lockedKeys.count }
+    var protected: Int { independent.count }
+    var count: Int { changes.count + pending.count }
     var unchanged = 0
 }
 /// Until library.json is durable, keep the old book and its undo metadata.
@@ -290,5 +306,7 @@ struct StudioUndo: Codable, Equatable {
     var enabled: Bool
     var expected: StudioLook
     var expectedEnabled: Bool
+    // Nil for legacy undo records and when this action didn't own the lock.
+    var priorLocked: Bool? = nil
 }
 #endif

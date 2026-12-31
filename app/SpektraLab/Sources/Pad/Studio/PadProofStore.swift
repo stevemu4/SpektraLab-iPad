@@ -41,6 +41,7 @@ final class PadStudioStore {
     var error: String?
     var notice: String?
     var readOnly = false
+    var opening = false
     var processing: String?
     var worker: Task<Void,Never>?
     var sampleKeys: [String] = []
@@ -52,12 +53,17 @@ final class PadStudioStore {
     var confirmStop = false
     var pendingPrint: StudioPrint?
     var pendingCount = 0
+    var pauseAfterSnapshot = false
+    var printReady = false
+    var discardOnStop = false
+    var missingPrint: StudioMissingPrint?
+    var printToDelete: UUID?
     private var draftSource: FrameEdit?
     private var draftID: UUID?
     func hasDraft(_ key:String) -> Bool {
         guard let id = index[key]?.frameID ?? map[key] ?? record.frames[key], let saved = record.drafts[id] else { return false }
         let edit = model.openSession(id)?.edit ?? model.library.frame(id)?.edit
-        return edit == saved.source
+        return edit.map { StudioSource(edit:$0) } == StudioSource(edit:saved.source)
     }
     private func remember() {
         guard !readOnly, let source = draftSource, let id = draftID else { return }
@@ -106,18 +112,7 @@ final class PadStudioStore {
         }
         self.rows = shots; self.current = start; self.route = editor == nil ? .roll : .grid
         index = Dictionary(shots.map { ($0.id,$0) },uniquingKeysWith:{a,_ in a})
-        if FileManager.default.fileExists(atPath:file.path) {
-            do {
-                let r = try JSONDecoder().decode(StudioRecord.self,from:Data(contentsOf:file))
-                guard r.schema == 1, r.books.indices.contains(r.active), r.candidates.count <= 4,
-                      r.books.allSatisfy({ Set($0.order).count == $0.order.count }) else {
-                    throw StudioIssue.reason("作品索引来自另一版本。")
-                }
-                record = r
-            } catch {
-                readOnly = true; self.error = "无法打开作品索引，已保留原文件，本次仅可预览。"
-            }
-        }
+        loadPrintIndex()
         for item in shots {
             if let f = item.frameID ?? record.frames[item.id] { map[item.id] = f }
         }
@@ -210,7 +205,7 @@ final class PadStudioStore {
         let edit = model.openSession(frame.id)?.edit ?? frame.edit
         draftSource = edit
         draftID = frame.id
-        if let old = record.drafts[frame.id], old.source == edit {
+        if let old = record.drafts[frame.id], StudioSource(edit:old.source) == StudioSource(edit:edit) {
             draft = old.trial
         } else {
             if record.drafts.removeValue(forKey:frame.id) != nil {
@@ -224,10 +219,18 @@ final class PadStudioStore {
         dial = .stock
     }
     func open(_ key: String, grid: Bool = false) {
-        guard processing == nil else { return }
-        processing = "正在读取照片"
+        guard processing == nil, !opening else { return }
+        if let f = frame(key), !f.isComposite {
+            current = key; reset(f); updateSamples(); route = grid ? .grid : .one
+            return
+        }
+        opening = true
         worker = Task {
-            defer { processing = nil }
+            let indicator = Task {
+                try? await Task.sleep(for:.milliseconds(280))
+                if !Task.isCancelled { processing = "正在读取照片" }
+            }
+            defer { indicator.cancel(); processing = nil; opening = false }
             guard let f = await resolve(key), !f.isComposite else {
                 if !Task.isCancelled { error = StudioIssue.unavailable(index[key]?.name ?? key).localizedDescription }
                 return
@@ -282,84 +285,141 @@ final class PadStudioStore {
         let e = model.openSession(f.id)?.edit ?? f.edit
         return e.appliesFilm ? StudioLook(e.params) : nil
     }
-    func protected(_ key: String, all: Bool) -> Bool {
-        guard all, !book.order.contains(key), let f = frame(key), let old = look(key) else { return false }
-        return book.applied?[key] != StudioReceipt(id:f.id,look:old)
+    enum GroupMode { case lock, follow, keep }
+    func setMode(_ mode: GroupMode, for key: String) {
+        guard !readOnly, record.writing == nil else { return }
+        // A later explicit choice takes precedence over undoing an automatic lock.
+        if record.undoBook == book.id, let i = record.undo.firstIndex(where:{ $0.key == key }) {
+            record.undo[i].priorLocked = nil
+        }
+        book.locked.remove(key)
+        book.adjusted.remove(key)
+        switch mode {
+        case .lock: book.locked.insert(key)
+        case .keep: book.adjusted.insert(key)
+        case .follow:
+            // Permission applies only to this frame and this look. Even an unfilmed
+            // frame must forget any prior receipt before a future independent edit.
+            var receipts = book.applied ?? [:]
+            if let f = frame(key), let own = look(key) {
+                receipts[key] = StudioReceipt(id:f.id,look:own)
+            } else { receipts[key] = nil }
+            book.applied = receipts
+        }
+        persist()
     }
-    func target(_ key: String, _ value: StudioLook, all: Bool = false) -> StudioLook? {
-        guard frame(key) != nil, !book.locked.contains(key), !book.rejected.contains(key), !protected(key,all:all) else { return nil }
+
+    func protected(_ key: String) -> Bool {
+        guard let f = frame(key), let own = look(key) else { return false }
+        if book.adjusted.contains(key), book.base != nil { return false }
+        return book.applied?[key] != StudioReceipt(id:f.id,look:own)
+    }
+    private func unframed(_ key: String) -> Bool {
+        guard let item = index[key], let row = item.row, !row.isOffline else { return false }
+        return item.frameID == nil && map[key] == nil && record.frames[key] == nil
+    }
+    func target(_ key: String, _ value: StudioLook) -> StudioLook? {
+        guard !book.locked.contains(key), !book.rejected.contains(key), !protected(key) else { return nil }
+        guard let f = frame(key) else { return unframed(key) ? value : nil }
+        guard !f.isComposite else { return nil }
         if book.adjusted.contains(key), let base = book.base, let own = look(key) {
             return value.shifted(from:base,keeping:own)
         }
         return value
     }
 
-    // Only the explicit whole-roll action reaches unpicked photos. A changed recipe, even
-    // with an unchanged total, needs a fresh confirmation before writing the first frame.
-    func outline(_ value: StudioLook, keys: [String], all: Bool) -> StudioPlan {
+    // Counting and asking never adopt files. Only confirmation can materialize
+    // the online rows that had no edit; missing known versions fail closed.
+    func outline(_ value: StudioLook, keys: [String], all: Bool, snapshot: Bool = false) -> StudioPlan {
         var result = StudioPlan(keys:keys,all:all,look:value,bookID:book.id)
         for key in keys where !book.rejected.contains(key) {
-            if book.locked.contains(key) { result.locked += 1; continue }
-            if protected(key,all:all) { result.protected += 1; continue }
-            guard let f = frame(key), let new = target(key,value,all:all) else { continue }
+            if book.locked.contains(key) { result.lockedKeys.append(key); continue }
+            guard let f = frame(key), !f.isComposite else {
+                if unframed(key) { result.pending.append(key) }
+                else { result.unavailable.append(key) }
+                continue
+            }
+            guard let new = target(key,value) else { result.independent.append(key); continue }
             let e = model.openSession(f.id)?.edit ?? f.edit
             if e.appliesFilm && StudioLook(e.params) == new { result.unchanged += 1; continue }
+            if snapshot { result.sources[key] = StudioSource(edit:e) }
             result.changes.append(StudioUndo(key:key,id:f.id,before:StudioLook(e.params),enabled:e.appliesFilm,
                                              expected:new,expectedEnabled:true))
         }
         return result
     }
-    func countAvailable(_ keys:[String]) async {
-        guard proof != nil else { return }
-        for key in keys where !book.locked.contains(key) && !book.rejected.contains(key) && frame(key) == nil {
-            if Task.isCancelled || processing != nil || proof == nil { return }
-            _ = await resolve(key)
-            await Task.yield()
-        }
-    }
     func batchCount(_ keys:[String], all:Bool) -> String {
         guard let proof else { return "" }
-        let unresolved = keys.contains { !book.rejected.contains($0) && !book.locked.contains($0) && frame($0) == nil }
-        return unresolved ? " · 核对原片" : " \(outline(proof,keys:keys,all:all).changes.count) 张"
+        let plan = outline(proof,keys:keys,all:all)
+        return plan.unavailable.isEmpty ? " \(plan.count) 张" : " · 核对原片"
     }
     func ask(_ keys:[String], all:Bool) {
         guard let proof, !readOnly, processing == nil else { return }
         guard !keys.isEmpty else { message("没有可套用的照片"); return }
+        let plan = outline(proof,keys:keys,all:all,snapshot:true)
+        guard plan.unavailable.isEmpty else { error = "有照片无法核实，整组尚未更改。"; return }
+        pendingBatch = plan
+    }
+    private func ready(_ accepted: StudioPlan) -> Bool {
+        guard !model.exporter.isExporting else { message("正在导出，请等待导出完成后再套用"); return false }
+        guard !readOnly, book.id == accepted.bookID, proof == accepted.look else {
+            message("当前状态已变化，请重新试印"); return false
+        }
+        return true
+    }
+    private func currentPlan(_ accepted: StudioPlan) -> StudioPlan {
+        outline(accepted.look,keys:accepted.all ? rows.map(\.id) : book.order,all:accepted.all,snapshot:true)
+    }
+    func confirm(_ accepted: StudioPlan) {
+        guard processing == nil, ready(accepted) else { return }
+        let changed = "照片已有改变，请重新确认范围"
+        guard accepted.unavailable.isEmpty, currentPlan(accepted) == accepted else { message(changed); return }
+        guard !accepted.pending.isEmpty else {
+            commit(accepted.changes,value:accepted.look,batch:true)
+            return
+        }
         processing = "正在核对原片"
         worker = Task {
             defer { processing = nil }
-            for key in keys where !book.locked.contains(key) && !book.rejected.contains(key) {
-                guard !Task.isCancelled else { return }
+            var expected = accepted
+            expected.pending = []
+            for key in accepted.pending {
+                guard !Task.isCancelled, ready(accepted) else { return }
                 guard let f = await resolve(key), !f.isComposite else {
                     if !Task.isCancelled { error = "有照片无法核实，整组尚未更改。" }
                     return
                 }
+                let edit = model.openSession(f.id)?.edit ?? f.edit
+                // A pre-existing edit discovered during adoption needs a fresh review,
+                // even if its look coincides with the proposed recipe.
+                guard !edit.appliesFilm else { message(changed); return }
+                expected.sources[key] = StudioSource(edit:edit)
+                expected.changes.append(StudioUndo(key:key,id:f.id,before:StudioLook(edit.params),enabled:false,
+                                                   expected:accepted.look,expectedEnabled:true))
             }
-            guard !Task.isCancelled else { return }
-            pendingBatch = outline(proof,keys:keys,all:all)
+            guard !Task.isCancelled, ready(accepted) else { return }
+            // Re-check the entire scope after the last suspension, including new
+            // edits on early rows, version IDs, order, protection and the recipe.
+            let now = currentPlan(accepted)
+            let positions = Dictionary(accepted.keys.enumerated().map { ($1,$0) },uniquingKeysWith:min)
+            expected.changes.sort { positions[$0.key ?? "",default:0] < positions[$1.key ?? "",default:0] }
+            guard now == expected else { message(changed); return }
+            commit(now.changes,value:accepted.look,batch:true)
         }
-    }
-    func confirm(_ accepted: StudioPlan) {
-        guard !model.exporter.isExporting, !readOnly, processing == nil, book.id == accepted.bookID,
-              proof == accepted.look else { message("当前状态已变化，请重新试印"); return }
-        let keys = accepted.all ? rows.map(\.id) : book.order
-        let now = outline(accepted.look,keys:keys,all:accepted.all)
-        guard now == accepted, !keys.contains(where: {
-            !book.locked.contains($0) && !book.rejected.contains($0) && frame($0) == nil
-        }) else { message("照片已有改变，请重新确认范围"); return }
-        commit(now.changes,value:accepted.look,batch:true)
     }
     func apply(_ value: StudioLook, keys: [String], batch: Bool) {
         guard !batch else { ask(keys,all:false); return }
         guard !readOnly, processing == nil, !model.exporter.isExporting else { error = "当前无法写入，请等待导出完成。"; return }
-        guard let key = keys.first, let f = frame(key), !f.isComposite else { error = "当前照片不可用"; return }
+        guard let key = keys.first, key == current, let f = frame(key), !f.isComposite else { error = "当前照片不可用"; return }
         let now = model.openSession(f.id)?.edit ?? f.edit
-        guard draftID == f.id, draftSource == now else { reset(f); message("照片已有新调整，请重新试片"); return }
+        guard draftID == f.id, draftSource.map({ StudioSource(edit:$0) }) == StudioSource(edit:now) else { reset(f); message("照片已有新调整，请重新试片"); return }
         guard !now.appliesFilm || StudioLook(now.params) != value else {
             record.drafts[f.id] = nil; reset(f); persist(); message("当前照片已采用这份配方"); return
         }
         commit([StudioUndo(key:key,id:f.id,before:StudioLook(now.params),enabled:now.appliesFilm,
-                           expected:value,expectedEnabled:true)],value:value,batch:false)
+                           expected:value,expectedEnabled:true,
+                           priorLocked:book.order.contains(key) && !book.adjusted.contains(key) ? book.locked.contains(key) : nil)],
+               value:value,batch:false)
     }
     private func commit(_ plan:[StudioUndo],value:StudioLook,batch:Bool) {
         guard !plan.isEmpty else { message("没有需要套用的照片"); return }
@@ -420,7 +480,18 @@ final class PadStudioStore {
             record.recent = [value.film] + record.recent.filter { $0 != value.film }.prefix(15)
             proof = nil
         } else {
-            result.applied = record.previousReceipts; record.previousReceipts = nil
+            // Restore only the affected rows. Later permissions on other photos
+            // must survive an undo. Old records have no lock evidence.
+            var receipts = result.applied ?? [:]
+            for item in change.rows {
+                guard let key = item.key else { continue }
+                receipts[key] = record.previousReceipts?[key]
+                if let locked = item.priorLocked {
+                    if locked { result.locked.insert(key) } else { result.locked.remove(key) }
+                }
+            }
+            result.applied = receipts
+            record.previousReceipts = nil
             result.base = record.priorBase; record.undo = []; record.undoBook = nil
         }
         record.books[i] = result

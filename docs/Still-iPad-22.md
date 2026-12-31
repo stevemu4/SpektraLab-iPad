@@ -43,6 +43,8 @@ open SpektraLab.xcodeproj
 
 ## 回归测试
 
+这里列出的是测试范围。Build 22 的跨组件验证未全部完成，部分相机样本和引擎参考环境缺失。首次 RAW 试片、已圈中后独立调整、批量导出遇到缺片等已知限制及后续验证见 [Build 23 记录](Still-iPad-23.md)。
+
 - `tools/edit_archive_selftest.swift` 依次在五个发布位置注入失败，检查原内容、按天轮换、独立安全副本、蒙版恢复和损坏文件排除。
 - `tools/develop_selftest.swift` 和 `tools/stock_previews_selftest.swift` 覆盖无胶片的新照片、粘贴、预设、白平衡以及样张副本。旧的无胶片样张检查已改为确认副本上片并保留原始状态。
 - `tools/ipad_io_ui/PadSmokeUITests.swift` 包含重启找回草稿、直接导入和批量导出测试。中断和故障测试需要专用模拟器与相应测试数据，默认跳过。测试环境变量 `STILL_QUEUE_FIXTURE` 只供测试进程选择用例。不要在个人图库上运行故障注入。

@@ -588,7 +588,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				ENABLE_PREVIEWS = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = ("$(PROJECT_DIR)/../../engine/include");
@@ -1054,6 +1054,7 @@
 				00686313D937329A38804EC2 /* PadSettingsSources.swift */,
 				39B6F89DB4B3CD2E92451642 /* PadSettingsStorage.swift */,
 				4605637FAC0736D0F80ED4BB /* PadSettingsWatermarks.swift */,
+				C737D5593FF05EA47091157B /* PadPrintArchive.swift */,
 				EF07B919D69A81240D27DDD2 /* PadPrintQueue.swift */,
 				4288CD1F270008D8987BEA86 /* PadProofCanvas.swift */,
 				F38F4F4727EB1220E708F9D8 /* PadProofModel.swift */,
@@ -1775,6 +1776,7 @@
 		};
 		A97330053E180E9B7A67ABAC /* AppearancePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearancePage.swift; sourceTree = "<group>"; };
 		A9737012F2F7110274DC19C9 /* MacSettingsDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSettingsDiagnostics.swift; sourceTree = "<group>"; };
+		A9A4773CD7E0795CB3BF57D0 /* PadPrintArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadPrintArchive.swift; sourceTree = "<group>"; };
 		A9AB99A31AC300F7545235A5 /* JobLogFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JobLogFile.swift; sourceTree = "<group>"; };
 		A9E4ECFD8A3D7937999E8B6A /* SettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DB9B887C9CE11099BA6445E /* SettingsScreen.swift */; };
 		AA30006F73EB09526C547909 /* DevelopPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevelopPane.swift; sourceTree = "<group>"; };
@@ -1973,7 +1975,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				ENABLE_PREVIEWS = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = ("$(PROJECT_DIR)/../../engine/include");
@@ -2072,6 +2074,7 @@
 		C6D25646B8BFF02EC94EB865 /* HostCut.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDA5DAFC2CC8326D51F5AAD6 /* HostCut.swift */; };
 		C6E3D615C37B01569D90D45E /* PadProofStory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BFB98725F42AEBE70803BB5 /* PadProofStory.swift */; };
 		C6F8C5EF24848BD2CB44C400 /* RecipePages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ECB2203A26E4613F850E069 /* RecipePages.swift */; };
+		C737D5593FF05EA47091157B /* PadPrintArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9A4773CD7E0795CB3BF57D0 /* PadPrintArchive.swift */; };
 		C75666A906ECECB3B24031AB /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = Resources/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C7C5679126080EA0B2DB93DE /* CanvasZoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E318131436F296CFD124F57 /* CanvasZoom.swift */; };
 		C80047D42DC496B98DBAF88F /* AgentClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentClient.swift; sourceTree = "<group>"; };
@@ -2479,6 +2482,7 @@
 		F5D3230062B03AB5E6A0562F /* Studio */ = {
 			isa = PBXGroup;
 			children = (
+				A9A4773CD7E0795CB3BF57D0 /* PadPrintArchive.swift */,
 				747DB4FEB6E842610AF6E5F1 /* PadPrintQueue.swift */,
 				9E5E9D1E7D97EB3562E7CCB9 /* PadProofCanvas.swift */,
 				61CDD27B3FFD1876A3306D84 /* PadProofModel.swift */,

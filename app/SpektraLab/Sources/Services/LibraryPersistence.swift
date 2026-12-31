@@ -216,6 +216,8 @@ final class LibraryPersistence {
     private static let writer = DispatchQueue(label:"still.library.writer",qos:.utility)
     private var revision = 0
     var report: ((String?) -> Void)?
+    var reportBackup: ((String?) -> Void)?
+    private(set) var recoveryFailed = false
     private func outcome(_ error: Error?) {
         report?(error?.localizedDescription)
         if let error { Log.warn(.library,"catalog save failed",["reason":error.localizedDescription]) }
@@ -225,7 +227,7 @@ final class LibraryPersistence {
         try Self.writer.sync { _ = try EditArchive.keep(root,beforeRestore:true,preserving:selected) }
     }
     var canRestore: Bool {
-        !layersUnreadable && !watermarksUnreadable && !variantsUnreadable && !doublesUnreadable &&
+        !recoveryFailed && !layersUnreadable && !watermarksUnreadable && !variantsUnreadable && !doublesUnreadable &&
         unreadLayers.isEmpty && unreadWatermarks.isEmpty && unreadVariants.isEmpty && unreadDoubles.isEmpty
     }
     /// The items of `doubles.json` this build did not read (a later build's), written back as they were
@@ -259,6 +261,16 @@ final class LibraryPersistence {
     /// (`LibraryShelf.read`): one this build cannot read is not shown and is written back as it was. A
     /// `doubles.json` that does not read at all shows none, is copied aside and is not written over.
     func load() -> StoredLibrary? {
+        // Never load a partially replaced library or let an empty startup catalog
+        // overwrite it. A failed recovery keeps its journal for the next launch.
+        do {
+            try Self.writer.sync { try EditArchive.recover(url.deletingLastPathComponent()) }
+            recoveryFailed = false
+        } catch {
+            recoveryFailed = true
+            outcome(error)
+            return nil
+        }
         guard let data = try? Data(contentsOf: url) else { return nil }
         var stored: StoredLibrary
         do {
@@ -337,6 +349,7 @@ final class LibraryPersistence {
     /// time was main-thread work for a file written once a second later — 4 % of the main thread in a sampled
     /// Brightness drag on a library of two frames, growing with the library.
     func save(_ frames: [LibraryFrame], folders: [LinkedFolder] = [], selectedID: UUID?) {
+        guard !recoveryFailed else { return }
         let url = self.url, doublesURL = self.doublesURL, variantsURL = self.variantsURL, layersURL = self.layersURL,
             watermarksURL = self.watermarksURL
         pending?.cancel()
@@ -348,7 +361,7 @@ final class LibraryPersistence {
             guard !Task.isCancelled, let self else { return }
             let stored = self.stored(frames, folders: folders, selectedID: selectedID)
             let ticket = self.revision
-            let result: Result<Void,Error> = await withCheckedContinuation { reply in
+            let result: Result<String?,Error> = await withCheckedContinuation { reply in
                 Self.writer.async {
                     reply.resume(returning:Result {
                         try Self.write(stored, to: url, doublesTo: doublesURL, variantsTo: variantsURL,
@@ -358,7 +371,7 @@ final class LibraryPersistence {
             }
             guard self.revision == ticket else { return }
             switch result {
-            case .success: self.outcome(nil)
+            case .success(let warning): self.reportBackup?(warning); self.outcome(nil)
             case .failure(let error): self.outcome(error)
             }
         }
@@ -373,11 +386,13 @@ final class LibraryPersistence {
         pending?.cancel()
         revision &+= 1
         pending = nil
+        guard !recoveryFailed else { return false }
         let data = stored(frames, folders: folders, selectedID: selectedID)
         do {
-            try Self.writer.sync {
+            let warning = try Self.writer.sync {
                 try Self.write(data,to:url,doublesTo:doublesURL,variantsTo:variantsURL,layersTo:layersURL,watermarksTo:watermarksURL)
             }
+            reportBackup?(warning)
             outcome(nil)
             return true
         } catch {
@@ -434,7 +449,10 @@ final class LibraryPersistence {
     /// the two leaves). A library with no double exposure and no `doubles.json` makes none: the library on
     /// disk of someone who never made one is the one file it was.
     nonisolated private static func write(_ stored: StoredFiles, to url: URL, doublesTo doublesURL: URL, variantsTo variantsURL: URL,
-                                          layersTo layersURL: URL, watermarksTo watermarksURL: URL) throws {
+                                          layersTo layersURL: URL, watermarksTo watermarksURL: URL) throws -> String? {
+        let root = url.deletingLastPathComponent()
+        // Resolve an interrupted rollback before checking which shelves exist.
+        try EditArchive.recover(root)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
@@ -456,10 +474,14 @@ final class LibraryPersistence {
             }
         }
         files.append((url,try encoder.encode(stored.library)))
-        let root = url.deletingLastPathComponent()
+        var warning: String?
         do { try EditArchive.keep(root) }
-        catch { Log.warn(.library,"daily backup unavailable",["reason":error.localizedDescription]) }
+        catch {
+            warning = error.localizedDescription
+            Log.warn(.library,"daily backup unavailable",["reason":error.localizedDescription])
+        }
         try EditArchive.publish(files)
+        return warning
     }
 
     // A kept folder is asked for again through its bookmark by `FolderReach.check` (2026-10-21; it was

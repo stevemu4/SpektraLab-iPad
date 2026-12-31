@@ -14,12 +14,29 @@ struct PadExportJournal: Codable {
         var digest: String?
         var placed = false
         var photo: Photo
-        var finished: Bool { placed && photo != .pending && photo != .saving }
+        var failure: String?
+        var finished: Bool { failure == nil && placed && photo != .pending && photo != .saving }
     }
     let id: UUID
     let recipe: ExportRecipe
     var bookmark: Data?
     var rows: [Row]
+    // Edits are immutable. Keep them out of the frequently rewritten progress
+    // file, and only publish the reference after the sidecar is complete.
+    var editDigest: String?
+    var build: String?
+    var editFile: URL { ImportService.root.appendingPathComponent("ExportEdits-" + id.uuidString + ".json") }
+    func ticket(for index:Int) -> URL { ticket.appendingPathExtension(String(index)) }
+    mutating func freeze(_ edits:[UUID:FrameEdit]) throws {
+        try FileManager.default.createDirectory(at:ImportService.root,withIntermediateDirectories:true)
+        try JSONEncoder().encode(edits).write(to:editFile,options:.atomic)
+        editDigest = try EditArchive.digest(editFile)
+        build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
+    }
+    func frozen() throws -> [UUID:FrameEdit] {
+        guard let digest = editDigest, try EditArchive.digest(editFile) == digest else { throw CocoaError(.fileReadCorruptFile) }
+        return try JSONDecoder().decode([UUID:FrameEdit].self,from:Data(contentsOf:editFile))
+    }
     var remaining: Int { rows.filter { !$0.finished }.count }
     var share: Bool { recipe.destination == .share }
     var shareDir: URL { ImportService.root.appendingPathComponent("Share-" + id.uuidString,isDirectory:true) }
@@ -69,6 +86,24 @@ final class PadExportQueue {
     static let shared = PadExportQueue()
     var prompt = false
     var picking = false
+    var showingFailures = false
+    var failures: [Job.Row] { job?.rows.filter { $0.failure != nil } ?? [] }
+    var canSharePartial: Bool { isShare && job?.rows.contains(where: \.finished) == true }
+    var resumeDescription: String {
+        guard let job else { return "无法读取进度。结束本次导出会保留已写入文件夹的照片。" }
+        let count = job.rows.count - job.remaining
+        var info = "已导出 \(count) 张，还有 \(job.remaining) 张待处理。"
+        if !failures.isEmpty { info += "\n\(failures.count) 张失败，可查看原因并单独重试。" }
+        if job.editDigest == nil { info += "\n旧任务没有调整快照，未完成的照片将按继续时的调整导出。" }
+        else if let build = job.build, let now = Bundle.main.infoDictionary?["CFBundleVersion"] as? String, build != now {
+            info += "\n任务来自 Build \(build)，将用当前版本处理原有调整。"
+        }
+        return info + (isShare ? "\n结束后会清除待分享副本。" : "\n结束后保留已导出的文件。")
+    }
+    func outputName(_ i:Int) -> String? {
+        guard let job, job.rows.indices.contains(i) else { return nil }
+        return job.rows[i].output ?? job.rows[i].name
+    }
     var pageShown = false
     var message: String?
     var sharing: [URL] = []
@@ -77,6 +112,8 @@ final class PadExportQueue {
     private var job: Job?
     private var destination: URL?
     var remaining: Int { job?.remaining ?? 0 }
+    var hasJob: Bool { job != nil }
+    var retryOnly: Bool { remaining > 0 && failures.count == remaining }
     var isShare: Bool { job?.share == true }
     var canBegin: Bool {
         if resuming { return true }
@@ -101,18 +138,13 @@ final class PadExportQueue {
         do {
             let saved = try Job.read()
             job = saved
-            if !saved.share && saved.remaining == 0 { finish(saved); return }
             prompt = true
-        } catch { message = "无法读取导出进度，已导出的照片仍在原文件夹。\n" + error.localizedDescription }
+        } catch { job = nil; prompt = true }
     }
 
     func resume(_ model: AppServices, folder: URL? = nil) {
         guard let saved = job, !MacExportRun.shared.isRunning, !model.exporter.isExporting else { return }
         guard let folder = folder ?? saved.target() else { picking = true; return }
-        guard saved.rows.allSatisfy({model.library.frame($0.id) != nil}) else {
-            message = "有照片暂时无法读取。导出进度已保留，请重新连接原图库后再试。"
-            return
-        }
         resuming = true
         defer { resuming = false }
         let began = MacExportRun.shared.start(saved.rows.map(\.id),recipe:saved.recipe,
@@ -120,7 +152,7 @@ final class PadExportQueue {
         if !began && message == nil { message = "暂时无法继续，导出进度已保留。" }
     }
 
-    func prepare(_ batch: ExportService.Batch,folder: URL?) -> Bool {
+    func prepare(_ batch: ExportService.Batch,folder: URL?,exporter: ExportService) -> Bool {
         do {
             let photos = !resuming && folder != nil && PadPhotoLibrary.exportsToPhotos
             var saved: Job
@@ -136,7 +168,24 @@ final class PadExportQueue {
             if saved.share {
                 try FileManager.default.createDirectory(at:saved.shareDir,withIntermediateDirectories:true)
             }
-            try saved.write()
+            if saved.editDigest == nil {
+                // Older journals had no edit snapshot. Make that limitation
+                // explicit in the recovery prompt and freeze once on upgrade.
+                var edits:[UUID:FrameEdit] = [:]
+                for row in saved.rows where edits[row.id] == nil { edits[row.id] = exporter.exportEdit(row.id) }
+                try saved.freeze(edits)
+                if let i = saved.rows.firstIndex(where:{ $0.photo == .saving }),
+                   FileManager.default.fileExists(atPath:saved.ticket.path),
+                   !FileManager.default.fileExists(atPath:saved.ticket(for:i).path) {
+                    try FileManager.default.copyItem(at:saved.ticket,to:saved.ticket(for:i))
+                }
+            }
+            do { try saved.write() }
+            catch {
+                if !resuming { try? FileManager.default.removeItem(at:saved.editFile) }
+                throw error
+            }
+            prompt = false
             destination = folder ?? saved.shareDir
             job = saved
             return true
@@ -145,32 +194,46 @@ final class PadExportQueue {
 
     func discard() {
         do {
+            // Retire the journal before removing anything it references.
+            if FileManager.default.fileExists(atPath:Job.url.path) { try FileManager.default.removeItem(at:Job.url) }
             if let job {
                 try? FileManager.default.removeItem(at:job.ticket)
+                for i in job.rows.indices where job.rows[i].photo != .none {
+                    try? FileManager.default.removeItem(at:job.ticket(for:i))
+                }
+                try? FileManager.default.removeItem(at:job.editFile)
                 if job.share { try? FileManager.default.removeItem(at:job.shareDir) }
             }
-            if FileManager.default.fileExists(atPath:Job.url.path) { try FileManager.default.removeItem(at:Job.url) }
-            job = nil; destination = nil
+            job = nil; destination = nil; prompt = false
         } catch { message = error.localizedDescription }
     }
     func shareClosed() {
         sharing = []
-        if job?.share == true { discard() }
+        guard let job, job.share else { return }
+        if job.remaining == 0 { discard() } else { prompt = true }
+    }
+    func shareFiles() {
+        guard let job, job.share else { return }
+        sharing = job.rows.filter(\.finished).compactMap { row in
+            guard let name = row.output else { return nil }
+            let url = job.shareDir.appendingPathComponent(name)
+            return FileManager.default.fileExists(atPath:url.path) ? url : nil
+        }
+        if sharing.isEmpty { message = "没有可分享的文件，请重新检查导出进度。" }
     }
     private func finish(_ saved: Job) {
-        if saved.share {
-            sharing = saved.rows.compactMap { row in row.output.map { saved.shareDir.appendingPathComponent($0) } }
-        } else {
-            let uncertain = saved.rows.filter { $0.photo == .uncertain }.count
-            let missed = saved.rows.filter { $0.photo == .missed }.count
-            discard()
-            if uncertain > 0 { message = "文件已导出。有 \(uncertain) 张的相册写入结果无法确认，为避免重复未再写入，请在照片中核对。" }
-            else if !pageShown { message = "已导出 \(saved.rows.count) 张。" + (missed > 0 ? "\(missed) 张未存入相册。" : "") }
-        }
+        job = saved
+        if saved.remaining > 0 { prompt = true; return }
+        if saved.share { shareFiles(); return }
+        let uncertain = saved.rows.filter { $0.photo == .uncertain }.count
+        let missed = saved.rows.filter { $0.photo == .missed }.count
+        discard()
+        if uncertain > 0 { message = "文件已导出。有 \(uncertain) 张的相册写入结果无法确认，为避免重复未再写入，请在照片中核对。" }
+        else if !pageShown { message = "已导出 \(saved.rows.filter(\.finished).count) 张。" + (missed > 0 ? "\(missed) 张未存入相册。" : "") }
     }
 
     private func savePhoto(_ file: URL, index: Int, saved: inout Job) async throws -> PadPhotoLibrary.Outcome? {
-        let ticket = saved.ticket
+        let ticket = saved.ticket(for:index)
         switch saved.rows[index].photo {
         case .none: return nil
         case .saved: return .saved
@@ -192,10 +255,20 @@ final class PadExportQueue {
             }
         case .pending: break
         }
-        try? FileManager.default.removeItem(at:ticket)
+        // A security-scoped Files/iCloud URL may not be readable by the Photos
+        // daemon. Hand it a private, complete file valid until performChanges ends.
+        let local = ExportService.folder.appendingPathComponent(UUID().uuidString,isDirectory:true)
+        let copy = local.appendingPathComponent(file.lastPathComponent)
+        defer { try? FileManager.default.removeItem(at:local) }
+        try await Task.detached(priority:.utility) {
+            try FileManager.default.createDirectory(at:local,withIntermediateDirectories:true)
+            try FileManager.default.copyItem(at:file,to:copy)
+        }.value
+        try await PadActivity.shared.ready()
+        if FileManager.default.fileExists(atPath:ticket.path) { try FileManager.default.removeItem(at:ticket) }
         saved.rows[index].photo = .saving
-        try saved.write()
-        let outcome = await PadPhotoLibrary.save(file,named:file.lastPathComponent,receipt:ticket)
+        try checkpoint(saved)
+        let outcome = await PadPhotoLibrary.save(copy,named:file.lastPathComponent,receipt:ticket)
         switch outcome {
         case .saved: saved.rows[index].photo = .saved
         case .savedWithoutAlbum: saved.rows[index].photo = .outside
@@ -204,21 +277,27 @@ final class PadExportQueue {
         return outcome
     }
 
-    private func place(_ row: Job.Row, index:Int, in folder:URL, exporter:ExportService, journal:Job,
+    private func place(_ row: Job.Row, index:Int, in folder:URL, exporter:ExportService, journal:Job, snapshot:FrameEdit?,
                        progress:@escaping (RenderProgress) -> Void) async throws -> Job.Row {
         if let name = row.output {
             let url = folder.appendingPathComponent(name)
-            if row.finished && !journal.share { return row }
             if FileManager.default.fileExists(atPath:url.path), let hash = row.digest,
                try await Task.detached(operation:{ try EditArchive.digest(url) }).value == hash {
                 var done = row; done.placed = true
                 return done
             }
-            if row.placed && !journal.share { throw CocoaError(.fileNoSuchFile) }
+            // Never overwrite or silently count a missing/replaced file. An
+            // explicit retry may render another file, preserving the Photos receipt.
+            if row.placed && row.failure == nil { throw RowIssue(reason:"导出的文件已被移动、删除或替换。") }
+        }
+        guard let snapshot, exporter.exportEdit(row.id) != nil else {
+            throw RowIssue(reason:"图库中找不到这张照片或原有调整。")
         }
         var done = row
+        done.placed = false
+        done.failure = nil
         try await PadActivity.shared.foreground {
-            try await exporter.withRenderedPhoto(row.id,recipe:journal.recipe,progress:progress) { file in
+            try await exporter.withRenderedPhoto(row.id,recipe:journal.recipe,snapshot:snapshot,progress:progress) { file in
                 let part = folder.appendingPathComponent(".\(journal.id.uuidString).spkpart")
                 defer { try? FileManager.default.removeItem(at:part) }
                 let digest = try await Task.detached(priority:.userInitiated) {
@@ -232,12 +311,41 @@ final class PadExportQueue {
                 done.output = name; done.digest = digest
                 var reservation = journal
                 reservation.rows[index] = done
-                try reservation.write()
+                try self.checkpoint(reservation)
                 try Job.commit(part,to:folder.appendingPathComponent(name))
                 done.placed = true
             }
         }
         return done
+    }
+
+    private struct RowIssue: LocalizedError {
+        var reason:String
+        var errorDescription:String? { reason }
+    }
+    private struct JournalIssue: LocalizedError {
+        var reason:String
+        var errorDescription:String? { "无法记录进度。" + reason }
+    }
+    private func checkpoint(_ saved:Job) throws {
+        do { try saved.write() } catch { throw JournalIssue(reason:error.localizedDescription) }
+    }
+    private static func checkFolder(_ folder:URL) throws {
+        var dir:ObjCBool = false
+        guard FileManager.default.fileExists(atPath:folder.path,isDirectory:&dir),dir.boolValue else {
+            throw JournalIssue(reason:"导出文件夹暂时无法访问。")
+        }
+    }
+    private static func global(_ issue:Error) -> Bool {
+        if issue is JournalIssue { return true }
+        let e = issue as NSError
+        if e.domain == NSCocoaErrorDomain,
+           [CocoaError.fileWriteOutOfSpace, .fileWriteVolumeReadOnly, .fileWriteNoPermission].contains(CocoaError.Code(rawValue:e.code)) { return true }
+        if e.domain == NSPOSIXErrorDomain, [ENOSPC,EDQUOT,EROFS,ENODEV,ENXIO].contains(Int32(clamping:e.code)) { return true }
+        if let cause = e.userInfo[NSUnderlyingErrorKey] as? NSError, cause !== e {
+            return global(cause)
+        }
+        return false
     }
 
     func run(exporter:ExportService, update:@escaping (Int,MacExportRun.Line.State) -> Void,
@@ -248,31 +356,66 @@ final class PadExportQueue {
         defer { activity.end(owner); if scoped { folder.stopAccessingSecurityScopedResource() } }
         var current = 0
         do {
+            let snapshots = try saved.frozen()
             for i in saved.rows.indices {
                 current = i
                 try await activity.ready()
+                try Self.checkFolder(folder)
                 update(i,.running(.init(stage:.decode,fraction:0)))
-                let result = try await place(saved.rows[i],index:i,in:folder,exporter:exporter,journal:saved) {
-                    update(i,.running($0))
+                do {
+                    var result = try await place(saved.rows[i],index:i,in:folder,exporter:exporter,
+                                                 journal:saved,snapshot:snapshots[saved.rows[i].id]) {
+                        update(i,.running($0))
+                    }
+                    guard let name = result.output else { throw CocoaError(.fileReadCorruptFile) }
+                    result.failure = nil
+                    if saved.rows[i].placed != result.placed || saved.rows[i].failure != nil {
+                        saved.rows[i] = result
+                        try checkpoint(saved)
+                    }
+                    let url = folder.appendingPathComponent(name)
+                    try await activity.ready()
+                    let needsReceipt = result.photo == .pending || result.photo == .saving
+                    if let status = try await savePhoto(url,index:i,saved:&saved) {
+                        if needsReceipt { try checkpoint(saved) }
+                        photos(status,name)
+                    }
+                    update(i,.saved(url))
+                } catch {
+                    try Task.checkCancellation()
+                    try Self.checkFolder(folder)
+                    if Self.global(error) { throw error }
+                    // One bad source must not strand the tail. Persist the
+                    // failure exactly like a success, even on the last row.
+                    saved.rows[i].failure = error.localizedDescription
+                    try checkpoint(saved)
+                    update(i,.failed(error.localizedDescription))
                 }
-                guard let name = result.output else { throw CocoaError(.fileReadCorruptFile) }
-                saved.rows[i] = result
-                try saved.write()
-                let url = folder.appendingPathComponent(name)
-                try await activity.ready()
-                if let status = try await savePhoto(url,index:i,saved:&saved) {
-                    try saved.write()
-                    photos(status,name)
-                }
-                job = saved
-                update(i,.saved(url))
             }
+            // Reconcile actual delivery, including a file removed after its
+            // turn. Never use the original number of requests as a success count.
+            try await activity.ready()
+            try Self.checkFolder(folder)
+            var dirty = false
+            for i in saved.rows.indices where saved.rows[i].finished {
+                guard let name = saved.rows[i].output,
+                      FileManager.default.fileExists(atPath:folder.appendingPathComponent(name).path) else {
+                    let why = "导出后找不到这个文件，请检查文件夹。"
+                    saved.rows[i].failure = why
+                    update(i,.failed(why))
+                    dirty = true
+                    continue
+                }
+            }
+            if dirty { try checkpoint(saved) }
             finish(saved)
         } catch {
-            if Task.isCancelled { discard() }
+            // The on-disk reservation may be newer than the in-memory row
+            // (paused between rename and the next checkpoint).
+            job = (try? Job.read()) ?? saved
+            if Task.isCancelled { prompt = true }
             else {
                 update(current,.failed(error.localizedDescription))
-                job = try? Job.read()
                 message = "导出中断，还差 \(remaining) 张。进度已保留。\n" + error.localizedDescription
             }
         }
@@ -295,18 +438,33 @@ struct PadExportRecovery: ViewModifier {
                     HStack {
                         ProgressView()
                         Text("正在导出 " + MacExportRun.shared.countText)
-                        Button("停止") { MacExportRun.shared.stop() }
+                        Button("暂停") { MacExportRun.shared.stop() }
                     }.padding(8).background(.regularMaterial,in:Capsule())
                 }
             }
-            .alert("上次导出未完成",isPresented:present($queue.prompt)) {
-                Button("接着导") { queue.resume(model) }
-                if !queue.isShare { Button("重新选择文件夹") { queue.picking = true } }
+            .alert(queue.failures.isEmpty ? "上次导出未完成" : "部分照片未导出",isPresented:present($queue.prompt)) {
+                if queue.hasJob {
+                    Button(queue.retryOnly ? "重试失败的" : "接着导") { queue.resume(model) }
+                    if !queue.failures.isEmpty { Button("查看失败照片") { queue.showingFailures = true } }
+                    if queue.canSharePartial { Button("分享已完成的") { queue.shareFiles() } }
+                    if !queue.isShare { Button("重新选择文件夹") { queue.picking = true } }
+                }
                 Button("稍后",role:.cancel){}
-                Button("不要了",role:.destructive){ queue.discard() }
-            } message: {
-                if queue.isShare { Text("还差 \(queue.remaining) 张，继续后可以分享。放弃后会清除待分享的副本。") }
-                else { Text("上次还有 \(queue.remaining) 张没导完。放弃进度会保留已导出的文件。") }
+                Button("结束这次导出",role:.destructive){ queue.discard() }
+            } message: { Text(queue.resumeDescription) }
+            .sheet(isPresented:present($queue.showingFailures),onDismiss:{ queue.prompt = true }) {
+                NavigationStack {
+                    List {
+                        ForEach(Array(queue.failures.enumerated()),id:\.offset) { _, row in
+                            VStack(alignment:.leading,spacing:4) {
+                                Text(row.output ?? row.name).font(.headline)
+                                Text(row.failure ?? "").font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .navigationTitle("未导出的照片")
+                    .toolbar { Button("完成") { queue.showingFailures = false } }
+                }
             }
             .alert("导出",isPresented:Binding(get:{active && queue.message != nil},set:{ if !$0 { queue.message = nil } })) {
                 Button("好",role:.cancel){}

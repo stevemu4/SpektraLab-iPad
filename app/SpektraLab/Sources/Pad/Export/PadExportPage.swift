@@ -142,7 +142,7 @@ struct PadExportActions: View {
                     }
                     if let current = run.current { Text(current.name).lineLimit(1).truncationMode(.middle).font(.footnote) }
                 } else { ProgressView(L("Exporting")) }
-                Button(action: stop) { Text(L("Stop")).frame(maxWidth: .infinity) }
+                Button(action: stop) { Text(run.isRunning ? L("Pause and keep progress") : L("Stop")).frame(maxWidth: .infinity) }
                     .padSettingsSecondary().disabled(run.stopping).accessibilityIdentifier("ipad.export.stop")
             } else {
                 if run.isFinished {

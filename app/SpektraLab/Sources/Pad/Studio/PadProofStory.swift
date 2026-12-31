@@ -177,16 +177,14 @@ struct StudioStory: View {
             Text(preview(key)?.summary ?? "未上胶片").font(.footnote).foregroundStyle(.secondary).lineLimit(2)
             HStack(spacing:6) {
                 StudioButton("锁定整张",isLocked ? "lock.fill":"lock.open",on:isLocked) {
-                    if isLocked { lab.book.locked.remove(key) }
-                    else { lab.book.locked.insert(key); lab.book.adjusted.remove(key) }
-                    lab.persist()
+                    lab.setMode(isLocked ? .follow : .lock,for:key)
                 }.accessibilityIdentifier("still.studio.lock")
                 Menu {
-                    Button("跟随整组") { lab.book.locked.remove(key);lab.book.adjusted.remove(key);lab.persist() }
-                    Button("保留明暗与色偏") { lab.book.locked.remove(key);lab.book.adjusted.insert(key);lab.persist() }
+                    Button("跟随整组") { lab.setMode(.follow,for:key) }
+                    Button("保留明暗与色偏") { lab.setMode(.keep,for:key) }
                         .disabled(lab.book.base == nil || lab.look(key) == nil)
-                    Button("锁定整张") { lab.book.locked.insert(key);lab.book.adjusted.remove(key);lab.persist() }
-                } label: { Text(isLocked ? "已锁定" : keep ? "保留微调":"跟随整组").font(.callout).frame(minHeight:44) }
+                    Button("锁定整张") { lab.setMode(.lock,for:key) }
+                } label: { Text(isLocked ? "已锁定" : keep ? "保留微调" : lab.protected(key) ? "已单独调整" : "跟随整组").font(.callout).frame(minHeight:44) }
                 Spacer()
                 Button("单独调") { lab.proof = nil; lab.open(key,grid:true) }.buttonStyle(StudioPill())
             }

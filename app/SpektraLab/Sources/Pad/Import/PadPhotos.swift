@@ -105,25 +105,24 @@ final class PadPhotosPicker: NSObject, PHPickerViewControllerDelegate, UIAdaptiv
 
         // The picker has already dismissed. Keep file I/O inside the provider's callback, while the
         // provider's temporary URL is valid. Holding only one incoming file at a time suits large RAWs.
+        let token = PadActivity.shared.begin()
+        defer { PadActivity.shared.end(token) }
         var files: [URL] = []
         do {
             transfer?.picked = results.count
             let folder = try PadPhotosImport.freshFolder()
-            transfer?.staging = folder
-            onProgress?(0, results.count)
-            for (index, result) in results.enumerated() {
-                if transfer?.stopping == true { break }
-                if transfer != nil { try PadDirectImport.check(folder,bytes:0) }
-                if let file = await PadPhotosImport.copyOriginal(of: result, into: folder) {
-                    files.append(file)
-                    transfer?.prepared += 1
-                } else if let transfer {
-                    transfer.failed += 1
-                    if transfer.firstError == nil { transfer.firstError = "部分原片无法读取。请检查设备空间，或在「照片」中下载原片。" }
+            if let transfer {
+                files = try await transfer.prepare(count:results.count,in:folder) { index in
+                    try await PadPhotosImport.copyOriginal(of:results[index],into:folder,transfer:transfer)
+                } progress: { onProgress?($0,$1) }
+            } else {
+                onProgress?(0,results.count)
+                for (index,result) in results.enumerated() {
+                    if let file = try? await PadPhotosImport.copyOriginal(of:result,into:folder) { files.append(file) }
+                    onProgress?(index+1,results.count)
                 }
-                onProgress?(index + 1, results.count)
             }
-            if files.isEmpty { try? FileManager.default.removeItem(at: folder) }
+            if files.isEmpty { PadPhotosImport.discardGroup(folder) }
         } catch {
             if let transfer { transfer.firstError = error.localizedDescription; return nil }
             await report(L("Could not prepare the import folder.") + "\n" + error.localizedDescription)
@@ -161,48 +160,64 @@ final class PadPhotosPicker: NSObject, PHPickerViewControllerDelegate, UIAdaptiv
 enum PadPhotosImport {
     private static let root = FileManager.default.temporaryDirectory.appendingPathComponent("PhotosImport", isDirectory: true)
 
+    private static func realDirectory(_ url: URL) -> Bool {
+        guard let values = try? url.resourceValues(forKeys:[.isDirectoryKey,.isSymbolicLinkKey]) else { return false }
+        return values.isDirectory == true && values.isSymbolicLink == false
+    }
+
+    private static func ownedGroup(_ group: URL) -> Bool {
+        UUID(uuidString:group.lastPathComponent) != nil &&
+            group.deletingLastPathComponent().resolvingSymlinksInPath().path == root.resolvingSymlinksInPath().path &&
+            realDirectory(root) && realDirectory(group)
+    }
+
     static func isStaged(_ url: URL) -> Bool {
-        let group = url.standardizedFileURL.deletingLastPathComponent()
-        return UUID(uuidString: group.lastPathComponent) != nil
-            && group.deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path
+        ownedGroup(url.standardizedFileURL.deletingLastPathComponent())
+    }
+
+    static func discardGroup(_ group: URL) {
+        guard ownedGroup(group) else { return }
+        try? FileManager.default.removeItem(at:group)
     }
 
     static func discard(_ urls: [URL]) {
         let fm = FileManager.default
         for url in urls where isStaged(url) {
-            try? fm.removeItem(at: url)
+            try? fm.removeItem(at:url)
             let group = url.deletingLastPathComponent()
-            if (try? fm.contentsOfDirectory(atPath: group.path))?.isEmpty == true { try? fm.removeItem(at: group) }
+            if (try? fm.contentsOfDirectory(atPath:group.path))?.isEmpty == true { discardGroup(group) }
         }
     }
 
-    // Only clean stale groups once at launch. Other windows may keep current selections open.
-    private static let cleanPreviousLaunch: Void = {
-        let fm = FileManager.default
-        let dayAgo = Date().addingTimeInterval(-86_400)
-        for old in (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: [.creationDateKey])) ?? [] {
-            if UUID(uuidString: old.lastPathComponent) != nil,
-               let made = try? old.resourceValues(forKeys: [.creationDateKey]).creationDate, made < dayAgo {
-                try? fm.removeItem(at: old)
-            }
+    // Static initialization serializes first use across all windows. No group in
+    // this process can exist until this has finished, even if a picker wins startup.
+    private static let sweep: Void = {
+        guard realDirectory(root) else { return }
+        for group in (try? FileManager.default.contentsOfDirectory(at:root,includingPropertiesForKeys:nil)) ?? [] {
+            discardGroup(group)
         }
     }()
+    static func cleanPreviousLaunch() { _ = sweep }
 
     static func freshFolder() throws -> URL {
-        _ = cleanPreviousLaunch
-        let folder = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        cleanPreviousLaunch()
+        let fm = FileManager.default
+        try fm.createDirectory(at:root,withIntermediateDirectories:true)
+        guard realDirectory(root) else { throw CocoaError(.fileWriteUnknown) }
+        let folder = root.appendingPathComponent(UUID().uuidString,isDirectory:true)
+        try fm.createDirectory(at:folder,withIntermediateDirectories:false)
         return folder
     }
 
     /// Photos can offer a rendered image for a RAW + JPEG pair. When the selected asset is
     /// already readable, its RAW resource is the original even if the picker only offers JPEG.
-    static func copyOriginal(of result: PHPickerResult, into folder: URL) async -> URL? {
+    @MainActor static func copyOriginal(of result: PHPickerResult, into folder: URL, transfer: PadDirectImport? = nil) async throws -> URL? {
         let provider = result.itemProvider
         let types = provider.registeredContentTypes
         let rawType = types.first { $0.conforms(to: .rawImage) }
-        if let rawType, let url = await copy(provider, as: rawType, into: folder) { return url }
+        if let rawType, let url = try await copy(provider, as:rawType, into:folder, transfer:transfer) { return url }
 
+        guard transfer?.stopping != true, !Task.isCancelled else { return nil }
         let access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         if access == .authorized || access == .limited, let id = result.assetIdentifier,
            let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject,
@@ -216,30 +231,64 @@ enum PadPhotosImport {
             let options = PHAssetResourceRequestOptions()
             options.isNetworkAccessAllowed = true
             do {
-                try await PHAssetResourceManager.default().writeData(for: raw, toFile: url, options: options)
+                try await stream(raw,options:options,to:url,transfer:transfer)
                 return url
             } catch {
                 try? FileManager.default.removeItem(at: url)
+                if error is PadDirectImport.Issue { throw error }
                 return nil
             }
         }
         guard rawType == nil, let image = types.first(where: { $0.conforms(to: .image) }) else { return nil }
-        return await copy(provider, as: image, into: folder)
+        return try await copy(provider, as:image, into:folder, transfer:transfer)
     }
 
-    private static func copy(_ provider: NSItemProvider, as type: UTType, into folder: URL) async -> URL? {
-        let name = provider.suggestedName
-        return await withCheckedContinuation { continuation in
-            _ = provider.loadFileRepresentation(for: type, openInPlace: false) { url, _, _ in
-                guard let url else { continuation.resume(returning: nil); return }
-                let destination = destination(for: url, suggestedName: name, type: type, in: folder)
+    // PhotoKit streams RAW data on a serial queue, including iCloud originals
+    // whose sizes are unknown up front. Wait for completion before deleting files.
+    @MainActor private static func stream(_ raw: PHAssetResource, options: PHAssetResourceRequestOptions,
+                                          to url: URL, transfer: PadDirectImport?) async throws {
+        try Data().write(to:url,options:.withoutOverwriting)
+        let handle = try FileHandle(forWritingTo:url)
+        defer { transfer?.cancelPreparation = nil; try? handle.close() }
+        let failure = OSAllocatedUnfairLock<Error?>(initialState:nil)
+        let manager = PHAssetResourceManager.default()
+        let direct = transfer != nil
+        try await withCheckedThrowingContinuation { (reply: CheckedContinuation<Void,Error>) in
+            let id = manager.requestData(for:raw,options:options) { data in
+                guard failure.withLock({ $0 == nil }) else { return }
                 do {
-                    try FileManager.default.copyItem(at: url, to: destination)
-                    continuation.resume(returning: destination)
+                    if direct { try PadDirectImport.check(url,bytes:Int64(data.count)) }
+                    try handle.write(contentsOf:data)
+                } catch { failure.withLock { $0 = error } }
+            } completionHandler: { error in
+                if let issue = failure.withLock({ $0 }) ?? error { reply.resume(throwing:issue) }
+                else { reply.resume() }
+            }
+            transfer?.cancelPreparation = { manager.cancelDataRequest(id) }
+        }
+    }
+
+    @MainActor private static func copy(_ provider: NSItemProvider, as type: UTType, into folder: URL,
+                                        transfer: PadDirectImport?) async throws -> URL? {
+        let name = provider.suggestedName
+        let direct = transfer != nil
+        defer { transfer?.cancelPreparation = nil }
+        return try await withCheckedThrowingContinuation { continuation in
+            let progress = provider.loadFileRepresentation(for: type, openInPlace: false) { url, _, _ in
+                guard let url else { continuation.resume(returning:nil); return }
+                let destination = destination(for:url,suggestedName:name,type:type,in:folder)
+                do {
+                    if direct, let size = try url.resourceValues(forKeys:[.fileSizeKey]).fileSize {
+                        try PadDirectImport.check(folder,bytes:Int64(size))
+                    }
+                    try FileManager.default.copyItem(at:url,to:destination)
+                    continuation.resume(returning:destination)
                 } catch {
-                    continuation.resume(returning: nil)
+                    if error is PadDirectImport.Issue { continuation.resume(throwing:error) }
+                    else { continuation.resume(returning:nil) }
                 }
             }
+            transfer?.cancelPreparation = { progress.cancel() }
         }
     }
 

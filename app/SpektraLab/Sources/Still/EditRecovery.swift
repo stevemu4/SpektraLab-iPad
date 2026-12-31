@@ -3,7 +3,10 @@ import SwiftUI
 struct LibrarySaveWarning: View {
     let model: AppServices
     var body: some View {
-        if let message = model.library.saveFailure {
+        if model.library.recoveryFailed {
+            Label(L("Library recovery failed. Check available space and reopen Still."),systemImage:"exclamationmark.triangle.fill")
+                .padding(10).foregroundStyle(.black).background(.yellow)
+        } else if let message = model.library.saveFailure {
             HStack {
                 Image(systemName:"exclamationmark.triangle.fill")
                 VStack(alignment:.leading,spacing:3) {
@@ -15,13 +18,21 @@ struct LibrarySaveWarning: View {
             }
             .padding(10).foregroundStyle(.black).background(.yellow)
             .accessibilityIdentifier("still.library.writeFailure")
+        } else if let message = model.library.backupFailure {
+            HStack {
+                Label(L("Edits saved. Daily backup failed."),systemImage:"exclamationmark.triangle.fill")
+                Text(message).font(.caption).lineLimit(2)
+                Button(L("Retry")) { model.library.flush() }.buttonStyle(.bordered)
+            }
+            .padding(10).foregroundStyle(.black).background(.yellow)
+            .accessibilityIdentifier("still.library.backupFailure")
         }
     }
 }
 
 struct EditRecovery: View {
     let model: AppServices
-    @State private var choices: [URL] = []
+    @State private var choices: [EditArchive.Summary] = []
     @State private var scanning = true
     @State private var refresh = 0
     @State private var shown = false
@@ -32,7 +43,7 @@ struct EditRecovery: View {
             scanning = true
             shown = true
         } label: { Label(L("Restore edit backup"),systemImage:"clock.arrow.circlepath") }
-        .disabled(model.library.persistence == nil || model.exporter.isExporting)
+        .disabled(model.library.persistence == nil || model.library.recoveryFailed || model.exporter.isExporting)
         .accessibilityIdentifier("still.library.restore")
         .sheet(isPresented:$shown) {
             NavigationStack {
@@ -40,18 +51,24 @@ struct EditRecovery: View {
                     Text(L("Only edits of matching photos are restored. New photos stay. A safety copy is made first."))
                         .font(.subheadline).foregroundStyle(.secondary)
                     if scanning { ProgressView() } else if choices.isEmpty { Text(L("No edit backups yet")) }
-                    ForEach(choices,id:\.self) { url in
+                    ForEach(choices,id:\.url) { choice in
                         Button {
-                            selected = url
+                            selected = choice.url
                         } label: {
-                            Text(String(url.lastPathComponent.prefix(10)) + suffix(url))
+                            VStack(alignment:.leading) {
+                                Text(choice.date.formatted(date:.abbreviated,time:.standard))
+                                HStack {
+                                    Text(choice.url.lastPathComponent.contains("-before-") ? L("Before restore") : L("Before the first save of the day"))
+                                    if let count = choice.count { Text(L("\(count) frames")) }
+                                }.font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
                 .task(id:refresh) {
                     guard let root = model.library.persistence?.url.deletingLastPathComponent() else { return }
                     scanning = true; choices = []
-                    let verified = await Task.detached(priority:.utility) { EditArchive.verifiedItems(root) }.value
+                    let verified = await Task.detached(priority:.utility) { EditArchive.summaries(root) }.value
                     if !Task.isCancelled { choices = verified; scanning = false }
                 }
                 .navigationTitle(L("Restore edit backup"))
@@ -65,11 +82,6 @@ struct EditRecovery: View {
                 } message: { Text(message ?? "") }
             }
         }
-    }
-    private func suffix(_ url: URL) -> String {
-        guard url.lastPathComponent.contains("-before-") else { return "" }
-        let time = (try? url.resourceValues(forKeys:[.creationDateKey]))?.creationDate
-        return "  " + L("Before restore") + " " + (time?.formatted(date:.omitted,time:.standard) ?? "")
     }
     private func restore(_ url: URL) {
         let catalog = model.library

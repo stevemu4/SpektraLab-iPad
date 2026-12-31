@@ -176,6 +176,8 @@ struct PadImportPage: View {
     private func confirm(_ images: [MacImage]) {
         guard session.canImport, !images.isEmpty else { return }
         Task {
+            let token = PadActivity.shared.begin()
+            defer { PadActivity.shared.end(token) }
             guard let result = await session.run(images) else { return }
             if result.failed.isEmpty { done(); return }
             let failures = result.failed.sorted { $0.key < $1.key }
